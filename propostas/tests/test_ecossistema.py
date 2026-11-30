@@ -1,0 +1,109 @@
+"""Testes do motor de preço do Ecossistema (propostas/regras/ecossistema.py).
+
+Os valores esperados saem da própria planilha oficial (aba "Pacotes combinados"),
+para garantir que os centavos batem com a calculadora da Fase.
+"""
+
+from django.test import SimpleTestCase
+
+from propostas.regras.ecossistema import (
+    calcular_ecossistema,
+    carregar_catalogo,
+    preco_da_fase,
+)
+
+
+def _mod(fase, cnpj=100, **kw):
+    return {"fase": fase, "ligado": True, "cnpj": cnpj, **kw}
+
+
+def _sel(modulos, modo="automatico", **desc):
+    return {"modulos": modulos, "desconto": {"modo": modo, **desc}}
+
+
+class ComboDaPlanilha(SimpleTestCase):
+    """Reproduz, ao centavo, os combos da aba 'Pacotes combinados' (contrato Cliente)."""
+
+    def _total(self, modulos):
+        return calcular_ecossistema(_sel(modulos))
+
+    def test_dupla_fiscal_DG(self):
+        r = self._total([_mod("D", contrato="Cliente"), _mod("G", contrato="Cliente")])
+        self.assertEqual(r["soma"], 536.0)
+        self.assertEqual(r["descontoTotal"], 26.30)
+        self.assertEqual(r["totalMensal"], 509.70)
+
+    def test_dupla_simples_CS(self):
+        r = self._total([_mod("C", consultas=1), _mod("S", contrato="Cliente")])
+        self.assertEqual(r["soma"], 516.0)
+        self.assertEqual(r["descontoTotal"], 23.47)
+        self.assertEqual(r["totalMensal"], 492.53)
+
+    def test_trio_obrigacoes_CDG(self):
+        r = self._total([_mod("C", consultas=1), _mod("D", contrato="Cliente"), _mod("G", contrato="Cliente")])
+        self.assertEqual(r["soma"], 784.0)
+        self.assertEqual(r["descontoTotal"], 72.74)
+        self.assertEqual(r["totalMensal"], 711.26)
+
+    def test_completo_100(self):
+        mods = [_mod("C", consultas=1), _mod("D", contrato="Cliente"), _mod("G", contrato="Cliente"),
+                _mod("I"), _mod("N"), _mod("S", contrato="Cliente"), _mod("X")]
+        r = self._total(mods)
+        self.assertEqual(r["nModulos"], 7)
+        self.assertEqual(r["soma"], 2296.0)
+        self.assertEqual(r["descontoTotal"], 375.60)
+        self.assertEqual(r["totalMensal"], 1920.40)
+
+    def test_completo_200(self):
+        mods = [_mod("C", 200, consultas=1), _mod("D", 200, contrato="Cliente"), _mod("G", 200, contrato="Cliente"),
+                _mod("I", 200), _mod("N", 200), _mod("S", 200, contrato="Cliente"), _mod("X", 200)]
+        r = self._total(mods)
+        self.assertEqual(r["soma"], 2916.0)
+        self.assertEqual(r["totalMensal"], 2445.29)
+
+
+class Faixas(SimpleTestCase):
+    def test_arredonda_para_cima(self):
+        # 120 CNPJs cai na faixa de 150 (a que cobre a carteira)
+        l = preco_da_fase(carregar_catalogo(), "I", 120)
+        self.assertEqual(l["cnpj"], 150)
+
+    def test_abaixo_do_minimo_cobra_minimo(self):
+        l = preco_da_fase(carregar_catalogo(), "I", 10)
+        self.assertEqual(l["cnpj"], 100)
+
+    def test_serpro_padrao_interna(self):
+        # sem contrato informado, usa Interna (o padrão combinado)
+        l = preco_da_fase(carregar_catalogo(), "D", 100)
+        self.assertEqual(l["contrato"], "Interna")
+        self.assertEqual(l["preco"], 588.0)
+
+
+class Descontos(SimpleTestCase):
+    def test_modo_total_percentual(self):
+        mods = [_mod("D", contrato="Cliente"), _mod("G", contrato="Cliente")]
+        r = calcular_ecossistema(_sel(mods, modo="total", valor=10, unidade="pct"))
+        # 10% sobre a parte descontável (536 - 10 = 526) = 52.60
+        self.assertEqual(r["descontoTotal"], 52.60)
+        self.assertEqual(r["totalMensal"], 483.40)
+
+    def test_modo_total_reais(self):
+        mods = [_mod("D", contrato="Cliente"), _mod("G", contrato="Cliente")]
+        r = calcular_ecossistema(_sel(mods, modo="total", valor=100, unidade="rs"))
+        self.assertEqual(r["descontoTotal"], 100.0)
+        self.assertEqual(r["totalMensal"], 436.0)
+
+    def test_modo_modulo(self):
+        mods = [dict(_mod("D", contrato="Cliente"), desconto=10),
+                dict(_mod("G", contrato="Cliente"), desconto=0)]
+        r = calcular_ecossistema(_sel(mods, modo="modulo"))
+        # só a Fase D (descontável 278) leva 10% = 27.80
+        self.assertEqual(r["descontoTotal"], 27.80)
+
+    def test_modulo_novo_com_preco_manual(self):
+        # fase que ainda não está no catálogo: preço manual, entra na soma e no desconto
+        mods = [_mod("D", contrato="Cliente"),
+                {"fase": "Z", "ligado": True, "cnpj": 100, "precoManual": 300, "protegidoManual": 0}]
+        r = calcular_ecossistema(_sel(mods))
+        self.assertEqual(r["soma"], 578.0)  # 278 + 300
+        self.assertEqual(r["nModulos"], 2)
