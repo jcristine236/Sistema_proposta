@@ -1,0 +1,47 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Ativar chave{% endblock %}
+{% block h1 %}Ativar licença{% endblock %}
+{% block sub %}{{ c.produto }} · {{ c.chave_curta }}{% endblock %}
+{% block conteudo %}
+<form method="post" class="cartao" style="max-width:860px">{% csrf_token %}<div class="corpo">
+  <div class="d-flex align-items-center gap-3 mb-4 p-3 rounded" style="background:var(--app-surface-2)">
+    <span class="tipo-icone-g" style="--tipo:{{ c.produto.tipo.cor }}"><i class="bi {{ c.produto.tipo.icone }}"></i></span>
+    <div><div class="fw-semibold">{{ c.produto }}</div><span class="serie">{{ c.chave|default:"(sem chave)" }}</span></div>
+    <div class="ms-auto">{% chave_badge c %}</div>
+  </div>
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.cliente %}</div>
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.dispositivo %}</div>
+    <div class="col-12" id="novoBox"><div class="p-3 rounded border" style="border-color:var(--app-border)!important">
+      <div class="small fw-semibold mb-2"><i class="bi bi-plus-circle"></i> Novo dispositivo</div>
+      <div class="row g-3">
+        <div class="col-md-5">{% include "estoque/parciais/campo.html" with campo=form.novo_nome %}</div>
+        <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.novo_tipo %}</div>
+        <div class="col-md-4">{% include "estoque/parciais/campo.html" with campo=form.novo_usuario %}</div>
+      </div></div></div>
+    <div class="col-md-4">{% include "estoque/parciais/campo.html" with campo=form.data %}</div>
+    <div class="col-md-8">{% include "estoque/parciais/campo.html" with campo=form.observacao %}</div>
+  </div>
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="bi bi-plug"></i> Ativar</button>
+    <a href="{{ c.get_absolute_url }}" class="btn btn-outline-secondary">Cancelar</a></div>
+</div></form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var mapa = {{ mapa_json|safe }}, cli = document.getElementById("id_cliente"), disp = document.getElementById("id_dispositivo"), box = document.getElementById("novoBox");
+  var inicial = disp.value;
+  function carregar() {
+    var lista = mapa[cli.value] || [];
+    disp.innerHTML = '<option value="">— cadastrar novo dispositivo —</option>' + lista.map(function (d) {
+      return '<option value="' + d[0] + '"' + (String(d[0]) === inicial ? " selected" : "") + ">" + d[1].replace(/</g, "&lt;") + "</option>"; }).join("");
+    toggle();
+  }
+  function toggle() { box.style.display = disp.value ? "none" : ""; }
+  cli.addEventListener("change", function () { inicial = ""; carregar(); });
+  disp.addEventListener("change", toggle);
+  carregar();
+})();
+</script>
+{% endblock %}

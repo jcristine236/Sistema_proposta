@@ -8,7 +8,7 @@ class BootstrapMixin:
         super().__init__(*a, **k)
         for f in self.fields.values():
             w = f.widget
-            if isinstance(w, forms.CheckboxInput):
+            if isinstance(w, (forms.CheckboxInput, forms.RadioSelect)):
                 w.attrs.setdefault("class", "form-check-input")
             elif isinstance(w, forms.Select):
                 w.attrs.setdefault("class", "form-select")

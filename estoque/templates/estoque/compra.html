@@ -1,0 +1,40 @@
+{% extends "licencas/base.html" %}
+{% block titulo %}Registrar compra{% endblock %}
+{% block h1 %}Registrar compra de licenças{% endblock %}
+{% block sub %}As chaves entram no estoque como disponíveis{% endblock %}
+{% block conteudo %}
+<form method="post" class="cartao" style="max-width:960px">{% csrf_token %}<div class="corpo">
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.produto %}
+      <div class="form-text">Não está na lista? <a href="{% url 'estoque:produto_novo' %}">Cadastrar produto</a></div></div>
+    <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.modalidade %}</div>
+    <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.ativacoes_max %}</div>
+    <div class="col-md-8">{% include "estoque/parciais/campo.html" with campo=form.chaves %}</div>
+    <div class="col-md-4">{% include "estoque/parciais/campo.html" with campo=form.quantidade %}
+      <div class="mt-3 small text-2" id="contagem"></div></div>
+    <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.data_compra %}</div>
+    <div class="col-md-3" id="boxVenc">{% include "estoque/parciais/campo.html" with campo=form.vencimento %}</div>
+    <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.valor %}</div>
+    <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.nota_fiscal %}</div>
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.fornecedor %}</div>
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.conta %}</div>
+    <div class="col-12">{% include "estoque/parciais/campo.html" with campo=form.observacoes %}</div>
+  </div>
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="bi bi-check2"></i> Adicionar ao estoque</button>
+    <a href="{% url 'estoque:chaves' %}" class="btn btn-outline-secondary">Cancelar</a></div>
+</div></form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var mod = {{ modalidades_json|safe }}, p = document.getElementById("id_produto"), m = document.getElementById("id_modalidade");
+  var ch = document.getElementById("id_chaves"), ct = document.getElementById("contagem"), bv = document.getElementById("boxVenc");
+  function venc() { bv.style.display = m.value === "perpetua" ? "none" : ""; }
+  function conta() { var n = ch.value.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean).length;
+    ct.innerHTML = n ? '<i class="bi bi-key"></i> ' + n + " chave" + (n > 1 ? "s" : "") + " para cadastrar" : ""; }
+  p.addEventListener("change", function () { if (mod[p.value]) { m.value = mod[p.value]; venc(); } });
+  m.addEventListener("change", venc); ch.addEventListener("input", conta); venc(); conta();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% load licencas_tags %}
+{# modo: "chave" (mostra dispositivo) ou "dispositivo" (mostra chave) #}
+<div class="table-responsive">
+<table class="tabela">
+  <thead><tr>
+    <th>Situação</th>
+    {% if modo == "chave" %}<th>Cliente / dispositivo</th>{% else %}<th>Produto / chave</th>{% endif %}
+    <th>Ativada</th><th>Desativada</th><th>Motivo / observações</th><th></th>
+  </tr></thead>
+  <tbody>
+  {% for a in historico %}
+  <tr class="{% if not a.ativa %}encerrada{% endif %}">
+    <td>{% ativacao_badge a %}</td>
+    {% if modo == "chave" %}
+    <td><a href="{{ a.dispositivo.get_absolute_url }}" class="prod"><i class="bi {{ a.dispositivo.icone }}"></i> {{ a.dispositivo.nome }}</a>
+      <div class="mini"><a href="{{ a.dispositivo.cliente.get_absolute_url }}">{{ a.dispositivo.cliente }}</a>{% if a.dispositivo.usuario %} · {{ a.dispositivo.usuario }}{% endif %}</div></td>
+    {% else %}
+    <td><a href="{{ a.chave.get_absolute_url }}" class="prod">{{ a.chave.produto }}</a>
+      <div><span class="serie">{{ a.chave.chave|default:"(sem chave)" }}</span></div></td>
+    {% endif %}
+    <td class="data">{{ a.ativada_em|date:"d/m/Y" }}{% if a.ativada_por %}<div class="mini">{{ a.ativada_por.get_full_name|default:a.ativada_por.username }}</div>{% endif %}</td>
+    <td class="data">{% if a.desativada_em %}{{ a.desativada_em|date:"d/m/Y" }}{% if a.desativada_por %}<div class="mini">{{ a.desativada_por.get_full_name|default:a.desativada_por.username }}</div>{% endif %}{% else %}—{% endif %}</td>
+    <td class="small">
+      {% if a.motivo %}<div class="fw-medium">{{ a.get_motivo_display }}</div>{% endif %}
+      {% if a.observacao_desativacao %}<div class="mini">{{ a.observacao_desativacao }}</div>{% endif %}
+      {% if a.observacao %}<div class="mini">Ativação: {{ a.observacao }}</div>{% endif %}
+      {% if a.substituida_por %}<div class="mini"><i class="bi bi-arrow-right"></i> substituída por <a href="{{ a.substituida_por.chave.get_absolute_url }}">{{ a.substituida_por.chave.chave_curta }}</a></div>{% endif %}
+      {% if a.substituiu %}<div class="mini"><i class="bi bi-arrow-left"></i> substituiu <a href="{{ a.substituiu.chave.get_absolute_url }}">{{ a.substituiu.chave.chave_curta }}</a></div>{% endif %}
+    </td>
+    <td class="text-end text-nowrap">
+      {% if a.ativa %}
+      <a href="{% url 'estoque:trocar' a.pk %}" class="btn btn-outline-primary btn-sm" title="Trocar por outra chave"><i class="bi bi-arrow-left-right"></i> Trocar</a>
+      <a href="{% url 'estoque:desativar' a.pk %}?next={{ request.path|urlencode }}" class="btn btn-outline-secondary btn-sm" title="Desativar"><i class="bi bi-power"></i></a>
+      {% endif %}
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="6"><div class="vazio"><i class="bi bi-clock-history"></i>Nenhuma ativação registrada.</div></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

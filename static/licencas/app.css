@@ -208,3 +208,35 @@ a.kpi:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,24,40,
 .form-text { font-size: .75rem; }
 .btn { font-size: .875rem; }
 .pagination { margin: 0; }
+
+/* ---------- Gestão CADDI (estoque) ---------- */
+.sit-disponivel { background: var(--st-good-bg); } .sit-disponivel .bi { color: var(--st-good); }
+.sit-em_uso { background: var(--app-primary-soft); } .sit-em_uso .bi { color: var(--app-primary); }
+.sit-invalida { background: var(--st-critical-bg); } .sit-invalida .bi { color: var(--st-critical); }
+.sit-ativa { background: var(--st-good-bg); } .sit-ativa .bi { color: var(--st-good); }
+.sit-desativada, .sit-substituida { background: var(--st-neutral-bg); color: var(--app-text-2); }
+.sit-desativada .bi, .sit-substituida .bi { color: var(--st-neutral); }
+.secao-caddi { border-top: 1px solid var(--app-sidebar-2); margin-top: .5rem; }
+.tabela tr.encerrada td { color: var(--app-text-2); }
+.tabela tr.encerrada .serie { text-decoration: line-through; text-decoration-color: var(--st-neutral); }
+.disp-chip { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; padding: .1rem .5rem; border-radius: 6px;
+  background: var(--app-surface-2); border: 1px solid var(--app-border); color: var(--app-text); white-space: nowrap; }
+.disp-chip:hover { border-color: var(--app-primary); color: var(--app-text); }
+.estoque-barra { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--app-grid); gap: 2px; }
+.estoque-barra span { display: block; height: 100%; }
+.estoque-barra .u { background: var(--app-primary); }
+.estoque-barra .d { background: var(--st-good); }
+.estoque-barra .x { background: var(--st-neutral); }
+.legenda-pontos { display: flex; gap: .9rem; flex-wrap: wrap; font-size: .75rem; color: var(--app-text-2); }
+.legenda-pontos i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; }
+.mov { display: flex; gap: .75rem; padding: .6rem 1.1rem; border-bottom: 1px solid var(--app-border); align-items: flex-start; }
+.mov:last-child { border-bottom: 0; }
+.mov .ic { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; flex-shrink: 0; font-size: .9rem; }
+.mov .ic.ativou { background: var(--st-good-bg); color: var(--st-good); }
+.mov .ic.desativou { background: var(--st-neutral-bg); color: var(--st-neutral); }
+.mov .ic.trocou { background: var(--st-serious-bg); color: var(--st-serious); }
+.opcoes-radio .form-check { border: 1px solid var(--app-border); border-radius: 9px; padding: .6rem .8rem .6rem 2.2rem; margin-bottom: .5rem; }
+.opcoes-radio .form-check:has(input:checked) { border-color: var(--app-primary); background: var(--app-primary-soft); }
+.troca-seta { display: grid; place-items: center; font-size: 1.4rem; color: var(--app-text-2); }
+
+.tabela .serie { white-space: nowrap; }

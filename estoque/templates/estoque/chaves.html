@@ -1,0 +1,64 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Estoque de chaves{% endblock %}
+{% block h1 %}Estoque de chaves{% endblock %}
+{% block sub %}{{ total }} chave{{ total|pluralize }} encontrada{{ total|pluralize }}{% endblock %}
+{% block acoes %}
+<a href="{% url 'estoque:chaves_exportar' %}?{{ querystring }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-filetype-csv"></i> Exportar</a>
+<a href="{% url 'estoque:compra' %}{% if f.produto %}?produto={{ f.produto }}{% endif %}" class="btn btn-primary btn-sm"><i class="bi bi-cart-plus"></i> Registrar compra</a>
+{% endblock %}
+{% block conteudo %}
+<div class="pilulas mb-3">
+  <a class="pilula {% if not f.situacao %}ativa{% endif %}" href="{% qs_troca situacao='' %}"><i class="bi bi-collection"></i> Todas</a>
+  {% for val, rot in situacoes %}
+  <a class="pilula {% if f.situacao == val %}ativa{% endif %}" href="{% qs_troca situacao=val %}">
+    <i class="bi {% if val == 'disponivel' %}bi-box-seam{% elif val == 'em_uso' %}bi-pc-display{% elif val == 'vencida' %}bi-calendar-x{% else %}bi-slash-circle{% endif %}"
+       style="color:var({% if val == 'disponivel' %}--st-good{% elif val == 'em_uso' %}--app-primary{% elif val == 'vencida' %}--st-serious{% else %}--st-critical{% endif %})"></i> {{ rot }}</a>
+  {% endfor %}
+</div>
+<div class="cartao mb-3"><div class="corpo">
+<form method="get" class="filtros">
+  {% if f.situacao %}<input type="hidden" name="situacao" value="{{ f.situacao }}">{% endif %}
+  <div class="busca"><label class="form-label">Buscar</label>
+    <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input class="form-control" name="q" value="{{ f.q }}" placeholder="Chave, produto, nota fiscal, dispositivo…"></div></div>
+  <div><label class="form-label">Produto</label><select name="produto" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Todos</option>{% for p in produtos %}<option value="{{ p.pk }}" {% if f.produto == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Modalidade</label><select name="modalidade" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Todas</option>{% for v, r in modalidades %}<option value="{{ v }}" {% if f.modalidade == v %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Ativada no cliente</label><select name="cliente" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Qualquer</option>{% for c in clientes %}<option value="{{ c.pk }}" {% if f.cliente == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Ordenar por</label><select name="ordem" class="form-select form-select-sm" onchange="this.form.submit()">
+    {% for k, r in ordens %}<option value="{{ k }}" {% if ordem == k %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  <div class="d-flex gap-2"><button class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+    <a href="{% url 'estoque:chaves' %}" class="btn btn-outline-secondary btn-sm">Limpar</a></div>
+</form></div></div>
+
+<div class="cartao"><div class="table-responsive">
+<table class="tabela">
+  <thead><tr><th>Situação</th><th style="min-width:220px">Produto</th><th>Chave</th><th>Ativada em</th><th class="d-none d-lg-table-cell">Compra</th><th class="d-none d-md-table-cell">Vencimento</th><th></th></tr></thead>
+  <tbody>
+  {% for c in pagina %}
+  <tr data-href="{{ c.get_absolute_url }}">
+    <td>{% chave_badge c %}</td>
+    <td><div class="d-flex gap-2 align-items-start">{% tipo_chip c.produto.tipo False %}<div><a href="{{ c.get_absolute_url }}" class="prod">{{ c.produto }}</a><div class="mini">{{ c.get_modalidade_display }}</div></div></div></td>
+    <td><span class="serie">{{ c.chave|default:"(sem chave)" }}</span>{% if c.conta %}<div class="mini">{{ c.conta }}</div>{% endif %}</td>
+    <td>{% for a in c.ativas_lista %}<a class="disp-chip me-1 mb-1" href="{{ a.dispositivo.get_absolute_url }}" title="{{ a.dispositivo.cliente }}"><i class="bi {{ a.dispositivo.icone }}"></i> {{ a.dispositivo.nome }} <span class="text-2">· {{ a.dispositivo.cliente|truncatechars:18 }}</span></a>{% empty %}<span class="text-2">—</span>{% endfor %}</td>
+    <td class="d-none d-lg-table-cell data">{{ c.data_compra|date:"d/m/Y"|default:"—" }}{% if c.nota_fiscal %}<div class="mini">NF {{ c.nota_fiscal }}</div>{% endif %}</td>
+    <td class="d-none d-md-table-cell data">{% if c.modalidade == 'perpetua' %}<span class="text-2">Perpétua</span>{% else %}{{ c.vencimento|date:"d/m/Y"|default:"—" }}{% endif %}</td>
+    <td class="text-end">{% if c.pode_ativar %}<a href="{% url 'estoque:chave_ativar' c.pk %}" class="btn btn-outline-primary btn-sm text-nowrap"><i class="bi bi-plug"></i> Ativar</a>{% endif %}</td>
+  </tr>
+  {% empty %}<tr><td colspan="7"><div class="vazio"><i class="bi bi-key"></i>Nenhuma chave encontrada. <a href="{% url 'estoque:compra' %}">Registrar compra</a></div></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if pagina.paginator.num_pages > 1 %}
+<div class="d-flex align-items-center justify-content-between p-3 border-top">
+  <span class="small text-2">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  <ul class="pagination pagination-sm">
+    {% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ pagina.previous_page_number }}"><i class="bi bi-chevron-left"></i></a></li>{% endif %}
+    <li class="page-item active"><span class="page-link">{{ pagina.number }}</span></li>
+    {% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ pagina.next_page_number }}"><i class="bi bi-chevron-right"></i></a></li>{% endif %}
+  </ul>
+</div>{% endif %}
+</div>
+{% endblock %}

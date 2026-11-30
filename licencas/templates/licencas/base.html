@@ -26,14 +26,20 @@
     </a>
     {% with u=request.resolver_match.url_name %}
     <nav>
-      <div class="rotulo">Visão geral</div>
-      <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}ativo{% endif %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+      <div class="rotulo">Licenças dos clientes</div>
+      <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' and not request.resolver_match.namespace %}ativo{% endif %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
       <a href="{% url 'licencas_lista' %}?situacao=pendentes" class="{% if u == 'licencas_lista' and request.GET.situacao == 'pendentes' %}ativo{% endif %}">
         <i class="bi bi-bell"></i> A renovar{% if menu_pendentes %}<span class="contador">{{ menu_pendentes }}</span>{% endif %}</a>
-      <div class="rotulo">Cadastros</div>
-      <a href="{% url 'licencas_lista' %}" class="{% if u == 'licencas_lista' and request.GET.situacao != 'pendentes' or u == 'licenca_detalhe' or u == 'licenca_editar' or u == 'licenca_nova' %}ativo{% endif %}"><i class="bi bi-key"></i> Licenças</a>
+            <a href="{% url 'licencas_lista' %}" class="{% if u == 'licencas_lista' and request.GET.situacao != 'pendentes' or u == 'licenca_detalhe' or u == 'licenca_editar' or u == 'licenca_nova' %}ativo{% endif %}"><i class="bi bi-key"></i> Licenças</a>
       <a href="{% url 'clientes_lista' %}" class="{% if u in 'clientes_lista cliente_detalhe cliente_editar cliente_novo' %}ativo{% endif %}"><i class="bi bi-building"></i> Clientes</a>
       <a href="{% url 'tipos_lista' %}" class="{% if u in 'tipos_lista tipo_editar tipo_novo' %}ativo{% endif %}"><i class="bi bi-tags"></i> Tipos de licença</a>
+      <div class="rotulo">Gestão CADDI</div>
+      {% with ns=request.resolver_match.namespace %}
+      <a href="{% url 'estoque:painel' %}" class="{% if ns == 'estoque' and u == 'painel' %}ativo{% endif %}"><i class="bi bi-speedometer2"></i> Painel CADDI</a>
+      <a href="{% url 'estoque:chaves' %}" class="{% if ns == 'estoque' and u in 'chaves chave chave_editar chave_ativar compra desativar trocar' %}ativo{% endif %}"><i class="bi bi-key-fill"></i> Estoque de chaves</a>
+      <a href="{% url 'estoque:dispositivos' %}" class="{% if ns == 'estoque' and u in 'dispositivos dispositivo dispositivo_editar dispositivo_novo' %}ativo{% endif %}"><i class="bi bi-pc-display"></i> Dispositivos</a>
+      <a href="{% url 'estoque:produtos' %}" class="{% if ns == 'estoque' and u in 'produtos produto_editar produto_novo' %}ativo{% endif %}"><i class="bi bi-box-seam"></i> Produtos</a>
+      {% endwith %}
       {% if user.is_staff %}
       <div class="rotulo">Sistema</div>
       <a href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Administração</a>

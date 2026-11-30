@@ -18,6 +18,23 @@ sem depender de internet para a interface).
 - **Avisos por e-mail:** 30, 15, 7, 3 dias antes e no dia; depois de vencida, todo dia até dar baixa.
 - Usuários com login (Django), tema claro/escuro, funciona no celular, área de administração em `/admin`.
 
+### Gestão CADDI (licenças internas) — menu “Gestão CADDI”, endereço `/caddi/`
+
+Controle do estoque de licenças que a CADDI compra e ativa nos clientes — separado das licenças dos clientes.
+
+- **Produtos:** catálogo (ex.: Office 2021 Pro Plus, Windows 11 Pro, ESET) com estoque mínimo — o painel avisa quando faltar.
+- **Registrar compra:** cole várias chaves de uma vez (uma por linha); perpétua, anual, mensal…; nota fiscal, valor, fornecedor.
+  Entram como **disponíveis**.
+- **Ativar:** escolha cliente e dispositivo (ou cadastre o dispositivo na hora). Chaves com várias ativações (ex.: ESET 10 PCs)
+  mostram quantas vagas restam.
+- **Trocar licença:** no dispositivo, “Trocar licença” desativa a chave atual e ativa outra no lugar — do estoque ou uma
+  comprada agora. O dispositivo continua o mesmo; a chave antiga é inutilizada (ou volta ao estoque) e fica ligada à nova.
+- **Desativar:** encerra a ativação com data, motivo e quem fez. **Nada é apagado**: tudo fica no histórico da chave e do
+  dispositivo.
+- **Situações da chave:** Disponível · Em uso · Vencida (assinaturas) · Inutilizada.
+- Assinaturas anuais/mensais da CADDI entram no **mesmo e-mail diário** de avisos de vencimento.
+- A página de cada cliente mostra os dispositivos e as licenças CADDI ativadas nele.
+
 ## Instalação no Windows
 
 Pré-requisito: **Python 3.11 ou mais novo** (python.org — marque *Add Python to PATH*).
@@ -64,7 +81,7 @@ O log dos avisos fica em `data\notificar.log`; os backups em `data\backup\`.
 
 | O quê | Comando |
 |---|---|
-| Rodar os testes | `.venv\Scripts\python manage.py test licencas` |
+| Rodar os testes | `.venv\Scripts\python manage.py test licencas estoque` |
 | Criar outro usuário | `.venv\Scripts\python manage.py createsuperuser` (ou em `/admin`) |
 | Atualizar após nova versão | rode `instalar.bat` de novo (não apaga dados) |
 
@@ -72,7 +89,8 @@ O log dos avisos fica em `data\notificar.log`; os backups em `data\backup\`.
 
 ```
 config/            configurações do Django
-licencas/          app: modelos, telas, regras de aviso, comandos
+licencas/          app das licenças dos clientes: modelos, telas, regras de aviso, comandos
+estoque/           app da Gestão CADDI: produtos, chaves, dispositivos, ativações
   management/commands/importar_base.py          importa data/licencas.json (base vinda do ClickUp)
   management/commands/notificar_vencimentos.py  e-mail diário
 static/            CSS do sistema + Bootstrap, ícones e Chart.js (locais, sem CDN)

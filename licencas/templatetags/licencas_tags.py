@@ -49,3 +49,22 @@ def qs_troca(context, **kw):
             q[k] = v
     s = q.urlencode()
     return f"?{s}" if s else "?"
+
+
+@register.simple_tag
+def badge(situacao, rotulo, icone):
+    return format_html('<span class="sit sit-{}"><i class="bi {}"></i> {}</span>', situacao, icone, rotulo)
+
+
+@register.simple_tag
+def chave_badge(c):
+    rot = c.situacao_label
+    if c.ativacoes_max > 1 and not c.invalida:
+        rot = f"{rot} · {c.uso_atual}/{c.ativacoes_max}"
+    return badge(c.situacao, rot, c.situacao_icone)
+
+
+@register.simple_tag
+def ativacao_badge(a):
+    ic = {"ativa": "bi-check-circle-fill", "substituida": "bi-arrow-left-right", "desativada": "bi-dash-circle"}[a.situacao]
+    return badge(a.situacao, a.situacao_label, ic)

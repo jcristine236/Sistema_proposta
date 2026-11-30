@@ -1,0 +1,22 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Desativar licença{% endblock %}
+{% block h1 %}Desativar licença{% endblock %}
+{% block sub %}{{ a.dispositivo.nome }} · {{ a.dispositivo.cliente }}{% endblock %}
+{% block conteudo %}
+<form method="post" class="cartao" style="max-width:760px">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}"><div class="corpo">
+  <div class="p-3 rounded mb-4" style="background:var(--app-surface-2)">
+    <div class="fw-semibold">{{ a.chave.produto }} <span class="serie ms-1">{{ a.chave.chave|default:"(sem chave)" }}</span></div>
+    <div class="small text-2">Ativa em <b>{{ a.dispositivo.nome }}</b> ({{ a.dispositivo.cliente }}) desde {{ a.ativada_em|date:"d/m/Y" }}</div>
+  </div>
+  <p class="small text-2"><i class="bi bi-info-circle"></i> A ativação é encerrada mas <b>continua no histórico</b> do dispositivo e da chave. Se o objetivo é colocar outra chave no lugar, use <a href="{% url 'estoque:trocar' a.pk %}">Trocar licença</a>.</p>
+  <div class="row g-3">
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.motivo %}</div>
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.data %}</div>
+    <div class="col-12 opcoes-radio"><label class="form-label">{{ form.destino.label }}</label>
+      {% for r in form.destino %}<div class="form-check">{{ r.tag }}<label class="form-check-label" for="{{ r.id_for_label }}">{{ r.choice_label }}</label></div>{% endfor %}</div>
+    <div class="col-12">{% include "estoque/parciais/campo.html" with campo=form.observacao %}</div>
+  </div>
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-danger"><i class="bi bi-power"></i> Desativar</button>
+    <a href="{{ a.dispositivo.get_absolute_url }}" class="btn btn-outline-secondary">Cancelar</a></div>
+</div></form>
+{% endblock %}

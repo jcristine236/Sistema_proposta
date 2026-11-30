@@ -1,0 +1,39 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Dispositivos{% endblock %}
+{% block h1 %}Dispositivos{% endblock %}
+{% block sub %}{{ dispositivos|length }} dispositivo{{ dispositivos|length|pluralize }}{% endblock %}
+{% block acoes %}<a href="{% url 'estoque:dispositivo_novo' %}{% if f.cliente %}?cliente={{ f.cliente }}{% endif %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Novo dispositivo</a>{% endblock %}
+{% block conteudo %}
+<div class="cartao mb-3"><div class="corpo">
+<form method="get" class="filtros">
+  <div class="busca"><label class="form-label">Buscar</label>
+    <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input class="form-control" name="q" value="{{ f.q }}" placeholder="Hostname, usuário, patrimônio, nº de série…"></div></div>
+  <div><label class="form-label">Cliente</label><select name="cliente" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width:200px">
+    <option value="">Todos</option>{% for c in clientes %}<option value="{{ c.pk }}" {% if f.cliente == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Ordenar por</label><select name="ordem" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="cliente" {% if ordem == 'cliente' %}selected{% endif %}>Cliente</option>
+    <option value="nome" {% if ordem == 'nome' %}selected{% endif %}>Nome</option>
+    <option value="recente" {% if ordem == 'recente' %}selected{% endif %}>Ativação mais recente</option></select></div>
+  <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="inativos" value="1" id="inat" {% if f.inativos == '1' %}checked{% endif %} onchange="this.form.submit()">
+    <label class="form-check-label small" for="inat">Mostrar inativos</label></div>
+  <button class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+</form></div></div>
+<div class="cartao"><div class="table-responsive">
+<table class="tabela">
+  <thead><tr><th>Dispositivo</th><th>Cliente</th><th>Licenças ativas</th><th class="d-none d-lg-table-cell">Patrimônio / série</th><th class="num d-none d-md-table-cell">Histórico</th></tr></thead>
+  <tbody>
+  {% for d in dispositivos %}
+  <tr data-href="{{ d.get_absolute_url }}" class="{% if not d.ativo %}inativa{% endif %}">
+    <td><div class="d-flex align-items-center gap-2"><span class="avatar"><i class="bi {{ d.icone }}"></i></span>
+      <div><a href="{{ d.get_absolute_url }}" class="prod">{{ d.nome }}</a><div class="mini">{{ d.get_tipo_display }}{% if d.usuario %} · {{ d.usuario }}{% endif %}</div></div></div></td>
+    <td><a href="{{ d.cliente.get_absolute_url }}">{{ d.cliente }}</a></td>
+    <td>{% for a in d.ativas_lista %}<a class="disp-chip me-1 mb-1" href="{{ a.chave.get_absolute_url }}">{% tipo_chip a.chave.produto.tipo False %} {{ a.chave.produto }}</a>{% empty %}<span class="text-2">—</span>{% endfor %}</td>
+    <td class="d-none d-lg-table-cell small">{{ d.patrimonio|default:"" }}{% if d.serial_equipamento %}<div class="mini">{{ d.serial_equipamento }}</div>{% endif %}</td>
+    <td class="num d-none d-md-table-cell">{{ d.historico }}</td>
+  </tr>
+  {% empty %}<tr><td colspan="5"><div class="vazio"><i class="bi bi-pc-display"></i>Nenhum dispositivo. Eles são criados ao ativar uma chave, ou em “Novo dispositivo”.</div></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

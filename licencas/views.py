@@ -272,6 +272,7 @@ def cliente_detalhe(request, pk):
         "cliente": cliente, "licencas": licencas, "cont": contagem_situacoes(qs, ref), "ordem": ordem,
         "ordenacoes": [(k, v[0]) for k, v in ORDENACOES.items() if k != "cliente"],
         "valor_total": qs.filter(ativo=True).aggregate(s=Sum("valor"))["s"],
+        "dispositivos": cliente.dispositivos.filter(ativo=True).prefetch_related("ativacoes__chave__produto__tipo"),
     })
 
 

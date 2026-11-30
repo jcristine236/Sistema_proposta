@@ -1,0 +1,24 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Produtos{% endblock %}
+{% block h1 %}Produtos (catálogo){% endblock %}
+{% block sub %}Os produtos que a CADDI compra e ativa nos clientes{% endblock %}
+{% block acoes %}<a href="{% url 'estoque:produto_novo' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Novo produto</a>{% endblock %}
+{% block conteudo %}
+<div class="cartao"><div class="table-responsive"><table class="tabela">
+  <thead><tr><th>Produto</th><th>Modalidade padrão</th><th class="num">Chaves</th><th class="num">Em uso</th><th class="num">Disponíveis</th><th class="num">Inutilizadas</th><th class="num">Mínimo</th><th></th></tr></thead>
+  <tbody>
+  {% for x in produtos %}
+  <tr class="{% if not x.p.ativo %}inativa{% endif %}">
+    <td>{% tipo_chip x.p.tipo False %} <a href="{% url 'estoque:chaves' %}?produto={{ x.p.pk }}" class="prod">{{ x.p.nome }}</a>{% if x.p.fabricante %}<div class="mini">{{ x.p.fabricante }}</div>{% endif %}</td>
+    <td>{{ x.p.get_modalidade_padrao_display }}</td>
+    <td class="num">{{ x.total }}</td><td class="num">{{ x.em_uso }}</td>
+    <td class="num">{% if x.baixo %}<span class="sit sit-critico"><i class="bi bi-exclamation-triangle-fill"></i> {{ x.disponiveis }}</span>{% else %}<b>{{ x.disponiveis }}</b>{% endif %}</td>
+    <td class="num">{{ x.inutilizadas }}</td><td class="num">{{ x.p.estoque_minimo|default:"—" }}</td>
+    <td class="text-end text-nowrap"><a href="{% url 'estoque:compra' %}?produto={{ x.p.pk }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-cart-plus"></i> Compra</a>
+      <a href="{% url 'estoque:produto_editar' x.p.pk %}" class="btn btn-outline-secondary btn-sm" title="Editar"><i class="bi bi-pencil"></i></a></td>
+  </tr>
+  {% empty %}<tr><td colspan="8"><div class="vazio"><i class="bi bi-box-seam"></i>Nenhum produto cadastrado.</div></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

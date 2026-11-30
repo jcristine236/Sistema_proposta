@@ -1,0 +1,55 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Trocar licença{% endblock %}
+{% block h1 %}Trocar licença do dispositivo{% endblock %}
+{% block sub %}{{ a.dispositivo.nome }} · {{ a.dispositivo.cliente }}{% endblock %}
+{% block conteudo %}
+<form method="post" class="cartao" style="max-width:960px">{% csrf_token %}<div class="corpo">
+  <p class="small text-2"><i class="bi bi-info-circle"></i> O dispositivo continua o mesmo; só a chave muda. A chave antiga fica registrada no histórico, ligada à nova.</p>
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3 align-items-stretch mb-2">
+    <div class="col-md-5"><div class="p-3 rounded h-100" style="background:var(--st-critical-bg)">
+      <div class="small text-2 mb-1">Chave atual (sai)</div>
+      <div class="fw-semibold">{{ a.chave.produto }}</div><span class="serie">{{ a.chave.chave|default:"(sem chave)" }}</span>
+      <div class="small text-2 mt-1">ativa desde {{ a.ativada_em|date:"d/m/Y" }}</div></div></div>
+    <div class="col-md-2 troca-seta"><i class="bi bi-arrow-right-circle"></i></div>
+    <div class="col-md-5"><div class="p-3 rounded h-100" style="background:var(--st-good-bg)">
+      <div class="small text-2 mb-1">Nova chave (entra)</div>
+      <div class="opcoes-radio">{% for r in form.origem %}<div class="form-check bg-transparent">{{ r.tag }}<label class="form-check-label small" for="{{ r.id_for_label }}">{{ r.choice_label }}</label></div>{% endfor %}</div>
+    </div></div>
+  </div>
+  <div id="boxEstoque" class="mb-3">
+    {% if tem_estoque %}{% include "estoque/parciais/campo.html" with campo=form.chave_estoque %}
+    <div class="form-text">Chaves do mesmo produto aparecem primeiro.</div>
+    {% else %}<div class="alert alert-warning py-2 small mb-0"><i class="bi bi-exclamation-triangle"></i> Não há chaves disponíveis no estoque. Use “Cadastrar uma chave nova”.</div>{% endif %}
+  </div>
+  <div id="boxNova" class="row g-3 mb-3">
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.nova_chave %}</div>
+    <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.nova_data_compra %}</div>
+    <div class="col-md-3">{% include "estoque/parciais/campo.html" with campo=form.nova_valor %}</div>
+    <div class="col-md-4">{% include "estoque/parciais/campo.html" with campo=form.nova_fornecedor %}</div>
+    <div class="col-md-4">{% include "estoque/parciais/campo.html" with campo=form.nova_nota_fiscal %}</div>
+    {% if a.chave.modalidade != 'perpetua' %}<div class="col-md-4">{% include "estoque/parciais/campo.html" with campo=form.nova_vencimento %}</div>{% endif %}
+    <div class="col-12 form-text mt-0">A nova chave é cadastrada como {{ a.chave.produto }} ({{ a.chave.get_modalidade_display|lower }}).</div>
+  </div>
+  <hr>
+  <div class="row g-3">
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.motivo %}</div>
+    <div class="col-md-6">{% include "estoque/parciais/campo.html" with campo=form.data %}</div>
+    <div class="col-12 opcoes-radio"><label class="form-label">{{ form.destino_antiga.label }}</label>
+      {% for r in form.destino_antiga %}<div class="form-check">{{ r.tag }}<label class="form-check-label" for="{{ r.id_for_label }}">{{ r.choice_label }}</label></div>{% endfor %}</div>
+    <div class="col-12">{% include "estoque/parciais/campo.html" with campo=form.observacao %}</div>
+  </div>
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="bi bi-arrow-left-right"></i> Confirmar troca</button>
+    <a href="{{ a.dispositivo.get_absolute_url }}" class="btn btn-outline-secondary">Cancelar</a></div>
+</div></form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var radios = document.querySelectorAll('input[name="origem"]'), be = document.getElementById("boxEstoque"), bn = document.getElementById("boxNova");
+  {% if not tem_estoque %}if (!document.querySelector('input[name="origem"]:checked') || "{{ form.origem.value }}" !== "nova") { document.querySelector('input[name="origem"][value="nova"]').checked = true; }{% endif %}
+  function t() { var v = (document.querySelector('input[name="origem"]:checked') || {}).value; be.style.display = v === "estoque" ? "" : "none"; bn.style.display = v === "nova" ? "" : "none"; }
+  radios.forEach(function (r) { r.addEventListener("change", t); }); t();
+})();
+</script>
+{% endblock %}

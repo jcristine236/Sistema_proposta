@@ -59,9 +59,10 @@ GRUPOS = [
 ]
 
 
-def montar_email(itens: list[Licenca], ref: date) -> tuple[str, str, str]:
-    vencidas = sum(1 for i in itens if i.dias_ref < 0)
-    a_vencer = len(itens) - vencidas
+def montar_email(itens: list[Licenca], ref: date, chaves=None) -> tuple[str, str, str]:
+    chaves = chaves or []
+    vencidas = sum(1 for i in itens if i.dias_ref < 0) + sum(1 for c in chaves if c.dias_ref < 0)
+    a_vencer = len(itens) + len(chaves) - vencidas
     partes = []
     if a_vencer:
         partes.append(f"{a_vencer} a vencer")
@@ -73,7 +74,8 @@ def montar_email(itens: list[Licenca], ref: date) -> tuple[str, str, str]:
         g = [i for i in itens if cond(i.dias_ref)]
         if g:
             grupos.append({"titulo": titulo, "cor": cor, "itens": g})
-    ctx = {"grupos": grupos, "ref": ref, "app_url": settings.LICENCAS_APP_URL, "total": len(itens)}
+    ctx = {"grupos": grupos, "ref": ref, "app_url": settings.LICENCAS_APP_URL, "total": len(itens) + len(chaves),
+           "chaves": chaves}
     return (assunto, render_to_string("licencas/email/aviso.txt", ctx),
             render_to_string("licencas/email/aviso.html", ctx))
 
@@ -90,17 +92,22 @@ def enviar(assunto: str, texto: str, html: str | None = None) -> None:
 
 def executar_avisos(ref: date | None = None, simular: bool = False) -> tuple[int, str | None, str | None]:
     """Envia o e-mail do dia. Retorna (qtde de licenças, assunto, html)."""
+    from estoque import servicos as estoque_servicos  # import tardio: estoque depende de licencas
+
     ref = ref or hoje()
     itens = avisos_pendentes(ref)
-    if not itens:
+    chaves = estoque_servicos.avisos_pendentes(ref)
+    total = len(itens) + len(chaves)
+    if not total:
         return 0, None, None
-    assunto, texto, html = montar_email(itens, ref)
+    assunto, texto, html = montar_email(itens, ref, chaves)
     if simular:
-        return len(itens), assunto, html
+        return total, assunto, html
     enviar(assunto, texto, html)
     with transaction.atomic():
         Notificacao.objects.bulk_create(
             [Notificacao(licenca=i, vencimento=i.vencimento, marco=i.marco) for i in itens],
             ignore_conflicts=True,
         )
-    return len(itens), assunto, html
+        estoque_servicos.registrar_avisos(chaves)
+    return total, assunto, html

@@ -1,0 +1,72 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}{{ c.produto }} · {{ c.chave_curta }}{% endblock %}
+{% block h1 %}{{ c.produto }}{% endblock %}
+{% block sub %}Chave {{ c.chave_curta }} · {{ c.get_modalidade_display }}{% endblock %}
+{% block acoes %}
+{% if c.pode_ativar %}<a href="{% url 'estoque:chave_ativar' c.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-plug"></i> Ativar em dispositivo</a>{% endif %}
+<a href="{% url 'estoque:chave_editar' c.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>
+<div class="dropdown">
+  <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="dropdown" aria-label="Mais ações"><i class="bi bi-three-dots"></i></button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    {% if c.invalida %}
+    <li><form method="post" action="{% url 'estoque:chave_reativar' c.pk %}">{% csrf_token %}<button class="dropdown-item"><i class="bi bi-arrow-counterclockwise me-2"></i>Voltar para o estoque</button></form></li>
+    {% else %}
+    <li><button class="dropdown-item text-danger" data-bs-toggle="modal" data-bs-target="#mInutilizar"><i class="bi bi-slash-circle me-2"></i>Inutilizar chave</button></li>
+    {% endif %}
+    {% if not historico %}<li><hr class="dropdown-divider"></li>
+    <li><form method="post" action="{% url 'estoque:chave_excluir' c.pk %}" onsubmit="return confirm('Excluir esta chave?')">{% csrf_token %}<button class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Excluir (cadastrada por engano)</button></form></li>{% endif %}
+  </ul>
+</div>
+{% endblock %}
+{% block conteudo %}
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="cartao h-100"><div class="corpo">
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+      <span class="tipo-icone-g" style="--tipo:{{ c.produto.tipo.cor }}"><i class="bi {{ c.produto.tipo.icone }}"></i></span>
+      <div class="min-w-0"><div class="text-2 small">Nº de série / chave</div>
+        <div class="d-flex align-items-center gap-2"><span class="fs-5 fw-semibold" style="font-family:Consolas,monospace;word-break:break-all" id="k">{{ c.chave|default:"(sem chave)" }}</span>
+        {% if c.chave %}<button class="btn btn-outline-secondary btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('k').innerText);this.innerHTML='<i class=\'bi bi-check2\'></i>'" title="Copiar"><i class="bi bi-clipboard"></i></button>{% endif %}</div></div>
+      <div class="ms-auto">{% chave_badge c %}</div>
+    </div>
+    {% if c.invalida %}<div class="alert alert-danger py-2 small"><i class="bi bi-slash-circle"></i> Inutilizada em {{ c.invalida_em|date:"d/m/Y" }}{% if c.motivo_invalida %}: {{ c.motivo_invalida }}{% endif %}</div>{% endif %}
+    <div class="dl-grid">
+      <div><div class="k">Produto</div><div class="v"><a href="{% url 'estoque:chaves' %}?produto={{ c.produto_id }}">{{ c.produto }}</a></div></div>
+      <div><div class="k">Modalidade</div><div class="v">{{ c.get_modalidade_display }}</div></div>
+      <div><div class="k">Vencimento</div><div class="v">{% if c.modalidade == 'perpetua' %}Não vence{% else %}{{ c.vencimento|date:"d/m/Y"|default:"—" }}{% if c.dias_vencimento is not None %} <span class="text-2 small">({% if c.dias_vencimento < 0 %}vencida{% else %}em {{ c.dias_vencimento }} dias{% endif %})</span>{% endif %}{% endif %}</div></div>
+      <div><div class="k">Ativações</div><div class="v">{{ c.uso_atual }} em uso de {{ c.ativacoes_max }}</div></div>
+      <div><div class="k">Conta vinculada</div><div class="v">{{ c.conta|default:"—" }}</div></div>
+      <div><div class="k">Compra</div><div class="v">{{ c.data_compra|date:"d/m/Y"|default:"—" }}</div></div>
+      <div><div class="k">Fornecedor</div><div class="v">{{ c.fornecedor|default:"—" }}</div></div>
+      <div><div class="k">Nota fiscal / pedido</div><div class="v">{{ c.nota_fiscal|default:"—" }}</div></div>
+      <div><div class="k">Valor</div><div class="v">{{ c.valor|moeda }}</div></div>
+    </div>
+    {% if c.observacoes %}<div class="mt-3 small" style="white-space:pre-wrap">{{ c.observacoes }}</div>{% endif %}
+    <div class="small text-2 mt-3">Cadastrada em {{ c.criado_em|date:"d/m/Y H:i" }}{% if c.criado_por %} por {{ c.criado_por.get_full_name|default:c.criado_por.username }}{% endif %}</div>
+  </div></div></div>
+  <div class="col-lg-4"><div class="cartao h-100"><div class="cab"><i class="bi bi-pc-display text-2"></i><h2>Onde está ativa agora</h2></div>
+    <ul class="lista-venc">
+    {% for a in historico %}{% if a.ativa %}
+      <li><a href="{{ a.dispositivo.get_absolute_url }}"><span class="avatar"><i class="bi {{ a.dispositivo.icone }}"></i></span>
+        <span class="meio"><div class="t">{{ a.dispositivo.nome }}</div><div class="s">{{ a.dispositivo.cliente }}{% if a.dispositivo.usuario %} · {{ a.dispositivo.usuario }}{% endif %}</div></span>
+        <span class="dir"><div class="d">desde {{ a.ativada_em|date:"d/m/Y" }}</div></span></a></li>
+    {% endif %}{% endfor %}
+    {% if c.uso_atual == 0 %}<li class="vazio"><i class="bi bi-box-seam"></i>Não está ativa em nenhum dispositivo.
+      {% if c.pode_ativar %}<div class="mt-2"><a href="{% url 'estoque:chave_ativar' c.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-plug"></i> Ativar agora</a></div>{% endif %}</li>{% endif %}
+    </ul>
+  </div></div>
+</div>
+
+<div class="cartao"><div class="cab"><i class="bi bi-clock-history text-2"></i><h2>Histórico de ativações desta chave</h2><span class="extra small text-2">{{ historico|length }} registro{{ historico|length|pluralize }}</span></div>
+  {% include "estoque/parciais/historico.html" with modo="chave" %}
+</div>
+
+<div class="modal fade" id="mInutilizar" tabindex="-1"><div class="modal-dialog"><form class="modal-content" method="post" action="{% url 'estoque:chave_inutilizar' c.pk %}">{% csrf_token %}
+  <div class="modal-header"><h5 class="modal-title">Inutilizar chave</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body">
+    <p class="small text-2">A chave não poderá mais ser ativada. Se estiver ativa em algum dispositivo, a ativação será encerrada — tudo continua no histórico.</p>
+    <div class="mb-3"><label class="form-label">{{ inutilizar_form.motivo.label }}</label>{{ inutilizar_form.motivo }}</div>
+    <div><label class="form-label">{{ inutilizar_form.data.label }}</label>{{ inutilizar_form.data }}</div>
+  </div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-danger">Inutilizar</button></div>
+</form></div></div>
+{% endblock %}

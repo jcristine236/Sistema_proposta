@@ -19,6 +19,20 @@
       {% endfor %}
     </table>
   {% endfor %}
+  {% if chaves %}
+    <h3 style="font-size:15px;margin:22px 0 8px;padding-left:10px;border-left:4px solid #6a4ce2">Licenças internas CADDI (assinaturas) ({{ chaves|length }})</h3>
+    <table cellpadding="7" style="border-collapse:collapse;width:100%;font-size:13px">
+      <tr style="background:#f4f6fa;text-align:left;color:#5f6673"><th>Produto</th><th>Chave</th><th>Vencimento</th><th>Dias</th><th></th></tr>
+      {% for c in chaves %}
+      <tr style="border-bottom:1px solid #eceff4">
+        <td><b>{{ c.produto }}</b></td><td style="font-family:Consolas,monospace">{{ c.chave_curta }}</td>
+        <td style="white-space:nowrap">{{ c.vencimento|date:"d/m/Y" }}</td>
+        <td style="white-space:nowrap">{% if c.dias_ref < 0 %}{{ c.dias_ref|stringformat:"d"|slice:"1:" }} atrasada{% elif c.dias_ref == 0 %}hoje{% else %}{{ c.dias_ref }}{% endif %}</td>
+        <td><a href="{{ app_url }}{{ c.get_absolute_url }}" style="color:#1b64be">Abrir</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% endif %}
     <p style="margin-top:24px"><a href="{{ app_url }}" style="background:#257de0;color:#fff;padding:9px 16px;border-radius:7px;text-decoration:none;font-size:14px">Abrir o sistema de licenças</a></p>
   </div>
 </div>

@@ -1,0 +1,93 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Painel CADDI{% endblock %}
+{% block h1 %}Gestão de licenças CADDI{% endblock %}
+{% block sub %}Estoque de chaves, dispositivos e histórico de ativações{% endblock %}
+{% block acoes %}
+<a href="{% url 'estoque:compra' %}" class="btn btn-primary btn-sm"><i class="bi bi-cart-plus"></i> Registrar compra</a>
+{% endblock %}
+{% block conteudo %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg"><a href="{% url 'estoque:chaves' %}?situacao=disponivel" class="cartao kpi k-good"><span class="barra"></span><span class="ic"><i class="bi bi-box-seam"></i></span>
+    <div class="rot">Disponíveis</div><div class="valor">{{ cont.disponivel }}</div><div class="det">{% if valor_estoque %}{{ valor_estoque|moeda }} em estoque{% else %}prontas para ativar{% endif %}</div></a></div>
+  <div class="col-6 col-lg"><a href="{% url 'estoque:chaves' %}?situacao=em_uso" class="cartao kpi k-primary"><span class="barra"></span><span class="ic"><i class="bi bi-pc-display"></i></span>
+    <div class="rot">Em uso</div><div class="valor">{{ cont.em_uso }}</div><div class="det">{{ ativas }} {% if ativas == 1 %}ativação ativa{% else %}ativações ativas{% endif %}</div></a></div>
+  <div class="col-6 col-lg"><a href="{% url 'estoque:chaves' %}?situacao=vencida" class="cartao kpi k-serious"><span class="barra"></span><span class="ic"><i class="bi bi-calendar-x"></i></span>
+    <div class="rot">Vencidas</div><div class="valor">{{ cont.vencida }}</div><div class="det">{{ vencendo|length }} vencem em 30 dias</div></a></div>
+  <div class="col-6 col-lg"><a href="{% url 'estoque:chaves' %}?situacao=invalida" class="cartao kpi k-critical"><span class="barra"></span><span class="ic"><i class="bi bi-slash-circle"></i></span>
+    <div class="rot">Inutilizadas</div><div class="valor">{{ cont.invalida }}</div><div class="det">erro / bloqueio</div></a></div>
+  <div class="col-6 col-lg"><a href="{% url 'estoque:dispositivos' %}" class="cartao kpi k-neutral"><span class="barra"></span><span class="ic"><i class="bi bi-laptop"></i></span>
+    <div class="rot">Dispositivos</div><div class="valor">{{ dispositivos }}</div><div class="det">{{ total }} chaves cadastradas</div></a></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-box-seam text-2"></i><h2>Estoque por produto</h2>
+        <span class="extra legenda-pontos"><span><i style="background:var(--app-primary)"></i>Em uso</span><span><i style="background:var(--st-good)"></i>Disponível</span><span><i style="background:var(--st-neutral)"></i>Inutilizada/vencida</span></span></div>
+      {% if produtos %}
+      <table class="tabela"><thead><tr><th>Produto</th><th style="width:34%">Distribuição</th><th class="num">Em uso</th><th class="num">Disp.</th><th></th></tr></thead><tbody>
+      {% for x in produtos %}
+        <tr>
+          <td><div class="d-flex gap-2 align-items-start">{% tipo_chip x.p.tipo False %}<div><a href="{% url 'estoque:chaves' %}?produto={{ x.p.pk }}" class="prod">{{ x.p.nome }}</a>
+            {% if x.baixo %}<div class="mt-1"><span class="sit sit-critico"><i class="bi bi-exclamation-triangle-fill"></i> Estoque baixo (mín. {{ x.p.estoque_minimo }})</span></div>{% endif %}</div></div></td>
+          <td>{% if x.total %}<div class="estoque-barra" title="{{ x.em_uso }} em uso · {{ x.disponiveis }} disponíveis · {{ x.total|add:0 }} no total">
+            <span class="u" style="width:{% widthratio x.em_uso x.total 100 %}%"></span><span class="d" style="width:{% widthratio x.disponiveis x.total 100 %}%"></span><span class="x" style="flex:1"></span></div>{% endif %}</td>
+          <td class="num">{{ x.em_uso }}</td>
+          <td class="num fw-semibold">{{ x.disponiveis }}</td>
+          <td class="text-end"><a href="{% url 'estoque:compra' %}?produto={{ x.p.pk }}" class="btn btn-outline-secondary btn-sm" title="Registrar compra deste produto"><i class="bi bi-plus-lg"></i></a></td>
+        </tr>
+      {% endfor %}</tbody></table>
+      {% else %}<div class="vazio"><i class="bi bi-box-seam"></i>Nenhum produto ainda. <a href="{% url 'estoque:produto_novo' %}">Cadastre o primeiro</a> e depois registre uma compra.</div>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-activity text-2"></i><h2>Últimas movimentações</h2></div>
+      {% for m in movimentos %}
+      <div class="mov">
+        <span class="ic {{ m.tipo }}"><i class="bi {% if m.tipo == 'ativou' %}bi-plug-fill{% elif m.tipo == 'trocou' %}bi-arrow-left-right{% else %}bi-power{% endif %}"></i></span>
+        <div class="flex-grow-1 min-w-0">
+          <div class="small"><b>{% if m.tipo == 'ativou' %}Ativada{% elif m.tipo == 'trocou' %}Trocada{% else %}Desativada{% endif %}</b>
+            {{ m.a.chave.produto }} em <a href="{{ m.a.dispositivo.get_absolute_url }}">{{ m.a.dispositivo.nome }}</a></div>
+          <div class="mini text-2 small">{{ m.a.dispositivo.cliente }} · <span class="serie">{{ m.a.chave.chave_curta }}</span>{% if m.tipo != 'ativou' and m.a.motivo %} · {{ m.a.get_motivo_display }}{% endif %}</div>
+        </div>
+        <span class="small text-2 text-nowrap">{{ m.data|date:"d/m/Y" }}</span>
+      </div>
+      {% empty %}<div class="vazio"><i class="bi bi-activity"></i>Nenhuma movimentação ainda.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-calendar-event text-2"></i><h2>Assinaturas que vencem em 30 dias</h2>
+        <a class="extra" href="{% url 'estoque:chaves' %}?ordem=vencimento&modalidade=anual">Ver todas</a></div>
+      <ul class="lista-venc">
+      {% for c in vencendo %}
+        <li><a href="{{ c.get_absolute_url }}">
+          <span class="data-box"><div class="m">{{ c.vencimento|date:"M" }}</div><div class="dd">{{ c.vencimento|date:"d" }}</div></span>
+          <span class="meio"><div class="t">{{ c.produto }}</div><div class="s"><span class="serie">{{ c.chave_curta }}</span> · {{ c.get_modalidade_display }}</div></span>
+          <span class="dir"><div class="d">em {{ c.dias_vencimento }} dia{{ c.dias_vencimento|pluralize }}</div></span>
+        </a></li>
+      {% empty %}<li class="vazio"><i class="bi bi-check2-all"></i>Nenhuma assinatura vence nos próximos 30 dias.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-building text-2"></i><h2>Clientes com licenças CADDI</h2>
+        <a class="extra" href="{% url 'estoque:dispositivos' %}">Dispositivos</a></div>
+      <ul class="lista-venc">
+      {% for c in por_cliente %}
+        <li><a href="{% url 'estoque:dispositivos' %}?cliente={{ c.pk }}">
+          <span class="avatar">{{ c.iniciais }}</span>
+          <span class="meio"><div class="t">{{ c.nome }}</div></span>
+          <span class="dir"><span class="sit sit-em_uso"><i class="bi bi-key-fill"></i> {{ c.ativas }} ativa{{ c.ativas|pluralize }}</span></span>
+        </a></li>
+      {% empty %}<li class="vazio"><i class="bi bi-building"></i>Nenhuma licença CADDI ativada ainda.</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
