@@ -539,7 +539,7 @@
 .pp .fe-band .eyebrow{color:rgba(255,255,255,.85);font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:600}
 .pp .fe-band h2{font:700 29px/1.12 var(--font-title);color:#fff;margin-top:6px}
 .pp .fe-band h2 em{color:rgba(255,255,255,.92);font-style:italic;font-weight:600}
-.pp .fe-ic{margin-left:auto;width:62px;height:62px;border:2px solid rgba(255,255,255,.7);border-radius:14px;display:grid;place-items:center;font-size:26px;position:relative;z-index:2}
+.pp .fe-ic{margin-left:auto;width:92px;height:92px;border:1.5px solid rgba(255,255,255,.45);background:rgba(255,255,255,.14);box-shadow:0 10px 26px -12px rgba(0,0,0,.45);border-radius:20px;display:grid;place-items:center;position:relative;z-index:2}
 .pp .fe-body{background:color-mix(in srgb,var(--fa) 5%,#fff);padding:28px 34px 32px}
 .pp .fe-para{max-width:720px;color:var(--primary);font-style:italic;margin:2px 0 6px}
 .pp .fe-para b{font-style:normal}
@@ -580,4 +580,4 @@
 .pp .inv-ecos .ie-impl{display:flex;justify-content:space-between;align-items:center;margin-top:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:14px 18px;color:#fff}
 .pp .inv-ecos .ie-impl b{font:700 18px var(--font-title)}
 
-.pp .fe-ic img{width:36px;height:36px;object-fit:contain}
+.pp .fe-ic img{width:54px;height:54px;object-fit:contain}
