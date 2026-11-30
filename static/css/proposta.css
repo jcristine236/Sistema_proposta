@@ -529,3 +529,53 @@
 @media(max-width:480px){.pp .modal-2{grid-template-columns:1fr}}
 .pp .modal{max-height:92vh;overflow:auto}
 .pp .modal .modal-erro{color:#b42318;margin:10px 0 0;font-size:14px}
+
+/* ===== Ecossistema Contábil Fase: páginas de fase ===== */
+.pp .fe-fase{--fa:#334155;margin:0 0 40px;border-radius:20px;overflow:hidden;border:1px solid color-mix(in srgb,var(--fa) 20%,#fff)}
+.pp .fe-fase:last-child{margin-bottom:0}
+.pp .fe-band{background:linear-gradient(135deg,var(--fa),color-mix(in srgb,var(--fa) 62%,#000 14%));color:#fff;padding:34px 36px;display:flex;align-items:center;gap:24px;position:relative;overflow:hidden}
+.pp .fe-band::after{content:"";position:absolute;width:150px;height:150px;border:4px solid rgba(255,255,255,.2);border-radius:18px;transform:rotate(45deg);right:36px;top:-42px}
+.pp .fe-letra{font:700 96px/.74 var(--font-title);color:rgba(255,255,255,.96)}
+.pp .fe-band .eyebrow{color:rgba(255,255,255,.85);font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:600}
+.pp .fe-band h2{font:700 29px/1.12 var(--font-title);color:#fff;margin-top:6px}
+.pp .fe-band h2 em{color:rgba(255,255,255,.92);font-style:italic;font-weight:600}
+.pp .fe-ic{margin-left:auto;width:62px;height:62px;border:2px solid rgba(255,255,255,.7);border-radius:14px;display:grid;place-items:center;font-size:26px;position:relative;z-index:2}
+.pp .fe-body{background:color-mix(in srgb,var(--fa) 5%,#fff);padding:28px 34px 32px}
+.pp .fe-para{max-width:720px;color:var(--primary);font-style:italic;margin:2px 0 6px}
+.pp .fe-para b{font-style:normal}
+.pp .fe-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0}
+.pp .fe-tiles>div{background:#fff;border:1px solid color-mix(in srgb,var(--fa) 20%,#fff);border-bottom:3px solid var(--fa);border-radius:12px;padding:15px}
+.pp .fe-tiles .n{font:700 22px var(--font-title);color:var(--fa)}
+.pp .fe-tiles .l{font-size:12.5px;color:var(--muted);margin-top:3px}
+.pp .fe-sub{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--fa);font-weight:700;margin:26px 0 13px}
+.pp .fe-incluso{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.pp .fe-item{display:flex;gap:11px;background:#fff;border:1px solid color-mix(in srgb,var(--fa) 15%,#fff);border-radius:10px;padding:12px 14px}
+.pp .fe-item .ck{flex:0 0 22px;width:22px;height:22px;border-radius:50%;background:var(--fa);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:1px}
+.pp .fe-item b{display:block;font-weight:600;font-size:14.5px}
+.pp .fe-item span{font-size:13px;color:var(--muted)}
+.pp .fe-passos{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pp .fe-passos>div{border-radius:12px;padding:17px;color:#fff;background:var(--fa)}
+.pp .fe-passos>div:nth-child(2){background:color-mix(in srgb,var(--fa) 82%,#000 6%)}
+.pp .fe-passos>div:nth-child(3){background:color-mix(in srgb,var(--fa) 68%,#000 12%)}
+.pp .fe-passos .num{font:italic 700 28px var(--font-title);opacity:.9}
+.pp .fe-passos b{display:block;margin:2px 0 4px}
+.pp .fe-passos span{font-size:13px;opacity:.92}
+.pp .fe-callout{margin-top:20px;background:var(--fa);color:#fff;border-radius:12px;padding:16px 20px;font-size:14px}
+@media(max-width:720px){.pp .fe-tiles,.pp .fe-passos{grid-template-columns:1fr}.pp .fe-incluso{grid-template-columns:1fr}.pp .fe-band{flex-wrap:wrap;padding:24px}.pp .fe-letra{font-size:64px}.pp .fe-ic{display:none}}
+
+/* ===== Ecossistema: investimento ===== */
+.pp .inv-ecos .ie-card{background:#fff;color:var(--primary);border-radius:18px;padding:22px 24px;box-shadow:0 20px 50px -24px rgba(0,0,0,.5)}
+.pp .ie-scroll{overflow-x:auto}
+.pp .ie-tab{width:100%;border-collapse:collapse;min-width:520px}
+.pp .ie-tab th,.pp .ie-tab td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line);font-size:14.5px;vertical-align:middle}
+.pp .ie-tab th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.pp .ie-tab .r{text-align:right;font-variant-numeric:tabular-nums}
+.pp .ie-dot{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;color:#fff;font:700 14px var(--font-title);margin-right:8px;vertical-align:middle}
+.pp .ie-tag{font-size:11px;color:var(--muted);font-style:normal}
+.pp .ie-sumline{display:flex;justify-content:space-between;padding:9px 0;font-size:14px;color:var(--muted)}
+.pp .ie-sumline.disc{color:var(--primary-2);font-weight:600}
+.pp .ie-final{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--primary);margin-top:6px;padding-top:14px}
+.pp .ie-final small{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.pp .ie-final strong{font:700 32px var(--font-title);color:var(--primary)}
+.pp .inv-ecos .ie-impl{display:flex;justify-content:space-between;align-items:center;margin-top:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:14px 18px;color:#fff}
+.pp .inv-ecos .ie-impl b{font:700 18px var(--font-title)}

@@ -36,6 +36,13 @@ def carregar_catalogo() -> dict:
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=1)
+def carregar_conteudo() -> dict:
+    """Conteúdo (textos) das páginas de cada fase."""
+    p = Path(settings.BASE_DIR) / "seed" / "precos" / "fase-ecossistema-conteudo.json"
+    return json.loads(p.read_text(encoding="utf-8")).get("fases", {})
+
+
 def _faixa(tabela: list[dict], cnpj: int, filtro: dict) -> dict | None:
     """A faixa de CNPJ que cobre a carteira: menor faixa >= cnpj; senão a maior.
     Abaixo do mínimo cai na menor faixa (cobra o mínimo)."""

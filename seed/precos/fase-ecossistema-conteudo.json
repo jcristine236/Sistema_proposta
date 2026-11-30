@@ -1,0 +1,159 @@
+{
+  "_sobre": "Conteúdo das páginas de cada fase do Ecossistema Contábil Fase (textos do PDF oficial). Separado do catálogo de preços (que é reimportado da planilha). Para uma fase nova, acrescente uma entrada aqui.",
+  "fases": {
+    "C": {
+      "cor": "#2f7d5b",
+      "icone": "🔎",
+      "eyebrow": "Fase C • Consultas",
+      "titulo": ["Todas as certidões da carteira,", "em um clique."],
+      "paraQuem": "escritórios que conferem a regularidade fiscal dos clientes todo mês e querem parar de abrir um site por vez. Cadastre os CNPJs uma vez e consulte a carteira inteira em lote.",
+      "destaques": [["6 CNDs", "automatizadas"], ["6 docs", "cadastrais por empresa"], ["+20", "prefeituras com CND municipal"], ["Em lote", "toda a carteira de uma vez"]],
+      "incluso": [
+        ["6 CNDs automatizadas", "TST, RFB, ICMS (SP), FGTS, Municipal e PGE (SP), sem abrir um site por empresa."],
+        ["Cadastro completo", "Seis documentos cadastrais de cada empresa, reunidos no mesmo lugar."],
+        ["Situação fiscal", "Quando uma certidão não sai limpa, o Fase C investiga o motivo na RFB, no ICMS (SP) e na PGE (SP)."],
+        ["CND Municipal", "Cobertura em mais de 20 prefeituras, direto no painel."],
+        ["Consulta em lote", "Toda a carteira de uma vez, com status regular, devedor ou indeterminado."],
+        ["Agendadas e manuais", "Consultas agendadas rodam sozinhas todo mês (1, 2 ou 4, conforme o plano), mais 30 consultas manuais por mês."]
+      ],
+      "comoFunciona": [
+        ["Cadastre", "Informe os CNPJs da carteira uma única vez."],
+        ["Consulte", "Escolha CND, cadastro ou situação fiscal, para um cliente ou para o lote."],
+        ["Acompanhe", "Veja o resultado de toda a carteira no mesmo painel."]
+      ],
+      "callout": ["Como funcionam as consultas", "As agendadas rodam sozinhas no número de vezes por mês do plano escolhido (1, 2 ou 4). As 30 consultas manuais ficam disponíveis para quando você precisar consultar um cliente fora da agenda."]
+    },
+    "D": {
+      "cor": "#3a49a0",
+      "icone": "📤",
+      "eyebrow": "Fase D • Declarações",
+      "titulo": ["DCTFWeb e MIT de toda a carteira,", "em um único envio."],
+      "paraQuem": "escritórios que transmitem DCTFWeb e MIT empresa por empresa no eCAC e perdem horas todo mês perto do prazo. Selecione as empresas, confira e transmita de uma só vez.",
+      "destaques": [["3 obrigações", "MIT e DCTFWeb Pessoal e Fiscal"], ["Em lote", "várias empresas por envio"], ["Ao vivo", "acompanhamento da transmissão"], ["Recibo", "guardado de cada empresa"]],
+      "incluso": [
+        ["Ordem correta", "O MIT sempre vai antes da DCTFWeb Fiscal da mesma competência."],
+        ["DCTFWeb Pessoal", "Tributos previdenciários do Departamento Pessoal."],
+        ["DCTFWeb Fiscal", "PIS, COFINS, IRPJ e CSLL do Departamento Fiscal."],
+        ["Conferência antes do envio", "Arquivo completo, legível, da mesma competência e ainda não transmitido."],
+        ["Pendências à vista", "As empresas que faltam ficam sinalizadas e você seleciona com um clique."],
+        ["Só o que a Receita confirmou", "Uma empresa só é marcada como transmitida após confirmação. Recibo e histórico ficam guardados."]
+      ],
+      "comoFunciona": [
+        ["Selecione", "Empresas e competência, em uma única tela."],
+        ["Transmita", "O Fase D confere, assina com o certificado digital do escritório e transmite."],
+        ["Acompanhe", "Integração oficial via SERPRO, com recibo de cada empresa."]
+      ],
+      "callout": ["Importante saber", "O Fase D transmite as declarações e guarda o recibo. A emissão do DARF numerado da DCTFWeb fica no Fase G."]
+    },
+    "G": {
+      "cor": "#6a5aa6",
+      "icone": "🧾",
+      "eyebrow": "Fase G • Guias",
+      "titulo": ["Guias de todos os clientes,", "emitidas em lote."],
+      "paraQuem": "escritórios que emitem guias do FGTS e DARFs cliente por cliente, todo mês. Escolha as empresas, informe o mês e deixe o Fase G trabalhar.",
+      "destaques": [["2 guias", "FGTS e DARF da DCTFWeb"], ["Em lote", "carteira inteira de uma vez"], ["PDF", "e relatório de cada empresa"], ["Autônomo", "emite sem supervisão"]],
+      "incluso": [
+        ["Guias do FGTS", "Emissão em lote para toda a carteira."],
+        ["DARFs da DCTFWeb", "Guias do DP e do Fiscal emitidas de forma unificada."],
+        ["Download organizado", "PDF da guia e relatório de cada empresa, já identificados."],
+        ["Carteira em um envio", "Escolha as empresas, informe o mês e envie."],
+        ["Reconhece o que já foi feito", "Empresa sem débito no mês ou competência já processada não vira retrabalho."],
+        ["Rastreável", "Registro de empresa, data e responsável por cada emissão."]
+      ],
+      "comoFunciona": [
+        ["Escolha", "As empresas da carteira."],
+        ["Informe o mês", "A competência das guias."],
+        ["Envie", "O Fase G troca de cliente, confere a competência, emite e baixa guia e relatório."]
+      ],
+      "callout": ["Autorização que você já usa", "O Fase G age como uma pessoa do escritório: usa o certificado do escritório e a procuração eletrônica já outorgada para FGTS. Se o escritório já trabalha assim, não há nada novo para configurar."]
+    },
+    "I": {
+      "cor": "#2f74c9",
+      "icone": "🏦",
+      "eyebrow": "Fase I • Integração Bancária",
+      "titulo": ["A conciliação bancária da carteira,", "do extrato ao sistema contábil."],
+      "paraQuem": "escritórios que conciliam extratos banco por banco e cliente por cliente, todo mês. Importe o extrato, concilie com o plano de contas e exporte no formato do sistema contábil do escritório.",
+      "destaques": [["Extrato", "arquivo do banco importado"], ["Sugestões", "de lançamentos automáticas"], ["Em lote", "toda a carteira de uma vez"], ["Exportação", "no formato do sistema contábil"]],
+      "incluso": [
+        ["Importação do extrato", "O arquivo de extrato do banco de cada cliente entra direto no Fase I."],
+        ["Conciliação com o plano de contas", "Cada movimento é conciliado com o plano de contas do sistema contábil."],
+        ["Sugestão de lançamentos", "O Fase I sugere os lançamentos e deixa a conferência muito mais rápida."],
+        ["Exportação no formato certo", "O resultado sai no formato do sistema contábil do escritório."],
+        ["Carteira em lote", "Todos os clientes processados de uma vez, sem repetir o trabalho banco por banco."],
+        ["Painel de acompanhamento", "Movimentos conciliados, com sugestão e pendentes de cada empresa, no mesmo painel."]
+      ],
+      "comoFunciona": [
+        ["Importe", "O extrato do banco de cada cliente."],
+        ["Concilie", "Com o plano de contas, com sugestões de lançamentos."],
+        ["Exporte", "No formato do sistema contábil do escritório."]
+      ],
+      "callout": ["Mais tempo para a análise", "Baixar, importar, conciliar, lançar e exportar, um cliente de cada vez, passa a ser feito para a carteira inteira. A equipe fica com a conferência e a análise."]
+    },
+    "N": {
+      "cor": "#1f3a6e",
+      "icone": "🧾",
+      "eyebrow": "Fase N • Nota Fiscal",
+      "titulo": ["As notas fiscais da carteira,", "emitidas em poucos cliques."],
+      "paraQuem": "escritórios que emitem notas fiscais em nome dos clientes e hoje fazem isso nota por nota, cliente por cliente. Cadastre uma vez e emita para a carteira inteira.",
+      "destaques": [["4 documentos", "NFS-e, NF-e, CT-e e MDF-e"], ["Em lote", "toda a carteira de uma vez"], ["1 cadastro", "cliente, serviço ou produto e dados fiscais"], ["Painel único", "todos os tipos de nota"]],
+      "incluso": [
+        ["Cadastro único", "Cliente, serviço ou produto e informações fiscais cadastrados uma única vez."],
+        ["NFS-e e NF-e", "Notas de serviço e de produto dos clientes do escritório."],
+        ["CT-e e MDF-e", "Conhecimento de transporte e manifesto de documentos fiscais eletrônicos."],
+        ["Emissão em lote", "A carteira inteira em poucos cliques, sem repetir o processo cliente por cliente."],
+        ["Painel único", "Todos os tipos de nota no mesmo painel, com o status de cada emissão."],
+        ["Conversa com as outras fases", "Integração com o Fase X (XML), no mesmo painel do ecossistema."]
+      ],
+      "comoFunciona": [
+        ["Cadastre", "O cliente da carteira."],
+        ["Informe", "O serviço ou produto e as informações fiscais."],
+        ["Emita", "Em lote, para todos os clientes de uma vez."]
+      ],
+      "callout": ["Fase N ou Fase F?", "O Fase N é para a contabilidade emitir as notas dos seus clientes, para toda a carteira. O Fase F é o sistema de gestão da própria empresa, com a nota emitida a partir da venda."]
+    },
+    "S": {
+      "cor": "#2e8b63",
+      "icone": "％",
+      "eyebrow": "Fase S • Simples Nacional",
+      "titulo": ["O Simples Nacional da carteira,", "sem entrar no portal."],
+      "paraQuem": "escritórios com clientes optantes pelo Simples Nacional que querem consultar e gerar documentos de várias empresas sem repetir o acesso ao portal uma a uma.",
+      "destaques": [["5 ações", "optantes, DAS, recibo, extrato e sublimite"], ["Em lote", "várias empresas de uma vez"], ["DAS", "geração dos documentos"], ["Painel único", "junto das outras fases"]],
+      "incluso": [
+        ["Consulta de optantes", "Confira a opção pelo Simples Nacional de cada empresa."],
+        ["Geração do DAS", "Documentos gerados para a carteira contratada."],
+        ["Extrato", "Gere o extrato das empresas sem entrar no portal."],
+        ["Sublimite", "Acompanhe o sublimite de cada empresa."],
+        ["Recibo", "Baixe o recibo de cada empresa sem entrar no portal."],
+        ["Mesmo painel", "Resultados organizados por empresa, junto das outras fases."]
+      ],
+      "comoFunciona": [
+        ["Selecione", "As empresas optantes do Simples Nacional."],
+        ["Escolha a ação", "Consultar optantes, gerar DAS, baixar recibo, gerar extrato ou consultar sublimite."],
+        ["Baixe", "Acompanhe e baixe os resultados no painel."]
+      ],
+      "callout": ["Dimensionamento", "O Fase S pode ser contratado para uma carteira diferente da dos demais módulos, conforme a quantidade de CNPJs do Simples Nacional do escritório."]
+    },
+    "X": {
+      "cor": "#2a4c8f",
+      "icone": "📁",
+      "eyebrow": "Fase X • XML",
+      "titulo": ["Os XMLs de cada cliente,", "na pasta certa."],
+      "paraQuem": "escritórios que precisam ter os XMLs dos clientes completos, organizados e acessíveis para a escrita fiscal e para consultas futuras, sem baixar nota por nota.",
+      "destaques": [["Documentos", "fiscais de entrada e de saída"], ["Automático", "pasta criada por cliente"], ["Padrão", "nome com data, remetente e nº da NF"], ["Sincronizado", "na pasta que você definir"]],
+      "incluso": [
+        ["Recebimento automático", "As notas chegam pelo certificado digital cadastrado."],
+        ["Pasta por cliente", "Criada automaticamente, sem montar nada à mão."],
+        ["Nome padronizado", "Ex.: 2026-10-12 Fornecedor X NF 001234.xml"],
+        ["Sincronização", "Entrega direto na pasta definida por você, inclusive em caminho de rede."],
+        ["Painel de certificados", "Certificados e data de vencimento de cada um no mesmo lugar."],
+        ["Relatórios", "Notas por mês de cada cliente, para conferir a escrita."]
+      ],
+      "comoFunciona": [
+        ["Cadastre", "Os certificados digitais dos clientes."],
+        ["Defina", "A pasta de destino e a sincronização."],
+        ["Receba", "As notas chegam renomeadas na pasta de cada cliente."]
+      ],
+      "callout": ["Onde as notas ficam armazenadas", "O armazenamento dos XMLs é feito no local de sincronização configurado pelo cliente (por exemplo, um caminho de rede). O Fase X cria a pasta de cada cliente e entrega os arquivos já organizados."]
+    }
+  }
+}

@@ -1311,6 +1311,60 @@
     "titulo": "Vamos começar?",
     "botao": "Quero seguir com esta proposta"
    }
+  },
+  {
+   "tipo": "fasesEcossistema",
+   "nome": "Fases do ecossistema",
+   "categoria": "Comercial",
+   "icone": "gear",
+   "descricao": "Uma página por fase ligada (na cor da fase): destaques, o que está incluso e como funciona.",
+   "campos": [
+    {
+     "k": "campo",
+     "rotulo": "Campo do ecossistema",
+     "tipo": "texto"
+    }
+   ],
+   "padrao": {
+    "tipo": "fasesEcossistema",
+    "campo": "ecossistema"
+   }
+  },
+  {
+   "tipo": "investimentoEcossistema",
+   "nome": "Investimento (ecossistema)",
+   "categoria": "Comercial",
+   "icone": "money",
+   "descricao": "Resumo da contratação: fases ligadas, CNPJs, valores, desconto de pacote e total mensal.",
+   "campos": [
+    {
+     "k": "campo",
+     "rotulo": "Campo do ecossistema",
+     "tipo": "texto"
+    },
+    {
+     "k": "titulo",
+     "rotulo": "Título",
+     "tipo": "texto"
+    },
+    {
+     "k": "rotuloTotal",
+     "rotulo": "Rótulo do total",
+     "tipo": "texto"
+    },
+    {
+     "k": "implantacaoTitulo",
+     "rotulo": "Título da implantação",
+     "tipo": "texto"
+    }
+   ],
+   "padrao": {
+    "tipo": "investimentoEcossistema",
+    "campo": "ecossistema",
+    "titulo": "Resumo da contratação",
+    "rotuloTotal": "Valor mensal total",
+    "implantacaoTitulo": "Implantação e treinamento (cobrança única)"
+   }
   }
  ],
  "fundos": [
@@ -1421,6 +1475,11 @@
    "tipo": "adicionais",
    "nome": "Adicionais precificados",
    "descricao": "Itens extras com nome e valor (e opcionalmente quantidade), somados ao total mensal."
+  },
+  {
+   "tipo": "ecossistema",
+   "nome": "Ecossistema (fases)",
+   "descricao": "Conjunto de módulos/fases ligáveis, com faixa de CNPJs e desconto de pacote."
   }
  ],
  "nomesIcones": [

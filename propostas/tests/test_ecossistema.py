@@ -107,3 +107,43 @@ class Descontos(SimpleTestCase):
         r = calcular_ecossistema(_sel(mods))
         self.assertEqual(r["soma"], 578.0)  # 278 + 300
         self.assertEqual(r["nModulos"], 2)
+
+
+_TEMA = {"primaria": "#0b1829", "primaria2": "#185fa5", "destaque": "#378add", "destaqueSuave": "#e6f1fb",
+         "destaqueTexto": "#534ab7", "neutra": "#9fb3cc", "tinta": "#eef5fc",
+         "logo": "/empresas/fase/logo.svg", "logoClaro": "/empresas/fase/logo-claro.svg"}
+
+
+class Render(SimpleTestCase):
+    """As seções do ecossistema renderizam as páginas de fase e o investimento."""
+
+    def _ctx(self, sel=None):
+        from propostas.regras.campos import ecossistema_padrao
+        return {"ecossistema": sel or ecossistema_padrao(), "empresa": {"nome": "FASE"}}
+
+    def _bloco(self, s, sel=None):
+        from propostas.render.secoes import renderizar_bloco
+        return renderizar_bloco(s, self._ctx(sel), _TEMA)
+
+    def test_paginas_das_fases(self):
+        html = self._bloco({"tipo": "fasesEcossistema", "id": "fases-x", "campo": "ecossistema"})
+        self.assertIn("Fase C", html)
+        self.assertIn("Todas as certidões da carteira", html)
+        self.assertIn("Fase X", html)  # as 7 fases renderizam
+
+    def test_investimento(self):
+        html = self._bloco({"tipo": "investimentoEcossistema", "id": "inv-x", "campo": "ecossistema",
+                            "titulo": "Resumo da contratação", "rotuloTotal": "Valor mensal total",
+                            "implantacaoTitulo": "Implantação"})
+        self.assertIn("Resumo da contratação", html)
+        self.assertIn("Valor mensal total", html)
+
+    def test_fase_desligada_some_da_pagina(self):
+        from propostas.regras.campos import ecossistema_padrao
+        sel = ecossistema_padrao()
+        for m in sel["modulos"]:
+            if m["fase"] == "C":
+                m["ligado"] = False
+        html = self._bloco({"tipo": "fasesEcossistema", "id": "fases-x", "campo": "ecossistema"}, sel)
+        self.assertNotIn("Todas as certidões da carteira", html)  # a página da Fase C sumiu
+        self.assertIn("Fase D", html)

@@ -18,7 +18,25 @@ TIPOS_CAMPO = [
     {"tipo": "desconto", "nome": "Desconto", "descricao": "Percentual ou valor fixo, com alerta acima do limite de aprovação."},
     {"tipo": "lista", "nome": "Lista de observações", "descricao": "Pares título + descrição adicionados livremente."},
     {"tipo": "adicionais", "nome": "Adicionais precificados", "descricao": "Itens extras com nome e valor (e opcionalmente quantidade), somados ao total mensal."},
+    {"tipo": "ecossistema", "nome": "Ecossistema (fases)", "descricao": "Conjunto de módulos/fases ligáveis, com faixa de CNPJs e desconto de pacote (Ecossistema Contábil Fase)."},
 ]
+
+
+def ecossistema_padrao() -> dict:
+    """Seleção inicial do campo ecossistema: todas as fases ligadas, 100 CNPJs,
+    contrato SERPRO Interna e 1 consulta (Fase C). Monta a partir do catálogo de
+    preços, então uma fase nova no catálogo já aparece ligada por padrão."""
+    from propostas.regras.ecossistema import carregar_catalogo
+
+    modulos = []
+    for fase, info in carregar_catalogo()["fases"].items():
+        m = {"fase": fase, "ligado": True, "cnpj": 100}
+        if info.get("dimensao") == "serpro":
+            m["contrato"] = "Interna"
+        elif info.get("dimensao") == "consultas":
+            m["consultas"] = 1
+        modulos.append(m)
+    return {"modulos": modulos, "desconto": {"modo": "automatico"}, "implantacao": 800}
 
 
 def valores_padrao(campos: list[dict], hoje: date | None = None) -> dict:
@@ -48,6 +66,8 @@ def valores_padrao(campos: list[dict], hoje: date | None = None) -> dict:
             dados[cid] = [{"titulo": "", "descricao": ""}]
         elif t == "adicionais":
             dados[cid] = []
+        elif t == "ecossistema":
+            dados[cid] = ecossistema_padrao()
     return dados
 
 

@@ -35,6 +35,8 @@ PADROES = {
     "video": ("white", ""),
     "faq": ("white", ""),
     "campoLista": ("white", ""),
+    "fasesEcossistema": ("white", "secao-fases"),
+    "investimentoEcossistema": ("navy", "inv-ecos"),
 }
 
 TIPOS_SECAO = ["capa", *PADROES]
@@ -104,6 +106,34 @@ def _preparar(s: dict, ctx: dict) -> dict:
         p["linhas"] = [[(l[j] if j < len(l) and l[j] is not None else "") for j in range(len(colunas))] for l in tabela.get("linhas") or []]
     elif t == "campoLista":
         p["itens"] = ctx.get(s.get("campo")) or []
+    elif t == "fasesEcossistema":
+        from propostas.regras.ecossistema import carregar_conteudo
+
+        sel = ctx.get(s.get("campo")) or {}
+        cont = carregar_conteudo()
+        paginas = []
+        for m in sel.get("modulos") or []:
+            if not m.get("ligado"):
+                continue
+            c = cont.get(m.get("fase"))
+            if not c:
+                continue
+            paginas.append({**c, "fase": m.get("fase"),
+                            "destaques": [{"n": d[0], "l": d[1]} for d in c.get("destaques") or []],
+                            "incluso": [{"t": i[0], "d": i[1]} for i in c.get("incluso") or []],
+                            "comoFunciona": [{"n": f"{i+1:02d}", "t": p0[0], "d": p0[1]} for i, p0 in enumerate(c.get("comoFunciona") or [])]})
+        p["fases"] = paginas
+    elif t == "investimentoEcossistema":
+        from propostas.regras.ecossistema import calcular_ecossistema, carregar_conteudo
+
+        sel = ctx.get(s.get("campo")) or {}
+        calc = calcular_ecossistema(sel)
+        cont = carregar_conteudo()
+        for l in calc["linhas"]:
+            c = cont.get(l["fase"], {})
+            l["cor"] = c.get("cor", "#334155")
+            l["temDesconto"] = l["desconto"] > 0
+        p["calc"] = calc
     elif t == "resultados":
         p["blocos"] = [
             {**b, "itens_txt": [x if isinstance(x, str) else (x or {}).get("titulo") for x in b.get("itens") or []]}

@@ -26,12 +26,22 @@ def proposta(request, slug):
     ctx = servico.contexto_da_proposta(p)
     tema = servico.tema_da_empresa(p.empresa)
     decisao = p.status if p.status in ("ACEITA", "RECUSADA") else None
+    secoes = (p.snapshot or {}).get("secoes") or []
+    # Total do aceite: do motor do ecossistema quando a proposta o usa; senão, do motor de plano único.
+    mensal = ctx["calc"].get("totalMensal", 0)
+    unico = ctx["calc"].get("totalUnico", 0)
+    ie = next((s for s in secoes if s.get("tipo") == "investimentoEcossistema"), None)
+    if ie:
+        from propostas.regras.ecossistema import calcular_ecossistema
+
+        eco = calcular_ecossistema(ctx.get(ie.get("campo")) or {})
+        mensal, unico = eco["totalMensal"], eco["implantacao"]
     html = renderizar_proposta(
-        (p.snapshot or {}).get("secoes") or [], ctx, tema, modo="publico", slug=p.slug, decisao=decisao, codigo=p.codigo,
+        secoes, ctx, tema, modo="publico", slug=p.slug, decisao=decisao, codigo=p.codigo,
         extras={
             "motivos": servico.motivos_da_empresa(p.empresa),
-            "mensal": brl(ctx["calc"].get("totalMensal", 0)),
-            "unico": brl(ctx["calc"].get("totalUnico", 0)) if ctx["calc"].get("totalUnico", 0) > 0 else "",
+            "mensal": brl(mensal),
+            "unico": brl(unico) if unico > 0 else "",
         },
     )
     return render(request, "publico/proposta.html", {

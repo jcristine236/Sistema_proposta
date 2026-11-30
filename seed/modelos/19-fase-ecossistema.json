@@ -1,0 +1,24 @@
+{
+  "empresa": "fase",
+  "modelo": {
+    "nome": "Ecossistema Contábil Fase",
+    "descricao": "Proposta única das 7 fases (ligáveis), com preço por faixa de CNPJ e desconto de pacote. Fase desligada some da proposta e do investimento. Escalável: fases novas entram pelo catálogo.",
+    "tipoSolucao": "ecossistema",
+    "validadeDias": 15,
+    "campos": [
+      {"id": "cliente", "tipo": "contato", "rotulo": "Nome do cliente", "obrigatorio": true},
+      {"id": "ecossistema", "tipo": "ecossistema", "rotulo": "Fases, CNPJs e desconto"},
+      {"id": "validade", "tipo": "data", "rotulo": "Validade da proposta", "padraoDias": 15},
+      {"id": "observacoes", "tipo": "lista", "rotulo": "Condições comerciais", "rotuloTitulo": "Item", "rotuloDescricao": "Detalhe"}
+    ],
+    "secoes": [
+      {"id": "capa", "tipo": "capa", "capitulo": "Início", "titulo": "Ecossistema\nContábil Fase", "tagline": "Consultas, declarações, guias, conciliação, notas, Simples e XML — em um só lugar", "selos": [{"icone": "calendar", "texto": "Válida até {{validade}}", "estilo": "validade"}]},
+      {"id": "visao", "tipo": "texto", "capitulo": "Visão geral", "numero": "01", "titulo": "Sete fases. Uma rotina mais leve.", "paragrafos": ["O ecossistema contábil Fase automatiza o que mais consome a equipe do escritório: consultar certidões, transmitir declarações, emitir guias, conciliar extratos bancários, emitir notas fiscais, acompanhar o Simples Nacional e organizar XMLs.", "Contrate o conjunto completo ou apenas as fases de que o escritório precisa, com desconto progressivo conforme o pacote."]},
+      {"id": "fases", "tipo": "fasesEcossistema", "capitulo": "As fases", "campo": "ecossistema"},
+      {"id": "investimento", "tipo": "investimentoEcossistema", "capitulo": "Investimento", "campo": "ecossistema", "titulo": "Resumo da contratação", "rotuloTotal": "Valor mensal total", "implantacaoTitulo": "Implantação e treinamento (cobrança única)"},
+      {"id": "condicoes", "tipo": "campoLista", "capitulo": "Condições", "numero": "02", "titulo": "Condições comerciais", "subtitulo": "", "campo": "observacoes", "icone": "check", "mostrarSe": "observacoes"},
+      {"id": "fechamento", "tipo": "fechamento", "capitulo": "Vamos começar?", "titulo": "Vamos montar o ecossistema do seu escritório?", "botao": "Quero seguir com esta proposta", "site": "FASESISTEMAS.COM.BR"}
+    ],
+    "precificacao": {}
+  }
+}

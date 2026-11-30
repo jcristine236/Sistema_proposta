@@ -34,7 +34,7 @@ class SemearTest(TestCase):
         self.assertEqual(Membro.objects.filter(usuario__email="admin@propostas.local").count(), 3)
 
     def test_modelos_carregados(self):
-        self.assertEqual(Modelo.objects.filter(ativo=True).count(), 18)
+        self.assertEqual(Modelo.objects.filter(ativo=True).count(), 19)
         tipos = set(Modelo.objects.filter(empresa__slug="caddi").values_list("tipo_solucao", flat=True))
         self.assertEqual(
             tipos,
