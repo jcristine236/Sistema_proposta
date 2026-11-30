@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block titulo %}Consulta{% endblock %}
+{% block conteudo %}
+<div class="resumo">
+{% for s, rot in [('VENCIDA','Vencidas'),('CRÍTICO','Até 7 dias'),('ATENÇÃO','8 a 30 dias'),('OK','Em dia'),('SEM DATA','Sem data'),('INATIVA','Inativas')] %}
+  <a href="?situacao={{ s }}"><b>{{ resumo[s] }}</b><span class="tag s-{{ s }}">{{ rot }}</span></a>
+{% endfor %}
+</div>
+<div class="card">
+<form class="filtros" method="get">
+  <input name="q" placeholder="Buscar cliente, produto, nº de série…" value="{{ args.get('q','') }}" style="flex:1;min-width:220px">
+  <select name="cliente"><option value="">Todos os clientes</option>
+    {% for c in clientes %}<option {% if args.get('cliente')==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <select name="categoria"><option value="">Todas as categorias</option>
+    {% for c in categorias %}<option {% if args.get('categoria')==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  <select name="situacao"><option value="">Ativas (todas)</option>
+    {% for s in ['VENCIDA','CRÍTICO','ATENÇÃO','OK','SEM DATA','INATIVA'] %}<option {% if args.get('situacao')==s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+  <button class="btn">Filtrar</button> <a class="btn sec" href="{{ url_for('index') }}">Limpar</a>
+</form>
+<p class="mut">{{ regs|length }} licença(s) — referência {{ hoje.strftime('%d/%m/%Y') }}</p>
+<div class="tabela"><table>
+<tr><th>Situação</th><th>Vencimento</th><th>Dias</th><th>Cliente</th><th>Produto</th><th class="esconde-m">Categoria</th><th class="esconde-m">Nº de série</th><th class="esconde-m">Obs.</th></tr>
+{% for r in regs %}
+<tr>
+  <td><span class="tag s-{{ r.situacao }}">{{ r.situacao }}</span></td>
+  <td>{{ r.vencimento|br }}</td>
+  <td>{% if r.dias is not none %}{{ r.dias }}{% endif %}</td>
+  <td><a href="?cliente={{ r.cliente|urlencode }}">{{ r.cliente }}</a></td>
+  <td><a href="{{ url_for('detalhe', id=r.id) }}">{{ r.produto }}</a></td>
+  <td class="esconde-m">{{ r.categoria }}</td>
+  <td class="esconde-m">{{ r.numero_serie or '' }}</td>
+  <td class="esconde-m mut">{{ (r.observacoes or '')[:80] }}</td>
+</tr>
+{% else %}<tr><td colspan="8" class="mut">Nenhuma licença encontrada.</td></tr>{% endfor %}
+</table></div>
+</div>
+{% endblock %}

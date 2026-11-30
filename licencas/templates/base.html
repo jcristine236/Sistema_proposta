@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Licenças{% endblock %} — CADDI</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#101828;--mut:#5b6474;--bd:#e4e7ec;--pri:#1d4ed8;
+ --venc:#b42318;--venc-bg:#fee4e2;--cri:#c4320a;--cri-bg:#ffead5;--ate:#a15c07;--ate-bg:#fef0c7;
+ --ok:#067647;--ok-bg:#dcfae6;--sd:#475467;--sd-bg:#eaecf0}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 "Segoe UI",system-ui,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:#0f172a;color:#fff;padding:12px 20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+header a{color:#cbd5e1;text-decoration:none}header a:hover{color:#fff}header .marca{font-weight:600;color:#fff;font-size:16px}
+main{max-width:1240px;margin:0 auto;padding:20px 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:16px}
+h1{font-size:20px;margin:0 0 12px}h2{font-size:16px;margin:0 0 10px}
+a{color:var(--pri)}
+table{width:100%;border-collapse:collapse}th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);background:#f9fafb}
+tr:hover td{background:#fafbff}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.s-VENCIDA{background:var(--venc-bg);color:var(--venc)}.s-CRÍTICO{background:var(--cri-bg);color:var(--cri)}
+.s-ATENÇÃO{background:var(--ate-bg);color:var(--ate)}.s-OK{background:var(--ok-bg);color:var(--ok)}
+.s-SEM.DATA,.s-SEM{background:var(--sd-bg);color:var(--sd)}.s-INATIVA{background:#f2f4f7;color:#98a2b3}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.resumo a{text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px}
+.resumo b{display:block;font-size:26px}.resumo span{color:var(--mut);font-size:13px}
+.filtros{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #cfd4dc;border-radius:7px;background:#fff;color:var(--tx)}
+textarea{width:100%;min-height:80px}
+.btn{display:inline-block;font:inherit;padding:7px 14px;border-radius:7px;border:1px solid var(--pri);background:var(--pri);color:#fff;cursor:pointer;text-decoration:none}
+.btn.sec{background:#fff;color:var(--tx);border-color:#cfd4dc}.btn.perigo{background:#fff;color:var(--venc);border-color:#fda29b}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}label input,label select{width:100%;margin-top:3px}
+.mut{color:var(--mut)}.flash{padding:10px 14px;border-radius:8px;margin-bottom:12px}
+.flash.ok{background:var(--ok-bg);color:var(--ok)}.flash.erro{background:var(--venc-bg);color:var(--venc)}
+dl{display:grid;grid-template-columns:160px 1fr;gap:6px 12px;margin:0}dt{color:var(--mut)}dd{margin:0;white-space:pre-wrap}
+.tabela{overflow-x:auto}
+@media(max-width:640px){dl{grid-template-columns:1fr}.esconde-m{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <span class="marca">Licenças CADDI</span>
+  <a href="{{ url_for('index') }}">Consulta</a>
+  <a href="{{ url_for('nova') }}">+ Nova licença</a>
+  <a href="{{ url_for('exportar') }}">Exportar CSV</a>
+  {% if session.get('ok') %}<a href="{{ url_for('sair') }}" style="margin-left:auto">Sair</a>{% endif %}
+</header>
+<main>
+{% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+{% block conteudo %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block titulo %}{{ 'Editar' if lic.id else 'Nova' }} licença{% endblock %}
+{% block conteudo %}
+<div class="card">
+<h1>{{ 'Editar licença' if lic.id else 'Nova licença' }}</h1>
+<form method="post">
+<div class="grid">
+  <label>Cliente *<input name="cliente" list="clientes" required value="{{ lic.cliente or '' }}"></label>
+  <datalist id="clientes">{% for c in clientes %}<option value="{{ c }}">{% endfor %}</datalist>
+  <label>Produto *<input name="produto" required value="{{ lic.produto or '' }}" placeholder="Ex.: Office Business Standard"></label>
+  <label>Categoria<select name="categoria">{% for c in categorias %}<option {% if lic.categoria==c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
+  <label>Fornecedor / distribuidor<input name="fornecedor" value="{{ lic.fornecedor or '' }}" placeholder="Ex.: SND, Hostgator, ESET"></label>
+  <label>Nº de série / chave<input name="numero_serie" value="{{ lic.numero_serie or '' }}"></label>
+  <label>Quantidade (usuários/dispositivos)<input name="quantidade" type="number" min="0" value="{{ lic.quantidade or '' }}"></label>
+  <label>Periodicidade<select name="periodicidade"><option value="">—</option>{% for p in periodicidades %}<option {% if lic.periodicidade==p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+  <label>Vencimento<input name="vencimento" type="date" value="{{ lic.vencimento or '' }}"></label>
+</div>
+<p><label style="display:inline-flex;gap:6px;align-items:center;font-size:14px;color:var(--tx)"><input type="checkbox" name="renovacao_automatica" style="width:auto" {% if lic.renovacao_automatica %}checked{% endif %}> Renovação automática (cartão do cliente)</label></p>
+<label>Observações<textarea name="observacoes">{{ lic.observacoes or '' }}</textarea></label>
+<p><button class="btn">Salvar</button> <a class="btn sec" href="{{ url_for('detalhe', id=lic.id) if lic.id else url_for('index') }}">Cancelar</a></p>
+</form>
+</div>
+{% endblock %}
