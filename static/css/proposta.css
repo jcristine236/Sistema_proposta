@@ -534,7 +534,7 @@
 .pp .fe-fase{--fa:#334155;margin:0 0 40px;border-radius:20px;overflow:hidden;border:1px solid color-mix(in srgb,var(--fa) 20%,#fff)}
 .pp .fe-fase:last-child{margin-bottom:0}
 .pp .fe-band{background:linear-gradient(135deg,var(--fa),color-mix(in srgb,var(--fa) 62%,#000 14%));color:#fff;padding:34px 36px;display:flex;align-items:center;gap:24px;position:relative;overflow:hidden}
-.pp .fe-band::after{content:"";position:absolute;width:150px;height:150px;border:4px solid rgba(255,255,255,.2);border-radius:18px;transform:rotate(45deg);right:36px;top:-42px}
+.pp .fe-band::after{content:"";position:absolute;width:170px;height:170px;border:4px solid rgba(255,255,255,.16);border-radius:20px;transform:rotate(45deg);right:-64px;top:-72px;pointer-events:none}
 .pp .fe-letra{font:700 96px/.74 var(--font-title);color:rgba(255,255,255,.96)}
 .pp .fe-band .eyebrow{color:rgba(255,255,255,.85);font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:600}
 .pp .fe-band h2{font:700 29px/1.12 var(--font-title);color:#fff;margin-top:6px}
