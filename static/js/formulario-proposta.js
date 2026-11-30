@@ -204,6 +204,22 @@
           oninput: function (e) { setMod(i, { desconto: num(e.target.value) }); } }));
       }
       filhos.push(h("div", { class: "eco-fase" + (m.ligado ? "" : " off") }, controles));
+      if (m.ligado && f.adicionais && f.adicionais.length) {
+        var atuais = m.adicionais || [];
+        filhos.push(h("div", { class: "eco-add-row" }, f.adicionais.map(function (ad) {
+          var on = atuais.indexOf(ad.id) >= 0;
+          return h("label", { class: "eco-add" + (on ? " on" : "") }, [
+            h("input", { type: "checkbox", marcado: on, style: "width:16px;height:16px",
+              onchange: function (e) {
+                var lista = (modulos[i].adicionais || []).slice();
+                if (e.target.checked) { if (lista.indexOf(ad.id) < 0) lista.push(ad.id); }
+                else { lista = lista.filter(function (x) { return x !== ad.id; }); }
+                setMod(i, { adicionais: lista });
+              } }),
+            "+ " + ad.nome + " · " + brl(ad.precoPorCnpj) + "/CNPJ (sem desconto)",
+          ]);
+        })));
+      }
     });
 
     filhos.push(h("div", { class: "campo", style: "margin-top:14px" }, [h("label", { texto: "Implantação e treinamento (cobrança única, R$)" }),

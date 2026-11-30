@@ -118,10 +118,13 @@ def _preparar(s: dict, ctx: dict) -> dict:
             c = cont.get(m.get("fase"))
             if not c:
                 continue
+            defs = {a["id"]: a for a in (c.get("adicionais") or [])}
+            ativos_ad = [defs[aid] for aid in (m.get("adicionais") or []) if aid in defs]
             paginas.append({**c, "fase": m.get("fase"),
                             "destaques": [{"n": d[0], "l": d[1]} for d in c.get("destaques") or []],
                             "incluso": [{"t": i[0], "d": i[1]} for i in c.get("incluso") or []],
-                            "comoFunciona": [{"n": f"{i+1:02d}", "t": p0[0], "d": p0[1]} for i, p0 in enumerate(c.get("comoFunciona") or [])]})
+                            "comoFunciona": [{"n": f"{i+1:02d}", "t": p0[0], "d": p0[1]} for i, p0 in enumerate(c.get("comoFunciona") or [])],
+                            "adicionais": [{"nome": a["nome"], "descricao": a.get("descricao", "")} for a in ativos_ad]})
         p["fases"] = paginas
     elif t == "investimentoEcossistema":
         from propostas.regras.ecossistema import calcular_ecossistema, carregar_conteudo

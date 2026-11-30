@@ -581,3 +581,6 @@
 .pp .inv-ecos .ie-impl b{font:700 18px var(--font-title)}
 
 .pp .fe-ic img{width:54px;height:54px;object-fit:contain}
+.pp .fe-item.fe-add{background:color-mix(in srgb,var(--fa) 13%,#fff);border-color:color-mix(in srgb,var(--fa) 32%,#fff)}
+.pp .fe-item.fe-add .ck{background:#fff;color:var(--fa);border:1.5px solid var(--fa)}
+.pp .ie-tab tr.ie-add td{background:color-mix(in srgb,var(--primary) 4%,#fff);font-size:13.5px}

@@ -91,11 +91,14 @@ def config_editor() -> dict:
             d["consultasOpcoes"] = sorted({l["consultas"] for l in info["tabela"]})
         if info["dimensao"] == "serpro":
             d["contratos"] = sorted({l["contrato"] for l in info["tabela"]}, reverse=True)  # Interna, Cliente
+        adic = cont.get(f, {}).get("adicionais") or []
+        if adic:
+            d["adicionais"] = [{"id": a["id"], "nome": a["nome"], "precoPorCnpj": a.get("precoPorCnpj", 0)} for a in adic]
         fases[f] = d
     return {"fases": fases, "combos": cat["combos"]}
 
 
-def calcular_ecossistema(selecao: dict, catalogo: dict | None = None) -> dict:
+def calcular_ecossistema(selecao: dict, catalogo: dict | None = None, conteudo: dict | None = None) -> dict:
     """Investimento do ecossistema a partir da seleção de módulos.
 
     selecao = {
@@ -145,7 +148,7 @@ def calcular_ecossistema(selecao: dict, catalogo: dict | None = None) -> dict:
             "faixa": faixa,
         })
 
-    soma = _arred(sum(l["preco"] for l in linhas))
+    soma_fases = _arred(sum(l["preco"] for l in linhas))
     descontavel_total = sum(l["descontavel"] for l in linhas)
 
     # desconto por linha (sem arredondar; arredonda só os totais, p/ bater com a planilha)
@@ -168,19 +171,39 @@ def calcular_ecossistema(selecao: dict, catalogo: dict | None = None) -> dict:
             l["_desc"] = l["descontavel"] * _taxa(curvas, grupo, n)
 
     desconto_total = _arred(sum(l["_desc"] for l in linhas))
-    total = _arred(soma - desconto_total)
-
     for l in linhas:
         l["desconto"] = _arred(l.pop("_desc"))
         l["final"] = _arred(l["preco"] - l["desconto"])
 
+    # Adicionais por fase (ex.: Caixa Postal no Fase C): preço fixo por CNPJ, SEM desconto.
+    conteudo = conteudo if conteudo is not None else carregar_conteudo()
+    adicionais_linhas = []
+    for m in ativos:
+        defs = {a["id"]: a for a in (conteudo.get(m.get("fase"), {}).get("adicionais") or [])}
+        for aid in m.get("adicionais") or []:
+            ad = defs.get(aid)
+            if not ad:
+                continue
+            cnpj = int(m.get("cnpj") or 0)
+            preco = _arred(float(ad.get("precoPorCnpj") or 0) * cnpj)
+            adicionais_linhas.append({
+                "fase": m.get("fase"), "id": aid, "adicional": True, "nome": ad.get("nome", aid),
+                "descricao": ad.get("descricao", ""), "cnpj": cnpj, "unidade": "CNPJs",
+                "precoPorCnpj": float(ad.get("precoPorCnpj") or 0),
+                "preco": preco, "protegido": preco, "descontavel": 0.0, "desconto": 0.0, "final": preco,
+            })
+
+    soma_adic = _arred(sum(l["preco"] for l in adicionais_linhas))
+    soma = _arred(soma_fases + soma_adic)
+    total = _arred(soma_fases - desconto_total + soma_adic)
+
     implantacao = _arred(float(selecao.get("implantacao") or 0))
     return {
-        "linhas": linhas,
+        "linhas": linhas + adicionais_linhas,
         "nModulos": n,
         "soma": soma,
         "descontoTotal": desconto_total,
-        "descontoPct": _arred(desconto_total / soma * 100) if soma else 0.0,
+        "descontoPct": _arred(desconto_total / soma_fases * 100) if soma_fases else 0.0,
         "totalMensal": total,
         "implantacao": implantacao,
         "modoDesconto": modo,

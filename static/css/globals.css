@@ -224,3 +224,6 @@ fieldset:disabled .btn { opacity: .5; }
 .eco-editor .eco-sw.on{background:#2f66c0}
 .eco-editor .eco-sw.on span{left:21px}
 .eco-editor .eco-fase input,.eco-editor .eco-fase select{padding:7px 9px}
+.eco-editor .eco-add-row{padding:2px 0 11px 52px;display:flex;flex-wrap:wrap;gap:16px;border-bottom:1px solid #e3e6eb}
+.eco-editor .eco-add{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#5b6478;cursor:pointer;user-select:none}
+.eco-editor .eco-add.on{color:#1c2438;font-weight:600}

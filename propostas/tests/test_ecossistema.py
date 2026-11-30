@@ -109,6 +109,33 @@ class Descontos(SimpleTestCase):
         self.assertEqual(r["nModulos"], 2)
 
 
+class Adicionais(SimpleTestCase):
+    """Caixa Postal (Fase C): R$2/CNPJ, fixo, sem desconto e fora da contagem de módulos."""
+
+    def test_caixa_postal_so_fase_c(self):
+        mods = [_mod("C", consultas=1, adicionais=["caixaPostal"])]
+        r = calcular_ecossistema(_sel(mods))
+        self.assertEqual(r["nModulos"], 1)              # o adicional não é um módulo
+        self.assertEqual(r["soma"], 448.0)              # 248 (C) + 200 (2 × 100 CNPJs)
+        self.assertEqual(r["descontoTotal"], 0.0)       # 1 módulo não tem desconto
+        self.assertEqual(r["totalMensal"], 448.0)
+        add = [l for l in r["linhas"] if l.get("adicional")]
+        self.assertEqual(len(add), 1)
+        self.assertEqual(add[0]["preco"], 200.0)
+        self.assertEqual(add[0]["desconto"], 0.0)       # nunca entra no desconto
+
+    def test_caixa_postal_nao_entra_no_desconto_do_pacote(self):
+        # C+S (2 módulos → 5%) + Caixa Postal: o desconto é o mesmo que sem o adicional
+        base = calcular_ecossistema(_sel([_mod("C", consultas=1), _mod("S", contrato="Cliente")]))
+        com = calcular_ecossistema(_sel([_mod("C", consultas=1, adicionais=["caixaPostal"]), _mod("S", contrato="Cliente")]))
+        self.assertEqual(base["descontoTotal"], com["descontoTotal"])   # desconto idêntico
+        self.assertEqual(com["totalMensal"], base["totalMensal"] + 200.0)  # só soma o adicional cheio
+
+    def test_sem_adicional_nada_muda(self):
+        r = calcular_ecossistema(_sel([_mod("C", consultas=1)]))
+        self.assertFalse([l for l in r["linhas"] if l.get("adicional")])
+
+
 _TEMA = {"primaria": "#0b1829", "primaria2": "#185fa5", "destaque": "#378add", "destaqueSuave": "#e6f1fb",
          "destaqueTexto": "#534ab7", "neutra": "#9fb3cc", "tinta": "#eef5fc",
          "logo": "/empresas/fase/logo.svg", "logoClaro": "/empresas/fase/logo-claro.svg"}

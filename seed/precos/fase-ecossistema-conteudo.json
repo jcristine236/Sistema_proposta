@@ -72,7 +72,15 @@
         "Como funcionam as consultas",
         "As agendadas rodam sozinhas no número de vezes por mês do plano escolhido (1, 2 ou 4). As 30 consultas manuais ficam disponíveis para quando você precisar consultar um cliente fora da agenda."
       ],
-      "iconeImg": "/empresas/fase/fases/C.svg"
+      "iconeImg": "/empresas/fase/fases/C.svg",
+      "adicionais": [
+        {
+          "id": "caixaPostal",
+          "nome": "Caixa Postal (e-CAC)",
+          "descricao": "Busca automática da Caixa Postal do e-CAC de cada cliente, trazendo as mensagens e comunicados da Receita direto para o painel.",
+          "precoPorCnpj": 2.0
+        }
+      ]
     },
     "D": {
       "cor": "#3a49a0",
