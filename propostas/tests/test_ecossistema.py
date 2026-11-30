@@ -135,6 +135,12 @@ class Adicionais(SimpleTestCase):
         r = calcular_ecossistema(_sel([_mod("C", consultas=1)]))
         self.assertFalse([l for l in r["linhas"] if l.get("adicional")])
 
+    def test_adicional_fica_logo_abaixo_da_fase(self):
+        mods = [_mod("C", consultas=1, adicionais=["caixaPostal"]), _mod("D", contrato="Cliente")]
+        r = calcular_ecossistema(_sel(mods))
+        ordem = [(l["fase"], l.get("adicional", False)) for l in r["linhas"]]
+        self.assertEqual(ordem, [("C", False), ("C", True), ("D", False)])
+
 
 _TEMA = {"primaria": "#0b1829", "primaria2": "#185fa5", "destaque": "#378add", "destaqueSuave": "#e6f1fb",
          "destaqueTexto": "#534ab7", "neutra": "#9fb3cc", "tinta": "#eef5fc",

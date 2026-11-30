@@ -197,9 +197,18 @@ def calcular_ecossistema(selecao: dict, catalogo: dict | None = None, conteudo: 
     soma = _arred(soma_fases + soma_adic)
     total = _arred(soma_fases - desconto_total + soma_adic)
 
+    # Cada adicional aparece logo abaixo da sua fase
+    por_fase: dict = {}
+    for a in adicionais_linhas:
+        por_fase.setdefault(a["fase"], []).append(a)
+    linhas_final = []
+    for l in linhas:
+        linhas_final.append(l)
+        linhas_final.extend(por_fase.get(l["fase"], []))
+
     implantacao = _arred(float(selecao.get("implantacao") or 0))
     return {
-        "linhas": linhas + adicionais_linhas,
+        "linhas": linhas_final,
         "nModulos": n,
         "soma": soma,
         "descontoTotal": desconto_total,
