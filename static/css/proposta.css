@@ -579,3 +579,5 @@
 .pp .ie-final strong{font:700 32px var(--font-title);color:var(--primary)}
 .pp .inv-ecos .ie-impl{display:flex;justify-content:space-between;align-items:center;margin-top:16px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:14px 18px;color:#fff}
 .pp .inv-ecos .ie-impl b{font:700 18px var(--font-title)}
+
+.pp .fe-ic img{width:36px;height:36px;object-fit:contain}

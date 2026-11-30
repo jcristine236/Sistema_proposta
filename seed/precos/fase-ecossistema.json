@@ -463,7 +463,7 @@
     "N": {
       "nome": "Nota Fiscal",
       "dimensao": "unica",
-      "unidade": "clientes",
+      "unidade": "CNPJs",
       "tabela": [
         {
           "cnpj": 50,
