@@ -77,6 +77,24 @@ def _taxa(curvas: dict, grupo: str, n: int) -> float:
     return float(c[str(n)])
 
 
+def config_editor() -> dict:
+    """Catálogo enxuto que o editor do painel usa para montar a UID das fases
+    (nomes, dimensão, faixas de CNPJ, opções de contrato/consultas, cor e combos)."""
+    cat = carregar_catalogo()
+    cont = carregar_conteudo()
+    fases = {}
+    for f, info in cat["fases"].items():
+        d = {"nome": info["nome"], "dimensao": info["dimensao"], "unidade": info["unidade"],
+             "cor": cont.get(f, {}).get("cor", "#334155"),
+             "faixas": sorted({l["cnpj"] for l in info["tabela"]})}
+        if info["dimensao"] == "consultas":
+            d["consultasOpcoes"] = sorted({l["consultas"] for l in info["tabela"]})
+        if info["dimensao"] == "serpro":
+            d["contratos"] = sorted({l["contrato"] for l in info["tabela"]}, reverse=True)  # Interna, Cliente
+        fases[f] = d
+    return {"fases": fases, "combos": cat["combos"]}
+
+
 def calcular_ecossistema(selecao: dict, catalogo: dict | None = None) -> dict:
     """Investimento do ecossistema a partir da seleção de módulos.
 

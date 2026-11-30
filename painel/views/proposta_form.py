@@ -36,6 +36,10 @@ def _tela(request, *, campos, secoes, precificacao, nome_modelo, dados, url_salv
         "urlSalvar": url_salvar, "urlCalculo": "/admin/propostas/calculo", "urlPrevia": "/admin/propostas/previa",
         "chave": chave, "editar": editar,
     }
+    if any(c.get("tipo") == "ecossistema" for c in campos):
+        from propostas.regras.ecossistema import config_editor
+
+        config["ecossistema"] = config_editor()
     return render(request, "painel/propostas/formulario.html", {
         "titulo": f"Editar proposta {editar['codigo']}" if editar else f"Nova proposta · {nome_modelo}",
         "botao": "Salvar alterações" if editar else "Gerar link da proposta",
@@ -118,9 +122,18 @@ def _contexto(request, corpo):
 @require_POST
 @exige_acao("propostas", "ver")
 def calculo(request):
-    ctx, _ = _contexto(request, _corpo(request))
+    ctx, secoes = _contexto(request, _corpo(request))
     if ctx is None:
         return JsonResponse({"erro": "Modelo não encontrado."}, status=404)
+    ie = next((s for s in (secoes or []) if s.get("tipo") == "investimentoEcossistema"), None)
+    if ie:
+        from propostas.regras.ecossistema import calcular_ecossistema, carregar_conteudo
+
+        eco = calcular_ecossistema(ctx.get(ie.get("campo")) or {})
+        cont = carregar_conteudo()
+        for l in eco["linhas"]:
+            l["cor"] = cont.get(l["fase"], {}).get("cor", "#334155")
+        return JsonResponse({"resumo": render_to_string("painel/propostas/_resumo_ecossistema.html", {"eco": eco}), "pct": 0})
     return JsonResponse({"resumo": render_to_string("painel/propostas/_resumo.html", {"calc": ctx["calc"]}),
                          "pct": ctx["calc"]["desconto"]["pct"]})
 

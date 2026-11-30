@@ -136,8 +136,81 @@
       case "desconto": return campoDesconto(c, v, id);
       case "lista": return campoLista(c, v);
       case "adicionais": return campoAdicionais(c, v);
+      case "ecossistema": return campoEcossistema(c, v, id);
     }
     return [];
+  }
+
+  function campoEcossistema(c, v) {
+    var eco = cfg.ecossistema || { fases: {}, combos: [] };
+    var val = v || {};
+    var modulos = (val.modulos || []).slice();
+    var desc = Object.assign({ modo: "automatico" }, val.desconto || {});
+    var implantacao = val.implantacao == null ? 0 : val.implantacao;
+    function commit(redesenhar) { alterar(c.id, { modulos: modulos, desconto: desc, implantacao: implantacao }, redesenhar); }
+    function setMod(i, patch) { modulos = modulos.map(function (m, j) { return j === i ? Object.assign({}, m, patch) : m; }); commit(false); }
+
+    var filhos = [h("label", { texto: c.rotulo })];
+
+    if (eco.combos && eco.combos.length) {
+      filhos.push(h("div", { class: "ajuda", texto: "Pacotes prontos (liga só as fases do combo):" }));
+      filhos.push(h("div", { class: "sugestoes" }, eco.combos.map(function (cb) {
+        return h("button", { type: "button", class: "chip", texto: cb.nome,
+          onclick: function () { modulos = modulos.map(function (m) { return Object.assign({}, m, { ligado: cb.fases.indexOf(m.fase) >= 0 }); }); commit(true); } });
+      })));
+    }
+
+    var selModo = h("select", { onchange: function (e) { desc = Object.assign({}, desc, { modo: e.target.value }); commit(true); } }, [
+      h("option", { value: "automatico", texto: "Automático (desconto de pacote)" }),
+      h("option", { value: "modulo", texto: "Manual por fase (%)" }),
+      h("option", { value: "total", texto: "Manual total (% ou R$)" }),
+    ]);
+    selModo.value = desc.modo;
+    var descLinha = [h("div", { class: "campo" }, [h("label", { texto: "Desconto" }), selModo])];
+    if (desc.modo === "total") {
+      var selUn = h("select", { onchange: function (e) { desc = Object.assign({}, desc, { unidade: e.target.value }); commit(false); } },
+        [h("option", { value: "pct", texto: "%" }), h("option", { value: "rs", texto: "R$" })]);
+      selUn.value = desc.unidade || "pct";
+      descLinha.push(h("div", { class: "campo" }, [h("label", { texto: "Valor do desconto" }),
+        h("div", { style: "display:flex;gap:8px" }, [
+          h("input", { type: "number", min: 0, step: 0.1, valor: desc.valor == null ? "" : desc.valor,
+            oninput: function (e) { desc = Object.assign({}, desc, { valor: num(e.target.value) }); commit(false); } }), selUn])]));
+    }
+    filhos.push(h("div", { class: "linha2" }, descLinha));
+
+    modulos.forEach(function (m, i) {
+      var f = eco.fases[m.fase] || { nome: m.fase, dimensao: "unica", unidade: "CNPJs", cor: "#334155" };
+      var controles = [
+        h("label", { class: "eco-sw" + (m.ligado ? " on" : ""), title: "Ligar/desligar fase" }, [
+          h("input", { type: "checkbox", marcado: !!m.ligado, style: "display:none",
+            onchange: function (e) { setMod(i, { ligado: e.target.checked }); desenharCampos(); } }), h("span", {})]),
+        h("span", { class: "eco-badge", style: "background:" + f.cor, texto: m.fase }),
+        h("b", { texto: "Fase " + m.fase + " — " + f.nome, style: "flex:1;min-width:130px" }),
+        h("input", { type: "number", min: 1, step: 1, title: f.unidade, placeholder: f.unidade, valor: m.cnpj == null ? 100 : m.cnpj, style: "max-width:92px",
+          oninput: function (e) { setMod(i, { cnpj: Math.max(1, Math.floor(num(e.target.value))) }); } }),
+      ];
+      if (f.dimensao === "serpro") {
+        var sc = h("select", { title: "Contrato SERPRO", style: "max-width:118px", onchange: function (e) { setMod(i, { contrato: e.target.value }); } },
+          (f.contratos || ["Interna", "Cliente"]).map(function (o) { return h("option", { value: o, texto: o }); }));
+        sc.value = m.contrato || "Interna"; controles.push(sc);
+      }
+      if (f.dimensao === "consultas") {
+        var cons = h("select", { title: "Consultas por mês", style: "max-width:98px", onchange: function (e) { setMod(i, { consultas: Number(e.target.value) }); } },
+          (f.consultasOpcoes || [1, 2, 4]).map(function (o) { return h("option", { value: o, texto: o + "×/mês" }); }));
+        cons.value = m.consultas || 1; controles.push(cons);
+      }
+      if (desc.modo === "modulo") {
+        controles.push(h("input", { type: "number", min: 0, max: 100, step: 0.5, title: "Desconto desta fase (%)", placeholder: "% desc", valor: m.desconto || "", style: "max-width:80px",
+          oninput: function (e) { setMod(i, { desconto: num(e.target.value) }); } }));
+      }
+      filhos.push(h("div", { class: "eco-fase" + (m.ligado ? "" : " off") }, controles));
+    });
+
+    filhos.push(h("div", { class: "campo", style: "margin-top:14px" }, [h("label", { texto: "Implantação e treinamento (cobrança única, R$)" }),
+      h("input", { type: "number", min: 0, step: 50, valor: implantacao, style: "max-width:150px",
+        oninput: function (e) { implantacao = num(e.target.value); commit(false); } })]));
+
+    return [h("div", { class: "campo eco-editor" }, filhos)];
   }
 
   function campoProduto(c, v, id) {
