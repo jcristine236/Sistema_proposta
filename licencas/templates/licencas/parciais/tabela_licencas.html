@@ -1,0 +1,27 @@
+{% load licencas_tags %}
+<div class="table-responsive">
+<table class="tabela">
+  <thead><tr>
+    <th>Situação</th><th>Vencimento</th>{% if not sem_cliente %}<th>Cliente</th>{% endif %}<th>Produto</th><th>Tipo</th>
+    <th class="d-none d-xl-table-cell">Nº de série</th><th class="d-none d-md-table-cell num">Qtd.</th><th class="d-none d-lg-table-cell num">Valor</th>
+  </tr></thead>
+  <tbody>
+  {% for l in licencas %}
+  <tr data-href="{{ l.get_absolute_url }}" class="{% if not l.ativo %}inativa{% endif %}">
+    <td>{% situacao_badge l %}</td>
+    <td class="data">{% if l.vencimento %}{{ l.vencimento|date:"d/m/Y" }}<div class="mini">{% dias_texto l %}</div>{% else %}<span class="text-2">—</span>{% endif %}</td>
+    {% if not sem_cliente %}<td><a href="{{ l.cliente.get_absolute_url }}" class="fw-medium">{{ l.cliente }}</a></td>{% endif %}
+    <td><a href="{{ l.get_absolute_url }}" class="prod">{{ l.produto }}</a>
+      {% if l.renovacao_automatica %}<span class="mini ms-1" title="Renovação automática"><i class="bi bi-arrow-repeat"></i></span>{% endif %}
+      {% if l.observacoes %}<div class="mini text-truncate" style="max-width:320px">{{ l.observacoes }}</div>{% endif %}</td>
+    <td>{% tipo_chip l.tipo %}</td>
+    <td class="d-none d-xl-table-cell">{% if l.numero_serie %}<span class="serie">{{ l.numero_serie|truncatechars:28 }}</span>{% endif %}</td>
+    <td class="d-none d-md-table-cell num">{{ l.quantidade|default_if_none:"" }}</td>
+    <td class="d-none d-lg-table-cell num">{% if l.valor is not None %}{{ l.valor|moeda }}{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="8"><div class="vazio"><i class="bi bi-search"></i>Nenhuma licença encontrada com esses filtros.</div></td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>

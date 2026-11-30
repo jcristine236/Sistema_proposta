@@ -1,0 +1,63 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}Licenças{% endblock %}
+{% block h1 %}{% if f.situacao == 'pendentes' %}A renovar{% else %}Licenças{% endif %}{% endblock %}
+{% block sub %}{{ total }} licença{{ total|pluralize }} encontrada{{ total|pluralize }}{% endblock %}
+{% block acoes %}
+<a href="{% url 'licencas_exportar' %}?{{ querystring }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-filetype-csv"></i> Exportar</a>
+<a href="{% url 'licenca_nova' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nova licença</a>
+{% endblock %}
+{% block conteudo %}
+<div class="pilulas mb-3">
+  <a class="pilula {% if not f.situacao %}ativa{% endif %}" href="{% qs_troca situacao='' %}"><i class="bi bi-collection"></i> Ativas</a>
+  <a class="pilula {% if f.situacao == 'pendentes' %}ativa{% endif %}" href="{% qs_troca situacao='pendentes' %}"><i class="bi bi-bell" style="color:var(--st-serious)"></i> A renovar (vencidas + 30 dias)</a>
+  {% for val, rot in situacoes %}
+  <a class="pilula {% if f.situacao == val %}ativa{% endif %}" href="{% qs_troca situacao=val %}">
+    <i class="bi {% if val == 'vencida' %}bi-x-octagon-fill{% elif val == 'critico' %}bi-exclamation-triangle-fill{% elif val == 'atencao' %}bi-clock-fill{% elif val == 'ok' %}bi-check-circle-fill{% elif val == 'sem_data' %}bi-question-circle{% else %}bi-pause-circle{% endif %}"
+       style="color:var({% if val == 'vencida' %}--st-critical{% elif val == 'critico' %}--st-serious{% elif val == 'atencao' %}--st-warning{% elif val == 'ok' %}--st-good{% else %}--st-neutral{% endif %})"></i> {{ rot }}</a>
+  {% endfor %}
+  <a class="pilula {% if f.situacao == 'todas' %}ativa{% endif %}" href="{% qs_troca situacao='todas' %}">Todas</a>
+</div>
+
+<div class="cartao mb-3"><div class="corpo">
+<form method="get" class="filtros">
+  {% if f.situacao %}<input type="hidden" name="situacao" value="{{ f.situacao }}">{% endif %}
+  <div class="busca"><label class="form-label">Buscar</label>
+    <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input class="form-control" name="q" value="{{ f.q }}" placeholder="Cliente, produto, nº de série, fornecedor…"></div></div>
+  <div><label class="form-label">Cliente</label>
+    <select name="cliente" class="form-select form-select-sm" style="min-width:200px" onchange="this.form.submit()">
+      <option value="">Todos os clientes</option>
+      {% for c in clientes %}<option value="{{ c.id }}" {% if f.cliente == c.id|stringformat:'s' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}
+    </select></div>
+  <div><label class="form-label">Tipo</label>
+    <select name="tipo" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">Todos os tipos</option>
+      {% for t in tipos %}<option value="{{ t.id }}" {% if f.tipo == t.id|stringformat:'s' %}selected{% endif %}>{{ t.nome }}</option>{% endfor %}
+    </select></div>
+  <div><label class="form-label">Vence de</label><input type="date" name="de" value="{{ f.de }}" class="form-control form-control-sm"></div>
+  <div><label class="form-label">até</label><input type="date" name="ate" value="{{ f.ate }}" class="form-control form-control-sm"></div>
+  <div><label class="form-label">Ordenar por</label>
+    <select name="ordem" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for k, rot in ordenacoes %}<option value="{{ k }}" {% if ordem == k %}selected{% endif %}>{{ rot }}</option>{% endfor %}
+    </select></div>
+  {% if f.mes %}<input type="hidden" name="mes" value="{{ f.mes }}">{% endif %}
+  <div class="d-flex gap-2"><button class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+    <a href="{% url 'licencas_lista' %}" class="btn btn-outline-secondary btn-sm">Limpar</a></div>
+</form>
+{% if f.mes %}<div class="mt-2 small">Filtrando vencimentos de <b>{{ f.mes }}</b> · <a href="{% qs_troca mes='' %}">remover</a></div>{% endif %}
+</div></div>
+
+<div class="cartao">
+  {% include "licencas/parciais/tabela_licencas.html" with licencas=pagina %}
+  {% if pagina.paginator.num_pages > 1 %}
+  <div class="d-flex align-items-center justify-content-between p-3 border-top" style="border-color:var(--app-border)!important">
+    <span class="small text-2">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    <ul class="pagination pagination-sm">
+      {% if pagina.has_previous %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ pagina.previous_page_number }}"><i class="bi bi-chevron-left"></i></a></li>{% endif %}
+      {% for n in pagina.paginator.page_range %}{% if n == pagina.number %}<li class="page-item active"><span class="page-link">{{ n }}</span></li>{% elif n > pagina.number|add:-3 and n < pagina.number|add:3 %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ n }}">{{ n }}</a></li>{% endif %}{% endfor %}
+      {% if pagina.has_next %}<li class="page-item"><a class="page-link" href="?{{ querystring }}&page={{ pagina.next_page_number }}"><i class="bi bi-chevron-right"></i></a></li>{% endif %}
+    </ul>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

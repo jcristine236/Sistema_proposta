@@ -1,0 +1,98 @@
+{% load static %}<!doctype html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Licenças{% endblock %} · Licenças CADDI</title>
+<script>
+  (function () {
+    var t = null; try { t = localStorage.getItem("tema"); } catch (e) {}
+    if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+<link rel="stylesheet" href="{% static 'licencas/app.css' %}">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% block corpo %}
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a href="{% url 'dashboard' %}" class="marca">
+      <span class="logo"><i class="bi bi-key-fill"></i></span>
+      <span>Licenças<small>CADDI · gestão de vencimentos</small></span>
+    </a>
+    {% with u=request.resolver_match.url_name %}
+    <nav>
+      <div class="rotulo">Visão geral</div>
+      <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}ativo{% endif %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+      <a href="{% url 'licencas_lista' %}?situacao=pendentes" class="{% if u == 'licencas_lista' and request.GET.situacao == 'pendentes' %}ativo{% endif %}">
+        <i class="bi bi-bell"></i> A renovar{% if menu_pendentes %}<span class="contador">{{ menu_pendentes }}</span>{% endif %}</a>
+      <div class="rotulo">Cadastros</div>
+      <a href="{% url 'licencas_lista' %}" class="{% if u == 'licencas_lista' and request.GET.situacao != 'pendentes' or u == 'licenca_detalhe' or u == 'licenca_editar' or u == 'licenca_nova' %}ativo{% endif %}"><i class="bi bi-key"></i> Licenças</a>
+      <a href="{% url 'clientes_lista' %}" class="{% if u in 'clientes_lista cliente_detalhe cliente_editar cliente_novo' %}ativo{% endif %}"><i class="bi bi-building"></i> Clientes</a>
+      <a href="{% url 'tipos_lista' %}" class="{% if u in 'tipos_lista tipo_editar tipo_novo' %}ativo{% endif %}"><i class="bi bi-tags"></i> Tipos de licença</a>
+      {% if user.is_staff %}
+      <div class="rotulo">Sistema</div>
+      <a href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Administração</a>
+      {% endif %}
+    </nav>
+    {% endwith %}
+    <div class="rodape">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-person-circle"></i>
+        <span class="text-truncate">{{ user.get_full_name|default:user.username }}</span>
+        <form method="post" action="{% url 'logout' %}" class="ms-auto">{% csrf_token %}
+          <button class="btn btn-link p-0" style="color:var(--app-sidebar-text);font-size:.8rem" title="Sair"><i class="bi bi-box-arrow-right"></i></button>
+        </form>
+      </div>
+    </div>
+  </aside>
+
+  <div class="conteudo">
+    <header class="topo">
+      <button class="btn btn-outline-secondary btn-sm btn-menu" onclick="document.getElementById('sidebar').classList.toggle('aberta')" aria-label="Menu"><i class="bi bi-list"></i></button>
+      <div>
+        <h1>{% block h1 %}{% endblock %}</h1>
+        <div class="sub">{% block sub %}{{ hoje|date:"l, d \d\e F \d\e Y"|capfirst }}{% endblock %}</div>
+      </div>
+      <div class="acoes">
+        {% block acoes %}{% endblock %}
+        <button class="btn btn-outline-secondary btn-sm" id="btnTema" title="Alternar tema claro/escuro"><i class="bi bi-moon-stars"></i></button>
+      </div>
+    </header>
+    <main class="pagina">
+      {% for m in messages %}
+      <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+        <i class="bi {% if m.tags == 'error' %}bi-x-circle-fill{% else %}bi-check-circle-fill{% endif %}"></i> {{ m }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+      </div>
+      {% endfor %}
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script>
+  (function () {
+    var b = document.getElementById("btnTema");
+    function ic() { if (b) b.innerHTML = document.documentElement.getAttribute("data-bs-theme") === "dark" ? '<i class="bi bi-sun"></i>' : '<i class="bi bi-moon-stars"></i>'; }
+    ic();
+    if (b) b.addEventListener("click", function () {
+      var t = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-bs-theme", t);
+      try { localStorage.setItem("tema", t); } catch (e) {}
+      ic(); document.dispatchEvent(new Event("tema-mudou"));
+    });
+    document.querySelectorAll("tr[data-href]").forEach(function (tr) {
+      tr.classList.add("linha-link");
+      tr.addEventListener("click", function (e) { if (!e.target.closest("a,button,form,input")) location.href = tr.dataset.href; });
+    });
+  })();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

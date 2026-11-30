@@ -1,0 +1,42 @@
+{% extends "licencas/base.html" %}
+{% block titulo %}Clientes{% endblock %}
+{% block h1 %}Clientes{% endblock %}
+{% block sub %}{{ clientes|length }} cliente{{ clientes|length|pluralize }}{% endblock %}
+{% block acoes %}<a href="{% url 'cliente_novo' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Novo cliente</a>{% endblock %}
+{% block conteudo %}
+<div class="cartao mb-3"><div class="corpo">
+<form method="get" class="filtros">
+  <div class="busca"><label class="form-label">Buscar</label>
+    <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input class="form-control" name="q" value="{{ f.q }}" placeholder="Nome, código ou CNPJ"></div></div>
+  <div><label class="form-label">Ordenar por</label>
+    <select name="ordem" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for k, rot in ordens %}<option value="{{ k }}" {% if ordem == k %}selected{% endif %}>{{ rot }}</option>{% endfor %}</select></div>
+  <div class="form-check mb-1"><input class="form-check-input" type="checkbox" name="inativos" value="1" id="inat" {% if f.inativos == '1' %}checked{% endif %} onchange="this.form.submit()">
+    <label class="form-check-label small" for="inat">Mostrar inativos</label></div>
+  <button class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+</form></div></div>
+
+<div class="cartao"><div class="table-responsive">
+<table class="tabela">
+  <thead><tr><th>Cliente</th><th class="num">Licenças</th><th>Pendências</th><th>Próximo vencimento</th><th class="d-none d-md-table-cell num">Sem data</th></tr></thead>
+  <tbody>
+  {% for c in clientes %}
+  <tr data-href="{{ c.get_absolute_url }}" class="{% if not c.ativo %}inativa{% endif %}">
+    <td><div class="d-flex align-items-center gap-2"><span class="avatar">{{ c.iniciais }}</span>
+      <div><a href="{{ c.get_absolute_url }}" class="prod">{{ c.nome }}</a>
+      <div class="mini">{% if c.codigo %}#{{ c.codigo }}{% endif %}{% if c.contato %} · {{ c.contato }}{% endif %}{% if not c.ativo %} · inativo{% endif %}</div></div></div></td>
+    <td class="num">{{ c.total }}</td>
+    <td><div class="d-flex gap-1 flex-wrap">
+      {% if c.vencidas %}<span class="sit sit-vencida"><i class="bi bi-x-octagon-fill"></i> {{ c.vencidas }} vencida{{ c.vencidas|pluralize }}</span>{% endif %}
+      {% if c.proximas %}<span class="sit sit-atencao"><i class="bi bi-clock-fill"></i> {{ c.proximas }} em 30 dias</span>{% endif %}
+      {% if not c.vencidas and not c.proximas %}<span class="sit sit-ok"><i class="bi bi-check-circle-fill"></i> Em dia</span>{% endif %}
+    </div></td>
+    <td class="data">{% if c.proximo_venc %}{{ c.proximo_venc|date:"d/m/Y" }}<div class="mini">em {{ c.proximo_venc|timeuntil:ref }}</div>{% else %}<span class="text-2">—</span>{% endif %}</td>
+    <td class="d-none d-md-table-cell num">{% if c.sem_data %}{{ c.sem_data }}{% endif %}</td>
+  </tr>
+  {% empty %}<tr><td colspan="5"><div class="vazio"><i class="bi bi-building"></i>Nenhum cliente encontrado.</div></td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

@@ -1,69 +1,82 @@
-# Gestão de Licenças — CADDI
+# Sistema de Licenças — CADDI
 
-Controle de vencimento e número de série das licenças dos clientes (Office/M365, e-mail,
-antivírus, domínios, hospedagem, backup), com avisos internos por e-mail.
+Gestão de vencimentos e números de série das licenças dos clientes (Microsoft 365/Office, e-mail,
+antivírus, domínios, hospedagem, backup, certificados…), com avisos internos por e-mail.
 
-A base inicial (144 licenças, 31 clientes) foi importada do ClickUp em 30/11/2026
-(`data/licencas.json`). A partir de agora **o sistema é a fonte oficial** — o ClickUp não é mais usado.
+Feito em **Python + Django**, pronto para rodar em **servidor Windows** (Waitress + WhiteNoise, banco SQLite,
+sem depender de internet para a interface).
 
-## Instalação
+## O que tem
 
-```bash
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-cp .env.example .env          # preencha SMTP, destinatários e senha do sistema
-.venv/bin/python -m licencas.db init
+- **Dashboard:** indicadores por situação, gráfico de vencimentos dos próximos 12 meses (clique no mês para ver as
+  licenças), licenças por tipo, próximos vencimentos, vencidas há mais tempo e clientes com pendências.
+- **Licenças:** filtros por situação, cliente, tipo, período e busca (inclusive por nº de série); ordenação por
+  vencimento mais próximo ou mais distante, cliente, produto; exportação para CSV (Excel).
+- **Clientes:** lista ordenável (nome, próximo vencimento, mais pendências) e página do cliente com todas as licenças.
+- **Tipos de licença:** cadastre seus tipos com ícone, cor e periodicidade padrão.
+- **Dar baixa na renovação:** registra o novo vencimento (com sugestão automática), valor e observação; mantém o histórico.
+- **Avisos por e-mail:** 30, 15, 7, 3 dias antes e no dia; depois de vencida, todo dia até dar baixa.
+- Usuários com login (Django), tema claro/escuro, funciona no celular, área de administração em `/admin`.
+
+## Instalação no Windows
+
+Pré-requisito: **Python 3.11 ou mais novo** (python.org — marque *Add Python to PATH*).
+
+1. Copie a pasta do projeto para o servidor, ex.: `C:\Sistemas\licencas` (evite pastas do OneDrive).
+2. Dê dois cliques em **`instalar.bat`** (ou rode no PowerShell: `.\instalar.bat`).
+   Ele cria o ambiente, instala as dependências, cria o `.env`, o banco e importa a base inicial.
+3. Crie seu usuário:
+   ```
+   .venv\Scripts\python manage.py createsuperuser
+   ```
+4. Dê dois cliques em **`iniciar.bat`** e acesse **http://localhost:8000**
+   (de outras máquinas da rede: `http://NOME-DO-SERVIDOR:8000`).
+
+> Libere a porta 8000 no Firewall do Windows para acesso pela rede.
+
+## Configurar o e-mail (Microsoft 365)
+
+Edite o arquivo `.env` (Bloco de Notas): `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_REMETENTE`,
+`NOTIFICAR_PARA` e `APP_URL` (endereço do sistema, usado nos links do e-mail). Depois teste:
+
+```
+.venv\Scripts\python manage.py notificar_vencimentos --teste
+.venv\Scripts\python manage.py notificar_vencimentos --simular
 ```
 
-## Uso
+O `--simular` não envia nada e salva o e-mail em `data\emails\simulado.html` para você ver como ficou.
+
+A caixa precisa ter **SMTP autenticado** habilitado (Admin do Microsoft 365 → Usuários → usuário → E-mail →
+Gerenciar aplicativos de e-mail → *SMTP autenticado*). Com MFA/Padrões de segurança ativos o SMTP costuma ser
+bloqueado — use uma conta de serviço liberada.
+
+## Agendamentos (Agendador de Tarefas do Windows)
+
+| Tarefa | Programa | Quando |
+|---|---|---|
+| Avisos por e-mail | `C:\Sistemas\licencas\notificar.bat` | Diário, 07:30 |
+| Backup do banco | `C:\Sistemas\licencas\backup.bat` | Diário, 23:00 |
+| Sistema no ar | `C:\Sistemas\licencas\iniciar.bat` | "Ao iniciar o computador", executar mesmo sem usuário conectado |
+
+O log dos avisos fica em `data\notificar.log`; os backups em `data\backup\`.
+
+## Comandos úteis
 
 | O quê | Comando |
 |---|---|
-| Abrir o sistema web (http://localhost:5000) | `.venv/bin/python -m licencas.web` |
-| Testar o SMTP | `.venv/bin/python -m licencas.notificar --teste` |
-| Ver o e-mail de hoje sem enviar | `.venv/bin/python -m licencas.notificar --simular` |
-| Enviar os avisos do dia | `.venv/bin/python -m licencas.notificar` |
-
-No sistema web: consulta com filtros (situação, cliente, categoria, busca por nº de série),
-cadastro/edição, **dar baixa na renovação** (com histórico), desativar licença e exportar CSV.
-
-## Regras de aviso
-
-- 1 e-mail consolidado por dia, só para os destinatários internos (`NOTIFICAR_PARA`).
-- Avisos a **30, 15, 7, 3 dias** antes e **no dia** do vencimento.
-- Depois de vencida, **avisa todo dia** até alguém dar baixa na renovação.
-- Ao dar baixa, informa-se o novo vencimento e o ciclo recomeça 30 dias antes dele.
-- Licenças **sem data** ou **desativadas** não geram aviso.
-- Se o agendamento falhar alguns dias, no próximo envio vai só o aviso mais recente de cada licença.
-
-Situações na tela: **VENCIDA**, **CRÍTICO** (≤ 7 dias), **ATENÇÃO** (8–30 dias), **OK**, **SEM DATA**, **INATIVA**.
-
-## Agendamento diário
-
-Linux (cron, todo dia às 07:30):
-```
-30 7 * * * cd /caminho/Sistema_proposta && .venv/bin/python -m licencas.notificar >> data/notificar.log 2>&1
-```
-
-Windows (Agendador de Tarefas): programa `C:\caminho\Sistema_proposta\.venv\Scripts\python.exe`,
-argumentos `-m licencas.notificar`, iniciar em `C:\caminho\Sistema_proposta`, diário às 07:30.
-
-## Microsoft 365 (SMTP)
-
-`smtp.office365.com`, porta `587`, STARTTLS. A caixa usada precisa ter **SMTP autenticado**
-habilitado (Admin do M365 → Usuários → usuário → E-mail → Gerenciar aplicativos de e-mail →
-"SMTP autenticado"). Se o locatário usa *Padrões de segurança*/MFA, o SMTP AUTH pode estar
-bloqueado — nesse caso use uma conta de serviço liberada ou outro provedor SMTP.
+| Rodar os testes | `.venv\Scripts\python manage.py test licencas` |
+| Criar outro usuário | `.venv\Scripts\python manage.py createsuperuser` (ou em `/admin`) |
+| Atualizar após nova versão | rode `instalar.bat` de novo (não apaga dados) |
 
 ## Estrutura
 
 ```
-licencas/
-  config.py     configurações (.env)
-  db.py         banco SQLite + importação inicial
-  regras.py     situação e marcos de aviso
-  notificar.py  e-mail diário
-  web.py        sistema web (Flask)
-  templates/    telas
-data/licencas.json   base importada do ClickUp (semente)
+config/            configurações do Django
+licencas/          app: modelos, telas, regras de aviso, comandos
+  management/commands/importar_base.py          importa data/licencas.json (base vinda do ClickUp)
+  management/commands/notificar_vencimentos.py  e-mail diário
+static/            CSS do sistema + Bootstrap, ícones e Chart.js (locais, sem CDN)
+data/              banco (licencas.sqlite3), base inicial, logs e backups
+servir.py          servidor de produção (Waitress)
+*.bat              instalar, iniciar, notificar, backup
 ```

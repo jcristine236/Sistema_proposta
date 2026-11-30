@@ -1,0 +1,23 @@
+{% extends "licencas/base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block corpo %}
+<div class="login-bg">
+  <div class="login-card">
+    <div class="text-center mb-4 text-white">
+      <div class="d-inline-grid mb-3" style="width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#257de0,#00b894);place-items:center;font-size:1.6rem"><i class="bi bi-key-fill"></i></div>
+      <h1 class="h4 mb-1">Licenças CADDI</h1><div style="color:#b9c3d3" class="small">Gestão de vencimentos e números de série</div>
+    </div>
+    <div class="cartao"><div class="corpo p-4">
+      <form method="post">{% csrf_token %}
+        {% if form.errors %}<div class="alert alert-danger py-2 small"><i class="bi bi-x-circle"></i> Usuário ou senha incorretos.</div>{% endif %}
+        <div class="mb-3"><label class="form-label" for="id_username">Usuário</label>
+          <input class="form-control" name="username" id="id_username" autofocus required value="{{ form.username.value|default:'' }}"></div>
+        <div class="mb-4"><label class="form-label" for="id_password">Senha</label>
+          <input class="form-control" type="password" name="password" id="id_password" required></div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn btn-primary w-100"><i class="bi bi-box-arrow-in-right"></i> Entrar</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

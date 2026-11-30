@@ -1,0 +1,87 @@
+{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% block titulo %}{{ lic.produto }} · {{ lic.cliente }}{% endblock %}
+{% block h1 %}{{ lic.produto }}{% endblock %}
+{% block sub %}<a href="{{ lic.cliente.get_absolute_url }}">{{ lic.cliente }}</a> · {{ lic.tipo }}{% endblock %}
+{% block acoes %}
+<a href="{% url 'licenca_editar' lic.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>
+<div class="dropdown">
+  <button class="btn btn-outline-secondary btn-sm" data-bs-toggle="dropdown" aria-label="Mais ações"><i class="bi bi-three-dots"></i></button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><form method="post" action="{% url 'licenca_ativo' lic.pk %}">{% csrf_token %}
+      <button class="dropdown-item"><i class="bi {% if lic.ativo %}bi-pause-circle{% else %}bi-play-circle{% endif %} me-2"></i>{% if lic.ativo %}Desativar (cancelada){% else %}Reativar{% endif %}</button></form></li>
+    <li><a class="dropdown-item" href="{% url 'licenca_nova' %}?cliente={{ lic.cliente_id }}&tipo={{ lic.tipo_id }}"><i class="bi bi-copy me-2"></i>Nova licença para este cliente</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><form method="post" action="{% url 'licenca_excluir' lic.pk %}" onsubmit="return confirm('Excluir esta licença e todo o histórico?')">{% csrf_token %}
+      <button class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i>Excluir</button></form></li>
+  </ul>
+</div>
+{% endblock %}
+{% block conteudo %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="cartao mb-3"><div class="corpo">
+      <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+        <span class="tipo-icone-g" style="--tipo:{{ lic.tipo.cor }}"><i class="bi {{ lic.tipo.icone }}"></i></span>
+        <div>
+          <div class="text-2 small">Vencimento</div>
+          <div class="hero-venc">{{ lic.vencimento|date:"d/m/Y"|default:"Sem data" }}</div>
+        </div>
+        <div class="ms-sm-3">{% situacao_badge lic %}<div class="small text-2 mt-1">{% dias_texto lic %}</div></div>
+      </div>
+      <div class="dl-grid">
+        <div><div class="k">Cliente</div><div class="v"><a href="{{ lic.cliente.get_absolute_url }}">{{ lic.cliente }}</a></div></div>
+        <div><div class="k">Tipo</div><div class="v">{% tipo_chip lic.tipo %}</div></div>
+        <div><div class="k">Fornecedor</div><div class="v">{{ lic.fornecedor|default:"—" }}</div></div>
+        <div><div class="k">Nº de série / chave</div><div class="v">{% if lic.numero_serie %}<span class="serie" id="serie">{{ lic.numero_serie }}</span>
+          <button class="btn btn-link btn-sm p-0 ms-1" onclick="navigator.clipboard.writeText(document.getElementById('serie').innerText);this.innerHTML='<i class=\'bi bi-check2\'></i>'" title="Copiar"><i class="bi bi-clipboard"></i></button>{% else %}—{% endif %}</div></div>
+        <div><div class="k">Quantidade</div><div class="v">{{ lic.quantidade|default_if_none:"—" }}</div></div>
+        <div><div class="k">Periodicidade</div><div class="v">{{ lic.get_periodicidade_display|default:"—" }}</div></div>
+        <div><div class="k">Valor da renovação</div><div class="v">{{ lic.valor|moeda }}</div></div>
+        <div><div class="k">Renovação automática</div><div class="v">{% if lic.renovacao_automatica %}<i class="bi bi-arrow-repeat"></i> Sim, no cartão do cliente{% else %}Não{% endif %}</div></div>
+      </div>
+      {% if lic.observacoes %}<div class="mt-4"><div class="k small text-2 text-uppercase" style="letter-spacing:.05em">Observações</div>
+        <div style="white-space:pre-wrap">{{ lic.observacoes }}</div></div>{% endif %}
+    </div></div>
+
+    {% if lic.ativo %}
+    <div class="cartao" id="baixa">
+      <div class="cab"><i class="bi bi-arrow-clockwise text-2"></i><h2>Dar baixa na renovação</h2></div>
+      <div class="corpo">
+        <p class="small text-2 mb-3">Registre a renovação com o novo vencimento. Os avisos por e-mail param e recomeçam 30 dias antes da nova data.</p>
+        <form method="post" action="{% url 'licenca_baixa' lic.pk %}" class="row g-2 align-items-end">{% csrf_token %}
+          <div class="col-sm-4"><label class="form-label">{{ baixa_form.vencimento_novo.label }}</label>{{ baixa_form.vencimento_novo }}
+            <div class="form-text">Sugestão pela periodicidade{% if lic.periodicidade %} ({{ lic.get_periodicidade_display|lower }}){% endif %}.</div></div>
+          <div class="col-sm-3"><label class="form-label">{{ baixa_form.valor.label }}</label>{{ baixa_form.valor }}<div class="form-text">&nbsp;</div></div>
+          <div class="col-sm-5"><label class="form-label">{{ baixa_form.observacao.label }}</label>{{ baixa_form.observacao }}<div class="form-text">&nbsp;</div></div>
+          <div class="col-12"><button class="btn btn-success"><i class="bi bi-check2-circle"></i> Registrar renovação</button></div>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="alert alert-secondary"><i class="bi bi-pause-circle"></i> Licença desativada — não aparece nas consultas padrão e não gera avisos.</div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    <div class="cartao mb-3">
+      <div class="cab"><i class="bi bi-clock-history text-2"></i><h2>Histórico de renovações</h2></div>
+      <div class="corpo">
+        {% if renovacoes %}<ul class="linha-tempo">
+          {% for r in renovacoes %}<li>
+            <div class="fw-medium">{{ r.vencimento_anterior|date:"d/m/Y"|default:"—" }} <i class="bi bi-arrow-right"></i> {{ r.vencimento_novo|date:"d/m/Y" }}</div>
+            <div class="small text-2">{{ r.registrado_em|date:"d/m/Y H:i" }}{% if r.registrado_por %} · {{ r.registrado_por.get_full_name|default:r.registrado_por.username }}{% endif %}{% if r.valor is not None %} · {{ r.valor|moeda }}{% endif %}</div>
+            {% if r.observacao %}<div class="small">{{ r.observacao }}</div>{% endif %}
+          </li>{% endfor %}
+        </ul>{% else %}<div class="vazio py-3"><i class="bi bi-clock-history"></i>Nenhuma renovação registrada.</div>{% endif %}
+      </div>
+    </div>
+    <div class="cartao">
+      <div class="cab"><i class="bi bi-envelope text-2"></i><h2>Avisos enviados</h2></div>
+      {% if avisos %}<table class="tabela"><thead><tr><th>Enviado</th><th>Aviso</th></tr></thead><tbody>
+        {% for a in avisos %}<tr><td class="data">{{ a.enviado_em|date:"d/m/Y H:i" }}</td><td>{{ a.descricao }}<div class="mini">venc. {{ a.vencimento|date:"d/m/Y" }}</div></td></tr>{% endfor %}
+      </tbody></table>{% else %}<div class="vazio py-3"><i class="bi bi-envelope"></i>Nenhum aviso enviado ainda.</div>{% endif %}
+    </div>
+    <p class="small text-2 mt-3">Cadastrada em {{ lic.criado_em|date:"d/m/Y" }} · atualizada em {{ lic.atualizado_em|date:"d/m/Y H:i" }}</p>
+  </div>
+</div>
+{% endblock %}

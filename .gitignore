@@ -2,6 +2,9 @@
 __pycache__/
 *.pyc
 .env
-data/*.db
-data/*.db-*
-data/emails_enviados/
+data/*.sqlite3
+data/*.sqlite3-*
+data/emails/
+data/*.log
+data/backup/
+staticfiles/

@@ -1,0 +1,42 @@
+{% extends "licencas/base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block h1 %}{{ titulo }}{% endblock %}
+{% block sub %}{% if obj %}{{ obj }}{% else %}Preencha os dados abaixo{% endif %}{% endblock %}
+{% block conteudo %}
+<div class="cartao" style="max-width:920px"><div class="corpo">
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="row g-3">
+  {% for campo in form %}
+    {% if campo.widget_type == 'checkbox' %}
+      <div class="col-md-6 d-flex align-items-end"><div class="form-check">{{ campo }}
+        <label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}</div></div>
+    {% else %}
+      <div class="{% if campo.widget_type == 'textarea' %}col-12{% else %}col-md-6{% endif %}">
+        <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+        {% if campo.name == 'icone' %}<div class="input-group"><span class="input-group-text" id="prevIcone"><i class="bi {{ campo.value|default:'bi-box' }}"></i></span>{{ campo }}</div>
+        {% else %}{{ campo }}{% endif %}
+        {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}{% if campo.name == 'icone' %} — <a href="https://icons.getbootstrap.com/" target="_blank" rel="noopener">ver ícones</a>{% endif %}</div>{% endif %}
+        {% for e in campo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}
+      </div>
+    {% endif %}
+  {% endfor %}
+  </div>
+  <div class="d-flex gap-2 mt-4"><button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+    <a href="{{ voltar }}" class="btn btn-outline-secondary">Cancelar</a></div>
+</form>
+</div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var ic = document.getElementById("id_icone"), pv = document.getElementById("prevIcone");
+  if (ic && pv) ic.addEventListener("input", function () { pv.innerHTML = '<i class="bi ' + ic.value + '"></i>'; });
+  {% if periodicidades_json %}
+  var per = {{ periodicidades_json|safe }}, tipo = document.getElementById("id_tipo"), p = document.getElementById("id_periodicidade");
+  if (tipo && p) tipo.addEventListener("change", function () { if (!p.value && per[tipo.value]) p.value = per[tipo.value]; });
+  {% endif %}
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,7 @@
+Licenças para renovar — {{ ref|date:"d/m/Y" }}
+Os avisos se repetem até a renovação ser baixada no sistema.
+{% for g in grupos %}
+== {{ g.titulo }} ({{ g.itens|length }}) ==
+{% for i in g.itens %}- {{ i.cliente }} | {{ i.produto }} | {{ i.vencimento|date:"d/m/Y" }} | {% if i.dias_ref < 0 %}{{ i.dias_ref|stringformat:"d"|slice:"1:" }} dia(s) atrasada{% else %}{{ i.dias_ref }} dia(s){% endif %} | {{ app_url }}{{ i.get_absolute_url }}
+{% endfor %}{% endfor %}
+Abrir o sistema: {{ app_url }}

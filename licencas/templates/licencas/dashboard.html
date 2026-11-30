@@ -1,0 +1,183 @@
+{% extends "licencas/base.html" %}{% load static licencas_tags %}
+{% block titulo %}Dashboard{% endblock %}
+{% block h1 %}Dashboard{% endblock %}
+{% block acoes %}
+<a href="{% url 'licenca_nova' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Nova licença</a>
+{% endblock %}
+
+{% block conteudo %}
+<!-- KPIs -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg">
+    <a href="{% url 'licencas_lista' %}?situacao=vencida&ordem=proximo" class="cartao kpi k-critical">
+      <span class="barra"></span><span class="ic"><i class="bi bi-x-octagon-fill"></i></span>
+      <div class="rot">Vencidas</div><div class="valor">{{ cont.vencida }}</div><div class="det">aguardando baixa</div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="{% url 'licencas_lista' %}?situacao=critico" class="cartao kpi k-serious">
+      <span class="barra"></span><span class="ic"><i class="bi bi-exclamation-triangle-fill"></i></span>
+      <div class="rot">Até 7 dias</div><div class="valor">{{ cont.critico }}</div><div class="det">prioridade máxima</div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="{% url 'licencas_lista' %}?situacao=atencao" class="cartao kpi k-warning">
+      <span class="barra"></span><span class="ic"><i class="bi bi-clock-fill"></i></span>
+      <div class="rot">8 a 30 dias</div><div class="valor">{{ cont.atencao }}</div>
+      <div class="det">{% if valor_30 %}{{ valor_30|moeda }} a renovar em 30 dias{% else %}já em período de aviso{% endif %}</div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="{% url 'licencas_lista' %}?situacao=ok" class="cartao kpi k-good">
+      <span class="barra"></span><span class="ic"><i class="bi bi-check-circle-fill"></i></span>
+      <div class="rot">Em dia</div><div class="valor">{{ cont.ok }}</div><div class="det">mais de 30 dias</div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="{% url 'licencas_lista' %}?situacao=sem_data" class="cartao kpi k-neutral">
+      <span class="barra"></span><span class="ic"><i class="bi bi-question-circle"></i></span>
+      <div class="rot">Sem data</div><div class="valor">{{ cont.sem_data }}</div><div class="det">não geram aviso</div>
+    </a>
+  </div>
+  <div class="col-6 col-lg">
+    <a href="{% url 'clientes_lista' %}" class="cartao kpi k-primary">
+      <span class="barra"></span><span class="ic"><i class="bi bi-building"></i></span>
+      <div class="rot">Clientes</div><div class="valor">{{ total_clientes }}</div><div class="det">{{ total_ativas }} licenças ativas</div>
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <!-- Vencimentos por mês -->
+  <div class="col-lg-8">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-calendar3 text-2"></i><h2>Vencimentos nos próximos 12 meses</h2>
+        <span class="extra legenda-mini">Clique numa barra para ver as licenças do mês</span></div>
+      <div class="corpo">
+        <div class="grafico-wrap"><canvas id="gMeses" aria-label="Quantidade de licenças que vencem por mês" role="img"></canvas></div>
+        <details class="mt-2"><summary class="legenda-mini">Ver em tabela</summary>
+          <table class="table table-sm mt-2 mb-0"><thead><tr><th>Mês</th><th class="text-end">Licenças</th></tr></thead><tbody id="tMeses"></tbody></table>
+        </details>
+      </div>
+    </div>
+  </div>
+  <!-- Por tipo -->
+  <div class="col-lg-4">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-tags text-2"></i><h2>Licenças por tipo</h2>
+        <a class="extra" href="{% url 'tipos_lista' %}">Gerenciar</a></div>
+      <div class="corpo">
+        {% with maximo=tipos.0.total %}
+        {% for t in tipos %}
+        <a class="barra-tipo" href="{% url 'licencas_lista' %}?tipo={{ t.id }}" style="--tipo:{{ t.cor }}" title="{{ t.nome }}: {{ t.total }} licenças, {{ t.pendentes }} a renovar em 30 dias">
+          {% tipo_chip t %}
+          <span class="n">{{ t.total }}{% if t.pendentes %} <span class="sit sit-critico ms-1" title="Vencidas ou a vencer em 30 dias"><i class="bi bi-bell-fill"></i> {{ t.pendentes }}</span>{% endif %}</span>
+          <span class="trilho"><span style="width:{% widthratio t.total maximo 100 %}%"></span></span>
+        </a>
+        {% empty %}<div class="vazio"><i class="bi bi-tags"></i>Nenhuma licença cadastrada.</div>
+        {% endfor %}
+        {% endwith %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Próximos vencimentos -->
+  <div class="col-lg-4">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-hourglass-split text-2"></i><h2>Próximos vencimentos</h2>
+        <a class="extra" href="{% url 'licencas_lista' %}?ordem=proximo&de={{ ref|date:'Y-m-d' }}">Ver todos</a></div>
+      <ul class="lista-venc">
+        {% for l in proximos %}
+        <li><a href="{{ l.get_absolute_url }}">
+          <span class="data-box"><div class="m">{{ l.vencimento|date:"M" }}</div><div class="dd">{{ l.vencimento|date:"d" }}</div></span>
+          <span class="meio"><div class="t">{{ l.cliente }}</div><div class="s">{{ l.produto }}</div></span>
+          <span class="dir">{% situacao_badge l %}<div class="d mt-1">{% dias_texto l %}</div></span>
+        </a></li>
+        {% empty %}<li class="vazio"><i class="bi bi-emoji-smile"></i>Nada a vencer.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <!-- Vencidas -->
+  <div class="col-lg-4">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-x-octagon text-2"></i><h2>Vencidas há mais tempo</h2>
+        <a class="extra" href="{% url 'licencas_lista' %}?situacao=vencida">Ver todas ({{ cont.vencida }})</a></div>
+      <ul class="lista-venc">
+        {% for l in vencidas %}
+        <li><a href="{{ l.get_absolute_url }}">
+          <span class="data-box"><div class="m">{{ l.vencimento|date:"M/y" }}</div><div class="dd">{{ l.vencimento|date:"d" }}</div></span>
+          <span class="meio"><div class="t">{{ l.cliente }}</div><div class="s">{{ l.produto }}</div></span>
+          <span class="dir"><div class="d">{% dias_texto l %}</div></span>
+        </a></li>
+        {% empty %}<li class="vazio"><i class="bi bi-check2-all"></i>Nenhuma licença vencida. 🎉</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <!-- Clientes que precisam de atenção -->
+  <div class="col-lg-4">
+    <div class="cartao h-100">
+      <div class="cab"><i class="bi bi-building-exclamation text-2"></i><h2>Clientes com pendências</h2>
+        <a class="extra" href="{% url 'clientes_lista' %}?ordem=pendencias">Ver todos</a></div>
+      <ul class="lista-venc">
+        {% for c in clientes_atencao %}
+        <li><a href="{{ c.get_absolute_url }}">
+          <span class="avatar">{{ c.iniciais }}</span>
+          <span class="meio"><div class="t">{{ c.nome }}</div>
+            <div class="s">{% if c.proximo_venc %}próximo: {{ c.proximo_venc|date:"d/m/Y" }}{% else %}sem próximos vencimentos{% endif %}</div></span>
+          <span class="dir d-flex gap-1">
+            {% if c.vencidas %}<span class="sit sit-vencida" title="Vencidas"><i class="bi bi-x-octagon-fill"></i> {{ c.vencidas }}</span>{% endif %}
+            {% if c.proximas %}<span class="sit sit-atencao" title="A vencer em 30 dias"><i class="bi bi-clock-fill"></i> {{ c.proximas }}</span>{% endif %}
+          </span>
+        </a></li>
+        {% empty %}<li class="vazio"><i class="bi bi-emoji-smile"></i>Nenhum cliente com pendência.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script>
+(function () {
+  var dados = {{ grafico_meses|safe }};
+  var url = "{% url 'licencas_lista' %}";
+  var tb = document.getElementById("tMeses");
+  dados.labels.forEach(function (l, i) {
+    tb.insertAdjacentHTML("beforeend", '<tr><td><a href="' + url + '?situacao=todas&mes=' + dados.params[i] + '">' + l + '</a></td><td class="text-end">' + dados.valores[i] + '</td></tr>');
+  });
+  var chart;
+  function cor(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function desenhar() {
+    if (chart) chart.destroy();
+    var serie = cor("--app-primary"), txt = cor("--app-text-2"), grade = cor("--app-grid"), sup = cor("--app-surface");
+    chart = new Chart(document.getElementById("gMeses"), {
+      type: "bar",
+      data: { labels: dados.labels, datasets: [{ label: "Licenças", data: dados.valores, backgroundColor: serie,
+        hoverBackgroundColor: serie, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom",
+        maxBarThickness: 34, borderColor: sup, borderWidth: { left: 1, right: 1 } }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        plugins: { legend: { display: false },
+          tooltip: { displayColors: false, callbacks: { title: function (i) { return dados.labels[i[0].dataIndex]; },
+            label: function (i) { var v = i.parsed.y; return v + (v === 1 ? " licença vence" : " licenças vencem"); },
+            footer: function () { return "Clique para ver"; } } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: txt }, border: { color: grade } },
+          y: { beginAtZero: true, ticks: { precision: 0, color: txt }, grid: { color: grade }, border: { display: false } }
+        },
+        onHover: function (e, el) { e.native.target.style.cursor = el.length ? "pointer" : "default"; },
+        onClick: function (e, el) { if (el.length) location.href = url + "?situacao=todas&mes=" + dados.params[el[0].index]; }
+      }
+    });
+  }
+  desenhar();
+  document.addEventListener("tema-mudou", desenhar);
+})();
+</script>
+{% endblock %}

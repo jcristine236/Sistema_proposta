@@ -1,0 +1,29 @@
+{% extends "licencas/base.html" %}
+{% block titulo %}Tipos de licença{% endblock %}
+{% block h1 %}Tipos de licença{% endblock %}
+{% block sub %}Categorias usadas para organizar e filtrar as licenças{% endblock %}
+{% block acoes %}<a href="{% url 'tipo_novo' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Novo tipo</a>{% endblock %}
+{% block conteudo %}
+<div class="row g-3">
+{% for t in tipos %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="cartao h-100 {% if not t.ativo %}opacity-50{% endif %}"><div class="corpo">
+      <div class="d-flex align-items-start gap-3 mb-3">
+        <span class="tipo-icone-g" style="--tipo:{{ t.cor }}"><i class="bi {{ t.icone }}"></i></span>
+        <div class="flex-grow-1 min-w-0"><div class="fw-semibold">{{ t.nome }}</div><div class="small text-2">{{ t.descricao|default:"—" }}</div></div>
+        <a href="{% url 'tipo_editar' t.pk %}" class="btn btn-outline-secondary btn-sm" title="Editar"><i class="bi bi-pencil"></i></a>
+      </div>
+      <div class="d-flex justify-content-between small mb-2"><span class="text-2">Licenças ativas</span><b>{{ t.total }}</b></div>
+      <div class="d-flex justify-content-between small mb-2"><span class="text-2">Clientes</span><b>{{ t.clientes }}</b></div>
+      <div class="d-flex justify-content-between small mb-3"><span class="text-2">Periodicidade padrão</span><b>{{ t.get_periodicidade_padrao_display }}</b></div>
+      <div class="d-flex gap-1 flex-wrap mb-3">
+        {% if t.vencidas %}<span class="sit sit-vencida"><i class="bi bi-x-octagon-fill"></i> {{ t.vencidas }} vencida{{ t.vencidas|pluralize }}</span>{% endif %}
+        {% if t.proximas %}<span class="sit sit-atencao"><i class="bi bi-clock-fill"></i> {{ t.proximas }} em 30 dias</span>{% endif %}
+        {% if not t.ativo %}<span class="sit sit-inativa"><i class="bi bi-pause-circle"></i> Inativo</span>{% endif %}
+      </div>
+      <a href="{% url 'licencas_lista' %}?tipo={{ t.pk }}" class="small">Ver licenças <i class="bi bi-arrow-right"></i></a>
+    </div></div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

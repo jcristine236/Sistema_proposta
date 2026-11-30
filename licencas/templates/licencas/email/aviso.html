@@ -1,0 +1,24 @@
+<div style="font-family:Segoe UI,Arial,sans-serif;color:#191919;max-width:780px;margin:0 auto">
+  <div style="background:#0f1b2d;color:#fff;padding:18px 22px;border-radius:10px 10px 0 0">
+    <div style="font-size:18px;font-weight:600">Licenças para renovar</div>
+    <div style="font-size:13px;color:#b9c3d3">{{ ref|date:"d/m/Y" }} · {{ total }} licença{{ total|pluralize }} · os avisos se repetem até a baixa no sistema</div>
+  </div>
+  <div style="border:1px solid #e3e7ef;border-top:0;padding:8px 22px 22px;border-radius:0 0 10px 10px">
+  {% for g in grupos %}
+    <h3 style="font-size:15px;margin:22px 0 8px;padding-left:10px;border-left:4px solid {{ g.cor }}">{{ g.titulo }} ({{ g.itens|length }})</h3>
+    <table cellpadding="7" style="border-collapse:collapse;width:100%;font-size:13px">
+      <tr style="background:#f4f6fa;text-align:left;color:#5f6673"><th>Cliente</th><th>Produto</th><th>Vencimento</th><th>Dias</th><th></th></tr>
+      {% for i in g.itens %}
+      <tr style="border-bottom:1px solid #eceff4">
+        <td><b>{{ i.cliente }}</b></td>
+        <td>{{ i.produto }}{% if i.observacoes %}<div style="color:#5f6673;font-size:12px">{{ i.observacoes|truncatechars:90 }}</div>{% endif %}</td>
+        <td style="white-space:nowrap">{{ i.vencimento|date:"d/m/Y" }}</td>
+        <td style="white-space:nowrap">{% if i.dias_ref < 0 %}{{ i.dias_ref|stringformat:"d"|slice:"1:" }} atrasada{% elif i.dias_ref == 0 %}hoje{% else %}{{ i.dias_ref }}{% endif %}</td>
+        <td><a href="{{ app_url }}{{ i.get_absolute_url }}#baixa" style="color:#1b64be">Dar baixa</a></td>
+      </tr>
+      {% endfor %}
+    </table>
+  {% endfor %}
+    <p style="margin-top:24px"><a href="{{ app_url }}" style="background:#257de0;color:#fff;padding:9px 16px;border-radius:7px;text-decoration:none;font-size:14px">Abrir o sistema de licenças</a></p>
+  </div>
+</div>
