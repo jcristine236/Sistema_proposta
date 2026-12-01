@@ -16,7 +16,7 @@ sem depender de internet para a interface).
 - **Tipos de licença:** cadastre seus tipos com ícone, cor e periodicidade padrão.
 - **Dar baixa na renovação:** registra o novo vencimento (com sugestão automática), valor e observação; mantém o histórico.
 - **Avisos por e-mail:** 30, 15, 7, 3 dias antes e no dia; depois de vencida, todo dia até dar baixa.
-- Usuários com login (Django), tema claro/escuro, funciona no celular, área de administração em `/admin`.
+- Usuários com login, tema claro/escuro, funciona no celular. Cadastro de usuários e senhas em **Usuários** (menu Sistema).
 
 ### Gestão CADDI (licenças internas) — menu “Gestão CADDI”, endereço `/caddi/`
 
@@ -82,7 +82,7 @@ O log dos avisos fica em `data\notificar.log`; os backups em `data\backup\`.
 | O quê | Comando |
 |---|---|
 | Rodar os testes | `.venv\Scripts\python manage.py test licencas estoque` |
-| Criar outro usuário | `.venv\Scripts\python manage.py createsuperuser` (ou em `/admin`) |
+| Criar outro usuário | menu **Usuários** → Adicionar, ou `.venv\Scripts\python manage.py createsuperuser` |
 | Atualizar após nova versão | rode `instalar.bat` de novo (não apaga dados) |
 
 ## Estrutura

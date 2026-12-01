@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from licencas.models import Cliente, TipoLicenca
+from licencas.models import Cliente, TipoLicenca, hoje
 
 from . import servicos
 from .models import Ativacao, Chave, Dispositivo, Produto
@@ -120,7 +120,7 @@ class TelasTest(Base):
     def test_ativar_criando_dispositivo(self):
         r = self.client.post(reverse("estoque:chave_ativar", args=[self.k1.pk]), {
             "cliente": self.cli.pk, "dispositivo": "", "novo_nome": "NOTE-JOAO", "novo_tipo": "notebook",
-            "data": "2026-11-30"})
+            "data": hoje().isoformat()})
         self.assertEqual(r.status_code, 302)
         d = Dispositivo.objects.get(nome="NOTE-JOAO")
         self.assertTrue(d.ativacoes.filter(chave=self.k1, desativada_em__isnull=True).exists())
@@ -129,7 +129,7 @@ class TelasTest(Base):
         a = servicos.ativar(self.k1, self.pc)
         r = self.client.post(reverse("estoque:trocar", args=[a.pk]), {
             "origem": "nova", "nova_chave": "ZZZZZ-99999", "nova_valor": "950", "motivo": "erro_licenca",
-            "destino_antiga": "inutilizar", "data": "2026-11-30"})
+            "destino_antiga": "inutilizar", "data": hoje().isoformat()})
         self.assertEqual(r.status_code, 302)
         nova = Chave.objects.get(chave="ZZZZZ-99999")
         self.assertEqual(nova.produto, self.office)
@@ -139,7 +139,7 @@ class TelasTest(Base):
     def test_desativar_pela_tela(self):
         a = servicos.ativar(self.k1, self.pc)
         r = self.client.post(reverse("estoque:desativar", args=[a.pk]), {
-            "motivo": "troca_equipamento", "destino": "estoque", "data": "2026-11-30"})
+            "motivo": "troca_equipamento", "destino": "estoque", "data": hoje().isoformat()})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(Chave.objects.get(pk=self.k1.pk).situacao, "disponivel")
         self.assertContains(self.client.get(reverse("estoque:dispositivo", args=[self.pc.pk])), "Desativada")
