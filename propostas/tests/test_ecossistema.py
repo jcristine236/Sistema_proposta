@@ -232,3 +232,6 @@ class Render(SimpleTestCase):
         self.assertIn("Forma de Pagamento", titulos)
         self.assertIn("Cancelamento", titulos)
         self.assertTrue(all(o["descricao"] for o in obs))  # todas preenchidas
+        # o "max" precisa sobrar espaço, senão o botão "+ Adicionar campo" some
+        campo = next(c for c in modelo["campos"] if c["id"] == "observacoes")
+        self.assertGreater(campo.get("max", 8), len(obs))
