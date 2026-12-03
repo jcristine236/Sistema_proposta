@@ -12,7 +12,7 @@ from propostas.regras.validacao import (
 
 class BlocosTest(SimpleTestCase):
     def test_catalogo(self):
-        self.assertEqual(len(blocos.BLOCO), 22)
+        self.assertEqual(len(blocos.BLOCO), 24)
         self.assertEqual(blocos.NOMES["campoLista"], "Lista preenchível")
         self.assertIn("capa", blocos.TIPOS_SECAO)
 

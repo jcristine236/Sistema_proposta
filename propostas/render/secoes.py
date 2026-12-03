@@ -37,6 +37,8 @@ PADROES = {
     "campoLista": ("white", ""),
     "fasesEcossistema": ("white", "secao-fases"),
     "investimentoEcossistema": ("navy", "inv-ecos"),
+    "visaoEcossistema": ("tint", "visao-ecos"),
+    "sobreFase": ("navy", "sobre-fase"),
 }
 
 TIPOS_SECAO = ["capa", *PADROES]
@@ -106,6 +108,12 @@ def _preparar(s: dict, ctx: dict) -> dict:
         p["linhas"] = [[(l[j] if j < len(l) and l[j] is not None else "") for j in range(len(colunas))] for l in tabela.get("linhas") or []]
     elif t == "campoLista":
         p["itens"] = ctx.get(s.get("campo")) or []
+    elif t == "visaoEcossistema":
+        from propostas.regras.ecossistema import carregar_conteudo
+
+        cont = carregar_conteudo()
+        p["fases"] = [{"fase": f, "nome": cont[f].get("cardNome") or f, "tag": cont[f].get("card", ""),
+                       "cor": cont[f].get("cor", "#334155")} for f in "CDGINSX" if f in cont]
     elif t == "fasesEcossistema":
         from propostas.regras.ecossistema import carregar_conteudo
 

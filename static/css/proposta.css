@@ -589,7 +589,7 @@
 
 /* ===== Capa variante "fase" (Ecossistema Contábil Fase) ===== */
 .pp .hero.fase{background:#102a52;color:#fff;padding:0;overflow:hidden;position:relative}
-.pp .hero.fase .inner{max-width:none;margin:0;padding:46px 60px 40px;position:relative;z-index:3;min-height:560px;display:flex;flex-direction:column}
+.pp .hero.fase .inner{max-width:none;margin:0;padding:46px clamp(64px,7%,130px) 40px;position:relative;z-index:3;min-height:560px;display:flex;flex-direction:column}
 .pp .hero.fase .hero-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:auto}
 .pp .hero.fase .hero-top img{height:64px;width:auto;display:block}
 .pp .hero.fase .hero-num{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#bcd6f5;border:1px solid rgba(255,255,255,.26);padding:8px 16px;border-radius:999px;white-space:nowrap}
@@ -606,3 +606,39 @@
 .pp .hero.fase .hero-marca{position:absolute;right:4%;top:150px;width:320px;z-index:1;opacity:.42;animation:floaty 9s ease-in-out infinite}
 @media(max-width:900px){.pp .hero.fase .hero-marca{display:none}}
 @media(max-width:620px){.pp .hero.fase .inner{padding:34px 22px}.pp .hero.fase .hero-mid{padding:48px 0 34px}}
+
+/* ===== Visão geral do Ecossistema ===== */
+.pp .visao-ecos .inner{max-width:1480px;width:calc(100% - 48px)}
+.pp .visao-ecos .eyebrow{color:var(--primary-2);font-size:12px;letter-spacing:.24em;text-transform:uppercase;font-weight:600}
+.pp .visao-ecos h2{font-size:clamp(30px,3.6vw,44px);margin-top:8px}
+.pp .visao-ecos h2 em{font-style:italic;color:var(--primary-2)}
+.pp .ve-lead{max-width:760px;color:var(--muted);font-size:17px;margin-top:14px}
+.pp .ve-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:34px}
+.pp .ve-card{--fa:#334155;border-radius:16px;padding:20px;color:#fff;position:relative;overflow:hidden;min-height:128px;background:linear-gradient(135deg,var(--fa),color-mix(in srgb,var(--fa) 62%,#000 14%));box-shadow:0 8px 20px rgba(16,32,74,.14)}
+.pp .ve-card .l{font:700 36px var(--font-title);line-height:1;opacity:.95}
+.pp .ve-card b{display:block;margin-top:10px;font-size:16px}
+.pp .ve-card span{font-size:13px;opacity:.92}
+.pp .ve-card::after{content:"";position:absolute;width:94px;height:94px;border:3px solid rgba(255,255,255,.24);border-radius:16px;transform:rotate(45deg);right:-28px;bottom:-28px}
+.pp .ve-card.ve-pack{background:linear-gradient(135deg,#7b61c9,#534ab7)}
+.pp .ve-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:42px;border-top:1px solid var(--line)}
+.pp .ve-stats > div{padding:22px 16px 0;border-right:1px solid var(--line)}
+.pp .ve-stats > div:last-child{border-right:none}
+.pp .ve-stats .n{font:700 32px var(--font-title);color:var(--primary-2)}
+.pp .ve-stats .k{font-size:13px;color:var(--muted);margin-top:4px}
+@media(max-width:900px){.pp .ve-grid{grid-template-columns:repeat(2,1fr)}.pp .ve-stats{grid-template-columns:repeat(2,1fr)}.pp .ve-stats > div{border-bottom:1px solid var(--line)}}
+
+/* ===== Sobre a Fase (autoridade) ===== */
+.pp .sobre-fase{position:relative;overflow:hidden}
+.pp .sobre-fase .inner{max-width:1480px;width:calc(100% - 48px);position:relative;z-index:2}
+.pp .sobre-fase .sf-marca{position:absolute;right:-30px;top:-20px;width:300px;opacity:.08;z-index:1}
+.pp .sobre-fase .eyebrow{color:var(--accent);font-size:12px;letter-spacing:.24em;text-transform:uppercase;font-weight:600}
+.pp .sobre-fase h2{color:#fff;font-size:clamp(28px,3.4vw,42px);max-width:840px;margin-top:8px}
+.pp .sobre-fase h2 em{font-style:italic;color:var(--accent)}
+.pp .sf-p{max-width:760px;color:#d2e0f2;font-size:16.5px;margin-top:18px}
+.pp .sf-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px}
+.pp .sf-item{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:20px}
+.pp .sf-item i{display:grid;place-items:center;width:42px;height:42px;border-radius:11px;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent);margin-bottom:12px}
+.pp .sf-item i svg{width:20px;height:20px}
+.pp .sf-item b{display:block;font-size:15px;color:#fff}
+.pp .sf-item span{font-size:13.5px;color:#b9cce4}
+@media(max-width:860px){.pp .sf-grid{grid-template-columns:repeat(2,1fr)}}

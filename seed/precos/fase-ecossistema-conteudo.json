@@ -80,7 +80,9 @@
           "descricao": "Busca automática da Caixa Postal do e-CAC de cada cliente, trazendo as mensagens e comunicados da Receita direto para o painel.",
           "precoPorCnpj": 2.0
         }
-      ]
+      ],
+      "cardNome": "Consultas",
+      "card": "CNDs e situação fiscal"
     },
     "D": {
       "cor": "#3a49a0",
@@ -153,7 +155,9 @@
         "Importante saber",
         "O Fase D transmite as declarações e guarda o recibo. A emissão do DARF numerado da DCTFWeb fica no Fase G."
       ],
-      "iconeImg": "/empresas/fase/fases/D.svg"
+      "iconeImg": "/empresas/fase/fases/D.svg",
+      "cardNome": "Declarações",
+      "card": "DCTFWeb e MIT"
     },
     "G": {
       "cor": "#6a5aa6",
@@ -226,7 +230,9 @@
         "Autorização que você já usa",
         "O Fase G age como uma pessoa do escritório: usa o certificado do escritório e a procuração eletrônica já outorgada para FGTS. Se o escritório já trabalha assim, não há nada novo para configurar."
       ],
-      "iconeImg": "/empresas/fase/fases/G.svg"
+      "iconeImg": "/empresas/fase/fases/G.svg",
+      "cardNome": "Guias",
+      "card": "FGTS e DARFs em lote"
     },
     "I": {
       "cor": "#2f74c9",
@@ -299,7 +305,9 @@
         "Mais tempo para a análise",
         "Baixar, importar, conciliar, lançar e exportar, um cliente de cada vez, passa a ser feito para a carteira inteira. A equipe fica com a conferência e a análise."
       ],
-      "iconeImg": "/empresas/fase/fases/I.svg"
+      "iconeImg": "/empresas/fase/fases/I.svg",
+      "cardNome": "Integração",
+      "card": "Conciliação bancária"
     },
     "N": {
       "cor": "#1f3a6e",
@@ -372,7 +380,9 @@
         "Fase N ou Fase F?",
         "O Fase N é para a contabilidade emitir as notas dos seus clientes, para toda a carteira. O Fase F é o sistema de gestão da própria empresa, com a nota emitida a partir da venda."
       ],
-      "iconeImg": "/empresas/fase/fases/N.svg"
+      "iconeImg": "/empresas/fase/fases/N.svg",
+      "cardNome": "Nota Fiscal",
+      "card": "NFS-e, NF-e, CT-e, MDF-e"
     },
     "S": {
       "cor": "#2e8b63",
@@ -445,7 +455,9 @@
         "Dimensionamento",
         "O Fase S pode ser contratado para uma carteira diferente da dos demais módulos, conforme a quantidade de CNPJs do Simples Nacional do escritório."
       ],
-      "iconeImg": "/empresas/fase/fases/S.svg"
+      "iconeImg": "/empresas/fase/fases/S.svg",
+      "cardNome": "Simples",
+      "card": "DAS, recibo, extrato"
     },
     "X": {
       "cor": "#2a4c8f",
@@ -518,7 +530,9 @@
         "Onde as notas ficam armazenadas",
         "O armazenamento dos XMLs é feito no local de sincronização configurado pelo cliente (por exemplo, um caminho de rede). O Fase X cria a pasta de cada cliente e entrega os arquivos já organizados."
       ],
-      "iconeImg": "/empresas/fase/fases/X.png"
+      "iconeImg": "/empresas/fase/fases/X.png",
+      "cardNome": "XML",
+      "card": "Organizados por cliente"
     }
   }
 }
