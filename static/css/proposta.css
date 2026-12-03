@@ -583,4 +583,6 @@
 .pp .fe-ic img{width:54px;height:54px;object-fit:contain}
 .pp .fe-item.fe-add{background:color-mix(in srgb,var(--fa) 13%,#fff);border-color:color-mix(in srgb,var(--fa) 32%,#fff)}
 .pp .fe-item.fe-add .ck{background:#fff;color:var(--fa);border:1.5px solid var(--fa)}
-.pp .ie-tab tr.ie-add td{background:color-mix(in srgb,var(--primary) 4%,#fff);font-size:13.5px}
+.pp .ie-tab tr.ie-add td{background:color-mix(in srgb,var(--primary) 4%,#fff)}
+/* Fases e investimento do Ecossistema usam quase toda a largura (menos margem no centro) */
+.pp .secao-fases .inner,.pp .inv-ecos .inner{max-width:1480px;width:calc(100% - 48px)}
