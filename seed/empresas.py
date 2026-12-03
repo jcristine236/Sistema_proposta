@@ -59,7 +59,7 @@ EMPRESAS = [
         "site": "fasesistemas.com.br",
         "dominio_propostas": "propostas.fasesistemas.com.br",
         "prefixo": "FSE",
-        "rodape": "Fase Sistemas (marca Kolp · CADDI Soluções Tecnológicas Ltda.) · Av. Paulista, 1471, Conj. 511, Bela Vista, São Paulo/SP · (11) 92567-6137 · comercial@fasesistemas.com.br",
+        "rodape": "",
         "tema": {
             "primaria": "#0B1829",
             "primaria2": "#185FA5",
