@@ -171,6 +171,20 @@ class Render(SimpleTestCase):
         self.assertIn("Resumo da contratação", html)
         self.assertIn("Valor mensal total", html)
 
+    def test_capa_variante_fase(self):
+        from propostas.render.secoes import renderizar_bloco
+        ctx = {"empresa": {"nome": "FASE"}, "cliente": "Tecnorte Contabilidade",
+               "emissao": "03/12/2026", "validade": "18/12/2026", "expirada": False}
+        tema = dict(_TEMA, marca="/empresas/fase/marca.svg")
+        html = renderizar_bloco({"tipo": "capa", "id": "capa", "variante": "fase", "capitulo": "Início",
+                                 "titulo": "Ecossistema\nContábil Fase"}, ctx, tema)
+        self.assertIn("hero fase", html)
+        self.assertIn("Proposta comercial", html)
+        self.assertIn("Preparada para", html)
+        self.assertIn("Tecnorte Contabilidade", html)
+        self.assertIn("hero-marca", html)
+        self.assertIn("Emissão", html)
+
     def test_fase_desligada_some_da_pagina(self):
         from propostas.regras.campos import ecossistema_padrao
         sel = ecossistema_padrao()

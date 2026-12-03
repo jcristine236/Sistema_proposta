@@ -6,7 +6,9 @@ from django.conf import settings
 from django.http import FileResponse, HttpResponse
 from django.shortcuts import render
 
-from nucleo.formato import brl
+from django.utils import timezone
+
+from nucleo.formato import brl, data_br
 from nucleo.tema import FONTES_PAINEL_URL, FONTES_URL
 from propostas.render.secoes import renderizar_proposta
 from publico import servico
@@ -24,6 +26,7 @@ def proposta(request, slug):
     if p is None:
         return _nao_encontrada(request)
     ctx = servico.contexto_da_proposta(p)
+    ctx["emissao"] = data_br(timezone.localtime(p.publicada_em).date().isoformat())
     tema = servico.tema_da_empresa(p.empresa)
     decisao = p.status if p.status in ("ACEITA", "RECUSADA") else None
     secoes = (p.snapshot or {}).get("secoes") or []

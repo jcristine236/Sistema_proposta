@@ -586,3 +586,23 @@
 .pp .ie-tab tr.ie-add td{background:color-mix(in srgb,var(--primary) 4%,#fff)}
 /* Fases e investimento do Ecossistema usam quase toda a largura (menos margem no centro) */
 .pp .secao-fases .inner,.pp .inv-ecos .inner{max-width:1480px;width:calc(100% - 48px)}
+
+/* ===== Capa variante "fase" (Ecossistema Contábil Fase) ===== */
+.pp .hero.fase{background:#102a52;color:#fff;padding:0;overflow:hidden;position:relative}
+.pp .hero.fase .inner{max-width:none;margin:0;padding:46px 60px 40px;position:relative;z-index:3;min-height:560px;display:flex;flex-direction:column}
+.pp .hero.fase .hero-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:auto}
+.pp .hero.fase .hero-top img{height:64px;width:auto;display:block}
+.pp .hero.fase .hero-num{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#bcd6f5;border:1px solid rgba(255,255,255,.26);padding:8px 16px;border-radius:999px;white-space:nowrap}
+.pp .hero.fase .hero-mid{padding:80px 0 42px}
+.pp .hero.fase .eyebrow{color:#8fc0ff;font-size:14.5px;letter-spacing:.26em;text-transform:uppercase;font-weight:600}
+.pp .hero.fase h1{color:#fff;font-size:clamp(42px,6.2vw,80px);margin:.14em 0 0;line-height:1.08;letter-spacing:-.01em}
+.pp .hero.fase h1 em{font-style:italic;color:#cfe4ff}
+.pp .hero.fase .hero-cli{margin-top:24px}
+.pp .hero.fase .hero-cli span{display:block;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#8fb6e4}
+.pp .hero.fase .hero-cli b{display:block;font-family:var(--font-title);font-weight:700;font-size:28px;color:#fff;margin-top:5px}
+.pp .hero.fase .hero-meta{border-top:1px solid rgba(255,255,255,.14);padding-top:22px;color:#c8dcf4;font-size:15px}
+.pp .hero.fase .hero-meta b{color:#fff;font-weight:600}
+.pp .hero.fase .hero-meta .sep{color:rgba(255,255,255,.28);padding:0 14px}
+.pp .hero.fase .hero-marca{position:absolute;right:4%;top:150px;width:320px;z-index:1;opacity:.42;animation:floaty 9s ease-in-out infinite}
+@media(max-width:900px){.pp .hero.fase .hero-marca{display:none}}
+@media(max-width:620px){.pp .hero.fase .inner{padding:34px 22px}.pp .hero.fase .hero-mid{padding:48px 0 34px}}

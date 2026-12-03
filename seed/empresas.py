@@ -70,6 +70,7 @@ EMPRESAS = [
             "tinta": "#EEF5FC",
             "logo": "/empresas/fase/logo.svg",
             "logoClaro": "/empresas/fase/logo-claro.svg",
+            "marca": "/empresas/fase/marca.svg",
         },
     },
 ]

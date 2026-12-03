@@ -13,6 +13,9 @@ from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 
 from nucleo.auth import exige_acao, exige_sessao, filtro_propostas
+from django.utils import timezone
+
+from nucleo.formato import data_br
 from nucleo.tema import FONTES_URL, tema_de
 from propostas.models import Contato, Modelo, Proposta, StatusProposta
 from propostas.regras.campos import valores_padrao
@@ -144,6 +147,7 @@ def previa(request):
     ctx, secoes = _contexto(request, _corpo(request))
     if ctx is None:
         return JsonResponse({"erro": "Modelo não encontrado."}, status=404)
+    ctx["emissao"] = data_br(timezone.localdate().isoformat())
     html = renderizar_proposta(secoes, ctx, tema_de(request.empresa.tema), modo="previa",
                                aviso_previa=f"Prévia · link final em {request.empresa.dominio_propostas}")
     return JsonResponse({"html": html})
