@@ -17,7 +17,7 @@ EMPRESAS = [
         "site": "caddi.com.br",
         "dominio_propostas": "propostas.caddi.com.br",
         "prefixo": "CAD",
-        "rodape": "CADDI Soluções Tecnológicas Ltda. · Alameda Rio Negro, 503 — Sala 2005, Alphaville, Barueri/SP · (11) 2358-3919 · jessica@caddi.com.br",
+        "rodape": "CADDI Soluções Tecnológicas Ltda. · Alameda Rio Negro, 503, Sala 2005, Alphaville, Barueri/SP · (11) 2358-3919 · jessica@caddi.com.br",
         "tema": {
             "primaria": "#0D1B3E",
             "primaria2": "#16295A",
@@ -59,7 +59,7 @@ EMPRESAS = [
         "site": "fasesistemas.com.br",
         "dominio_propostas": "propostas.fasesistemas.com.br",
         "prefixo": "FSE",
-        "rodape": "Fase Sistemas (marca Kolp · CADDI Soluções Tecnológicas Ltda.) · Av. Paulista, 1471 — Conj. 511, Bela Vista, São Paulo/SP · (11) 92567-6137 · comercial@fasesistemas.com.br",
+        "rodape": "Fase Sistemas (marca Kolp · CADDI Soluções Tecnológicas Ltda.) · Av. Paulista, 1471, Conj. 511, Bela Vista, São Paulo/SP · (11) 92567-6137 · comercial@fasesistemas.com.br",
         "tema": {
             "primaria": "#0B1829",
             "primaria2": "#185FA5",

@@ -236,7 +236,7 @@
         "recorrente": {
           "titulo": "Manutenção mensal (opcional)",
           "rotuloTotal": "Investimento mensal",
-          "rodapeTotal": "por mês, em reais — opcional, após a entrega",
+          "rodapeTotal": "por mês, em reais, opcional, após a entrega",
           "aviso": {
             "icone": "heart",
             "titulo": "Manutenção é opcional.",

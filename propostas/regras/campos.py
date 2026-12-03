@@ -39,6 +39,27 @@ def ecossistema_padrao() -> dict:
     return {"modulos": modulos, "desconto": {"modo": "automatico"}, "implantacao": 800}
 
 
+def _lista_padrao(padrao, hoje: date) -> list[dict]:
+    """Linhas iniciais de um campo lista. Sem padrão, uma linha vazia (como antes).
+    Com padrão, cada item vira {titulo, descricao}; se o item traz "dias", a
+    descrição é calculada como hoje + N dias no formato pt-BR (ex.: 1º vencimento =
+    emissão + 3 dias). As linhas continuam editáveis e novas podem ser adicionadas."""
+    from nucleo.formato import data_br
+
+    if not isinstance(padrao, list) or not padrao:
+        return [{"titulo": "", "descricao": ""}]
+    linhas = []
+    for item in padrao:
+        if not isinstance(item, dict):
+            continue
+        if "dias" in item:
+            descricao = data_br((hoje + timedelta(days=int(item["dias"]))).isoformat())
+        else:
+            descricao = str(item.get("descricao", ""))
+        linhas.append({"titulo": str(item.get("titulo", "")), "descricao": descricao})
+    return linhas or [{"titulo": "", "descricao": ""}]
+
+
 def valores_padrao(campos: list[dict], hoje: date | None = None) -> dict:
     """Valores iniciais do formulário. "Hoje" é a data de Brasília (o Next usava UTC)."""
     hoje = hoje or timezone.localdate()
@@ -63,7 +84,7 @@ def valores_padrao(campos: list[dict], hoje: date | None = None) -> dict:
         elif t == "desconto":
             dados[cid] = {"tipo": "nenhum", "valor": 0}
         elif t == "lista":
-            dados[cid] = [{"titulo": "", "descricao": ""}]
+            dados[cid] = _lista_padrao(c.get("padrao"), hoje)
         elif t == "adicionais":
             dados[cid] = []
         elif t == "ecossistema":

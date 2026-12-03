@@ -95,7 +95,7 @@
         "tipo": "abertura",
         "capitulo": "Abertura",
         "chamada": "O que a KOLP entrega para **{{cliente}}**",
-        "titulo": "Um projeto de site pensado para o seu negócio — não um modelo pronto de 5 páginas.",
+        "titulo": "Um projeto de site pensado para o seu negócio, não um modelo pronto de 5 páginas.",
         "destaque": "Entendemos, construímos e mantemos no ar.",
         "cards": [
           {
@@ -156,7 +156,7 @@
         "eyebrow": "Por que um projeto, e não um site comum",
         "titulo": "Diagnóstico e objetivos",
         "paragrafos": [
-          "A partir do estudo do seu negócio, entendemos que este **não é um site institucional simples de \"vitrine\"**: há públicos diferentes, com critérios de decisão e sensibilidades distintas. Isso justifica um escopo mais robusto que uma página padrão — e é importante alinhar essa expectativa antes de falar de preço.",
+          "A partir do estudo do seu negócio, entendemos que este **não é um site institucional simples de \"vitrine\"**: há públicos diferentes, com critérios de decisão e sensibilidades distintas. Isso justifica um escopo mais robusto que uma página padrão, e é importante alinhar essa expectativa antes de falar de preço.",
           "**O que eleva a complexidade real do projeto:** públicos distintos que precisam de mensagens e provas diferentes; hierarquia de conteúdo pensada para destacar o que importa; e captação qualificada, em que cada segmento é conduzido ao contato certo em vez de um formulário único genérico.",
           "**Objetivos do site:** posicionar o seu negócio com clareza para cada público; gerar contatos já qualificados e segmentados; comunicar todo o ecossistema de serviços sem diluir o foco principal; e manter o site sempre atualizado, com suporte contínuo da KOLP. {{escopo}}"
         ]
@@ -285,7 +285,7 @@
               {
                 "icone": "bolt",
                 "titulo": "Desempenho e segurança",
-                "texto": "Hospedagem própria, SSL e monitoramento contínuos — o site sempre rápido e no ar."
+                "texto": "Hospedagem própria, SSL e monitoramento contínuos, o site sempre rápido e no ar."
               },
               {
                 "icone": "headset",

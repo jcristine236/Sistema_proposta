@@ -243,7 +243,7 @@
 
   function favoritar(s) {
     var nome = window.prompt("Nome da seção favorita:",
-      (BLOCO[s.tipo] ? BLOCO[s.tipo].nome : "undefined") + ((s.titulo) ? " — " + String(s.titulo).slice(0, 40) : ""));
+      (BLOCO[s.tipo] ? BLOCO[s.tipo].nome : "undefined") + ((s.titulo) ? " · " + String(s.titulo).slice(0, 40) : ""));
     if (!nome) return;
     postar(cfg.urlFavorita, { nome: nome, secao: s }).then(function (r) {
       if (r.erro || !r.id) {

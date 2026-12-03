@@ -124,7 +124,7 @@
         "titulo": "Quem é a CADDI?",
         "paragrafos": [
           "Desde 2015 cuidamos da infraestrutura e da tecnologia de empresas de diversos segmentos, com atendimento próximo e um time que conhece a operação de cada cliente.",
-          "Entregamos cada projeto com organização técnica, identificação dos pontos e testes de validação — para que tudo funcione do primeiro dia."
+          "Entregamos cada projeto com organização técnica, identificação dos pontos e testes de validação, para que tudo funcione do primeiro dia."
         ],
         "numeros": [
           {
@@ -216,7 +216,7 @@
             ]
           ]
         },
-        "nota": "**Total do projeto: {{calc.totalUnico|brl}}** — em até {{parcelas}}x no boleto bancário."
+        "nota": "**Total do projeto: {{calc.totalUnico|brl}}**, em até {{parcelas}}x no boleto bancário."
       },
       {
         "id": "prazo-pagamento",

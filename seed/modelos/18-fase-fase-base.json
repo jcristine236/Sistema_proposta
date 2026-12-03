@@ -1,7 +1,7 @@
 {
   "empresa": "fase",
   "modelo": {
-    "nome": "Fase — Novo módulo (base)",
+    "nome": "Fase · Novo módulo (base)",
     "descricao": "Modelo em branco para começar um módulo novo da FASE: duplique, renomeie e ajuste os campos, os recursos e a mensalidade.",
     "tipoSolucao": "fase-base",
     "validadeDias": 15,
@@ -126,7 +126,7 @@
         "titulo": "Quem é a FASE?",
         "paragrafos": [
           "A **Fase Sistemas** entrega soluções modulares de gestão, de A a Z, para cada tipo de operação. Você contrata só o que precisa e cresce conforme o negócio aumenta, sem trocar de sistema.",
-          "Números de exemplo — ajuste com os dados reais no editor."
+          "Números de exemplo: ajuste com os dados reais no editor."
         ],
         "numeros": [
           {
@@ -205,7 +205,7 @@
           },
           {
             "pergunta": "Tem fidelidade?",
-            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses — você escolhe."
+            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses, e você escolhe."
           },
           {
             "pergunta": "Posso crescer de módulo depois?",

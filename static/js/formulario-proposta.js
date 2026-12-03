@@ -185,7 +185,7 @@
           h("input", { type: "checkbox", marcado: !!m.ligado, style: "display:none",
             onchange: function (e) { setMod(i, { ligado: e.target.checked }); desenharCampos(); } }), h("span", {})]),
         h("span", { class: "eco-badge", style: "background:" + f.cor, texto: m.fase }),
-        h("b", { texto: "Fase " + m.fase + " — " + f.nome, style: "flex:1;min-width:130px" }),
+        h("b", { texto: "Fase " + m.fase + " · " + f.nome, style: "flex:1;min-width:130px" }),
         h("input", { type: "number", min: 1, step: 1, title: f.unidade, placeholder: f.unidade, valor: m.cnpj == null ? 100 : m.cnpj, style: "max-width:92px",
           oninput: function (e) { setMod(i, { cnpj: Math.max(1, Math.floor(num(e.target.value))) }); } }),
       ];

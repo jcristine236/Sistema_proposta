@@ -189,7 +189,7 @@
         "eyebrow": "Plano {{plano.nome}}",
         "titulo": "Tudo o que entra no seu site",
         "subtitulo": "Hospedagem, manutenção e evolução, todo mês",
-        "texto": "O site de **{{cliente}}** fica no ar com hospedagem, segurança e manutenção inclusas. Conforme o projeto cresce, é só subir de plano — sem refazer o site e sem taxa de criação.",
+        "texto": "O site de **{{cliente}}** fica no ar com hospedagem, segurança e manutenção inclusas. Conforme o projeto cresce, é só subir de plano, sem refazer o site e sem taxa de criação.",
         "tituloTabela": "Resumo do plano",
         "selo": "Plano {{plano.nome}}",
         "nota": "Recursos cumulativos: cada plano inclui tudo do anterior.",
@@ -227,7 +227,7 @@
         "numero": "04",
         "titulo": "Condições comerciais",
         "recorrente": {
-          "titulo": "Site por assinatura — Plano {{plano.nome}}",
+          "titulo": "Site por assinatura · Plano {{plano.nome}}",
           "rotuloTotal": "Investimento mensal",
           "rodapeTotal": "por mês, em reais (hospedagem, manutenção e evolução inclusas)",
           "aviso": {
@@ -265,7 +265,7 @@
           },
           {
             "pergunta": "Tem fidelidade?",
-            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato anual — você escolhe."
+            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato anual, e você escolhe."
           }
         ]
       },

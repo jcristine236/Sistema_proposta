@@ -221,7 +221,7 @@
         "eyebrow": "Plano {{plano.nome}}",
         "titulo": "Tudo o que entra na sua clínica",
         "subtitulo": "Gestão de A a Z para o seu consultório",
-        "texto": "O **{{cliente}}** passa a controlar agenda, prontuário, pacientes, financeiro e fiscal no mesmo sistema, com o atendimento sempre organizado. Conforme a clínica cresce, é só subir de plano — sem trocar de sistema e sem perder histórico.",
+        "texto": "O **{{cliente}}** passa a controlar agenda, prontuário, pacientes, financeiro e fiscal no mesmo sistema, com o atendimento sempre organizado. Conforme a clínica cresce, é só subir de plano, sem trocar de sistema e sem perder histórico.",
         "tituloTabela": "Principais recursos",
         "selo": "Plano {{plano.nome}}",
         "nota": "Recursos cumulativos: cada plano inclui tudo do anterior.",
@@ -259,7 +259,7 @@
         "numero": "04",
         "titulo": "Condições comerciais",
         "recorrente": {
-          "titulo": "Fase Clínicas — Plano {{plano.nome}}",
+          "titulo": "Fase Clínicas · Plano {{plano.nome}}",
           "rotuloTotal": "Investimento mensal",
           "rodapeTotal": "por mês, em reais (SaaS, uso do software)",
           "aviso": {
@@ -289,7 +289,7 @@
           },
           {
             "pergunta": "Tem fidelidade?",
-            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses — você escolhe."
+            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses, e você escolhe."
           },
           {
             "pergunta": "É licença ou assinatura?",

@@ -114,7 +114,7 @@
         "numero": "01",
         "titulo": "Quem é a FASE?",
         "paragrafos": [
-          "A **Fase Sistemas** entrega soluções modulares de gestão, de A a Z, para cada tipo de operação. O **Fase Web** é a versão para empresas em geral — comércio, serviços, indústria e transporte.",
+          "A **Fase Sistemas** entrega soluções modulares de gestão, de A a Z, para cada tipo de operação. O **Fase Web** é a versão para empresas em geral: comércio, serviços, indústria e transporte.",
           "Você contrata só o plano que precisa e sobe de plano conforme a empresa cresce, sem trocar de sistema e sem perder histórico."
         ],
         "numeros": [
@@ -225,7 +225,7 @@
         "eyebrow": "Plano {{plano.nome}}",
         "titulo": "Tudo o que entra na sua gestão",
         "subtitulo": "Gestão de A a Z para a sua empresa",
-        "texto": "O **{{cliente}}** passa a controlar cadastros, estoque, financeiro e fiscal no mesmo sistema, com emissão de documentos sempre em dia. Conforme a empresa cresce, é só subir de plano — sem trocar de sistema e sem perder histórico.",
+        "texto": "O **{{cliente}}** passa a controlar cadastros, estoque, financeiro e fiscal no mesmo sistema, com emissão de documentos sempre em dia. Conforme a empresa cresce, é só subir de plano, sem trocar de sistema e sem perder histórico.",
         "tituloTabela": "Principais recursos",
         "selo": "Plano {{plano.nome}}",
         "nota": "Recursos cumulativos: cada plano inclui tudo do anterior.",
@@ -267,7 +267,7 @@
         "numero": "04",
         "titulo": "Condições comerciais",
         "recorrente": {
-          "titulo": "Fase Web — Plano {{plano.nome}}",
+          "titulo": "Fase Web · Plano {{plano.nome}}",
           "rotuloTotal": "Investimento mensal",
           "rodapeTotal": "por mês, em reais (SaaS, uso do software)",
           "aviso": {
@@ -293,7 +293,7 @@
           },
           {
             "pergunta": "Tem fidelidade?",
-            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses — você escolhe."
+            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses, e você escolhe."
           },
           {
             "pergunta": "Os adicionais (PIX, WhatsApp, Mercado Livre...) já estão inclusos?",

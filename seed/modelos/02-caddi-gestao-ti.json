@@ -209,7 +209,7 @@
             "estilo": "checks",
             "titulo": "Gestão",
             "itens": [
-              "Gestão de acessos e permissões — criação, alteração e revogação de usuários conforme a necessidade da empresa",
+              "Gestão de acessos e permissões: criação, alteração e revogação de usuários conforme a necessidade da empresa",
               "Gestão de senhas e políticas de segurança, reduzindo riscos de acesso indevido",
               "Acompanhamento de rotinas de backup, com verificação de execução e integridade",
               "Gestão de atualizações e patches de segurança em servidores",
@@ -331,10 +331,10 @@
         "titulo": "O que não está incluso",
         "paragrafos": [
           "Não estão inclusos neste orçamento, salvo quando expressamente especificados:",
-          "**Peças e componentes** — fornecimento ou substituição.",
-          "**Equipamentos e licenças** — aquisição de equipamentos, periféricos ou licenças de software.",
-          "**Treinamentos** — cursos, treinamentos ou capacitações de usuários.",
-          "**Visitas presenciais** — visitas técnicas, deslocamentos e despesas relacionadas.",
+          "**Peças e componentes**: fornecimento ou substituição.",
+          "**Equipamentos e licenças**: aquisição de equipamentos, periféricos ou licenças de software.",
+          "**Treinamentos**: cursos, treinamentos ou capacitações de usuários.",
+          "**Visitas presenciais**: visitas técnicas, deslocamentos e despesas relacionadas.",
           "Caso haja necessidade de qualquer um dos itens acima, será apresentada uma **proposta comercial complementar** para aprovação prévia do contratante."
         ]
       },

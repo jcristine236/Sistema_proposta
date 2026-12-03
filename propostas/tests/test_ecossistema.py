@@ -194,3 +194,41 @@ class Render(SimpleTestCase):
         html = self._bloco({"tipo": "fasesEcossistema", "id": "fases-x", "campo": "ecossistema"}, sel)
         self.assertNotIn("Todas as certidões da carteira", html)  # a página da Fase C sumiu
         self.assertIn("Fase D", html)
+
+    def test_condicoes_comerciais_padrao(self):
+        """O campo lista de condições vem pré-preenchido com os campos obrigatórios
+        padrão; os vencimentos saem como emissão + 3 dias (editáveis depois)."""
+        from datetime import date
+
+        from propostas.regras.campos import _lista_padrao
+        padrao = [
+            {"titulo": "Forma de Pagamento", "descricao": "Boleto Bancário"},
+            {"titulo": "Dia de Vencimento", "descricao": "5"},
+            {"titulo": "Primeiro Vencimento", "dias": 3},
+            {"titulo": "Data de Ativação Prevista", "dias": 3},
+        ]
+        linhas = _lista_padrao(padrao, date(2026, 12, 3))
+        self.assertEqual(linhas[0], {"titulo": "Forma de Pagamento", "descricao": "Boleto Bancário"})
+        self.assertEqual(linhas[1], {"titulo": "Dia de Vencimento", "descricao": "5"})
+        self.assertEqual(linhas[2]["descricao"], "06/12/2026")  # 03/12 + 3 dias
+        self.assertEqual(linhas[3]["descricao"], "06/12/2026")
+        # sem padrão, continua uma linha vazia (como os outros modelos)
+        self.assertEqual(_lista_padrao(None, date(2026, 12, 3)), [{"titulo": "", "descricao": ""}])
+
+    def test_modelo_ecossistema_traz_condicoes_padrao(self):
+        """O modelo 19 traz as 10 condições comerciais padrão no campo observacoes."""
+        import json
+        from pathlib import Path
+
+        from django.conf import settings
+
+        from propostas.regras.campos import valores_padrao
+        caminho = Path(settings.BASE_DIR) / "seed" / "modelos" / "19-fase-ecossistema.json"
+        modelo = json.loads(caminho.read_text(encoding="utf-8"))["modelo"]
+        dados = valores_padrao(modelo["campos"])
+        obs = dados["observacoes"]
+        self.assertEqual(len(obs), 10)
+        titulos = [o["titulo"] for o in obs]
+        self.assertIn("Forma de Pagamento", titulos)
+        self.assertIn("Cancelamento", titulos)
+        self.assertTrue(all(o["descricao"] for o in obs))  # todas preenchidas

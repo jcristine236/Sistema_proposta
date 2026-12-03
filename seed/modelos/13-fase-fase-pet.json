@@ -209,7 +209,7 @@
         "eyebrow": "Plano {{plano.nome}}",
         "titulo": "Tudo o que entra na sua clínica",
         "subtitulo": "Gestão de A a Z para o seu pet shop",
-        "texto": "O **{{cliente}}** passa a controlar ficha do animal, agenda, prontuário, estoque e financeiro no mesmo sistema, com o fiscal sempre em dia. Conforme a equipe cresce, é só subir de plano — sem trocar de sistema e sem perder histórico.",
+        "texto": "O **{{cliente}}** passa a controlar ficha do animal, agenda, prontuário, estoque e financeiro no mesmo sistema, com o fiscal sempre em dia. Conforme a equipe cresce, é só subir de plano, sem trocar de sistema e sem perder histórico.",
         "tituloTabela": "Principais recursos",
         "selo": "Plano {{plano.nome}}",
         "nota": "Recursos cumulativos: cada plano inclui tudo do anterior.",
@@ -251,7 +251,7 @@
         "numero": "04",
         "titulo": "Condições comerciais",
         "recorrente": {
-          "titulo": "Fase Pet — Plano {{plano.nome}}",
+          "titulo": "Fase Pet · Plano {{plano.nome}}",
           "rotuloTotal": "Investimento mensal",
           "rodapeTotal": "por mês, em reais (SaaS, uso do software)",
           "aviso": {

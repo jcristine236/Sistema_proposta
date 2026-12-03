@@ -213,7 +213,7 @@
         "eyebrow": "Plano {{plano.nome}}",
         "titulo": "Tudo o que entra na sua operação",
         "subtitulo": "Gestão de A a Z para o seu restaurante",
-        "texto": "O **{{cliente}}** passa a controlar salão, cozinha, delivery, estoque e financeiro no mesmo sistema, com o fiscal sempre em dia. Conforme o movimento cresce, é só subir de plano — sem trocar de sistema e sem perder histórico.",
+        "texto": "O **{{cliente}}** passa a controlar salão, cozinha, delivery, estoque e financeiro no mesmo sistema, com o fiscal sempre em dia. Conforme o movimento cresce, é só subir de plano, sem trocar de sistema e sem perder histórico.",
         "tituloTabela": "Principais recursos",
         "selo": "Plano {{plano.nome}}",
         "nota": "Recursos cumulativos: cada plano inclui tudo do anterior.",
@@ -251,7 +251,7 @@
         "numero": "04",
         "titulo": "Condições comerciais",
         "recorrente": {
-          "titulo": "Fase Food — Plano {{plano.nome}}",
+          "titulo": "Fase Food · Plano {{plano.nome}}",
           "rotuloTotal": "Investimento mensal",
           "rodapeTotal": "por mês, em reais (SaaS, uso do software)",
           "aviso": {
@@ -277,7 +277,7 @@
           },
           {
             "pergunta": "Tem fidelidade?",
-            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses — você escolhe."
+            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses, e você escolhe."
           },
           {
             "pergunta": "Os adicionais (iFood, Cardápio Digital...) já estão inclusos?",

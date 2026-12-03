@@ -166,7 +166,7 @@
             "itens": [
               "Tudo do Light",
               "Emissão fiscal ilimitada",
-              "LCDPR — Livro Caixa do Produtor",
+              "LCDPR: Livro Caixa do Produtor",
               "Financeiro completo",
               "Gestão de frota"
             ]
@@ -208,7 +208,7 @@
         "eyebrow": "Plano {{plano.nome}}",
         "titulo": "Tudo o que entra na sua operação",
         "subtitulo": "Gestão de A a Z para a sua fazenda",
-        "texto": "O **{{cliente}}** passa a controlar produção, insumos, frota, financeiro e fiscal no mesmo sistema, com o campo sempre em dia. Conforme a operação cresce, é só subir de plano — sem trocar de sistema e sem perder histórico.",
+        "texto": "O **{{cliente}}** passa a controlar produção, insumos, frota, financeiro e fiscal no mesmo sistema, com o campo sempre em dia. Conforme a operação cresce, é só subir de plano, sem trocar de sistema e sem perder histórico.",
         "tituloTabela": "Principais recursos",
         "selo": "Plano {{plano.nome}}",
         "nota": "Recursos cumulativos: cada plano inclui tudo do anterior.",
@@ -246,7 +246,7 @@
         "numero": "04",
         "titulo": "Condições comerciais",
         "recorrente": {
-          "titulo": "Fase Agro — Plano {{plano.nome}}",
+          "titulo": "Fase Agro · Plano {{plano.nome}}",
           "rotuloTotal": "Investimento mensal",
           "rodapeTotal": "por mês, em reais (SaaS, uso do software)",
           "aviso": {
@@ -276,7 +276,7 @@
           },
           {
             "pergunta": "Tem fidelidade?",
-            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses — você escolhe."
+            "resposta": "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses, e você escolhe."
           },
           {
             "pergunta": "É licença ou assinatura?",
