@@ -43,36 +43,33 @@ class D4SignTest(TestCase):
         campos = json.loads(abrir.call_args_list[0][0][0].data)["templates"]["tpl-1"]
         self.assertEqual((campos["razao"], campos["cliente"]), ("ACME", self.p.cliente_nome))
 
-    def test_assinatura_online(self):
-        import base64 as b64
-        key = b64.b64encode(b"abc123").decode()
+    def test_preparar_contrato(self):
+        # Portão de revisão: cria o documento, anexa o PDF e cadastra os
+        # signatários, mas NÃO envia (sem sendtosigner).
         with mock.patch("integracoes.d4sign.urllib.request.urlopen", side_effect=[
-                resposta({"uuid": "doc-9"}),                                # makedocumentbytemplate
-                resposta({}),                                               # uploadslavebinary (anexo do PDF)
-                resposta({}),                                               # createlist
-                resposta({}),                                               # sendtosigner
-                resposta([{"email": "cli@acme.com", "key_signer": key}]),   # list de signatários
-                resposta({"url": "https://d4.x/sign/abc"}),                 # signaturelink
+                resposta({"uuid": "doc-9"}),   # makedocumentbytemplate
+                resposta({}),                  # uploadslavebinary (anexo do PDF)
+                resposta({}),                  # createlist
         ]) as abrir:
-            c = d4sign.assinatura_online(self.p.empresa, self.p, b"%PDF-1.4 teste")
-        self.assertEqual((c["uuid"], c["status"], c["linkAssinatura"]),
-                         ("doc-9", "ENVIADO", "https://d4.x/sign/abc"))
+            c = d4sign.preparar_contrato(self.p.empresa, self.p, "tpl-1", "cli@acme.com", b"%PDF-1.4 teste")
+        self.assertEqual((c["uuid"], c["status"], c["cofre"]), ("doc-9", "EM_REVISAO", "cofre-1"))
+        self.assertEqual(c["signatarios"], ["cli@acme.com", "assina@empresa.com"])
         urls = [x[0][0].full_url for x in abrir.call_args_list]
-        self.assertIn("/documents/doc-9/uploadslavebinary", urls[1])   # PDF anexado
-        self.assertIn("/documents/doc-9/signaturelink/abc123", urls[5])  # link do cliente
-        self.assertEqual(json.loads(abrir.call_args_list[3][0][0].data)["skip_email"], "1")  # sem e-mail
+        self.assertTrue(urls[0].startswith("https://d4.x/api/v1/documents/cofre-1/makedocumentbytemplate"))
+        self.assertIn("/documents/doc-9/uploadslavebinary", urls[1])  # PDF anexado
+        self.assertIn("/documents/doc-9/createlist", urls[2])
+        self.assertFalse(any("sendtosigner" in u for u in urls))  # não envia: aguarda revisão
+        campos = json.loads(abrir.call_args_list[0][0][0].data)["templates"]["tpl-1"]
+        self.assertEqual(campos["cliente"], self.p.cliente_nome)
 
-    def test_assinatura_online_sem_pdf_nao_anexa(self):
-        key = __import__("base64").b64encode(b"k").decode()
+    def test_preparar_contrato_sem_pdf_nao_anexa(self):
         with mock.patch("integracoes.d4sign.urllib.request.urlopen", side_effect=[
-                resposta({"uuid": "doc-9"}), resposta({}), resposta({}),
-                resposta([{"email": "cli@acme.com", "key_signer": key}]),
-                resposta({"message": "https://d4.x/s/k"}),
+                resposta({"uuid": "doc-9"}), resposta({}),
         ]) as abrir:
-            c = d4sign.assinatura_online(self.p.empresa, self.p, None)
+            c = d4sign.preparar_contrato(self.p.empresa, self.p, "tpl-1", "cli@acme.com", None)
         urls = [x[0][0].full_url for x in abrir.call_args_list]
         self.assertFalse(any("uploadslavebinary" in u for u in urls))
-        self.assertEqual(c["linkAssinatura"], "https://d4.x/s/k")
+        self.assertEqual(c["status"], "EM_REVISAO")
 
     def test_erro_da_api(self):
         erro = urllib.error.HTTPError("u", 400, "x", {}, io.BytesIO(b'{"message": "cofre inexistente"}'))

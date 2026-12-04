@@ -82,6 +82,9 @@ class Modelo(models.Model):
     campos = models.JSONField(default=list)
     secoes = models.JSONField(default=list)
     precificacao = models.JSONField(default=dict)
+    # Contrato D4Sign deste tipo de proposta: { template, campos: [{id, rotulo, tipo, obrigatorio}] }
+    # O cofre e o signatário da empresa continuam em Empresa.d4sign.
+    contrato = models.JSONField(null=True, blank=True)
     validade_dias = models.IntegerField(default=15)
     ativo = models.BooleanField(default=True)
     criado_em = models.DateTimeField(auto_now_add=True)

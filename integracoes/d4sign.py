@@ -67,29 +67,6 @@ def _chamar(caminho: str, corpo: dict) -> dict:
     return dados if isinstance(dados, dict) else {"lista": dados}
 
 
-def _get(caminho: str):
-    """GET autenticado (ex.: listar signatários, obter link de assinatura)."""
-    q = {"tokenAPI": settings.D4SIGN_TOKEN_API}
-    if settings.D4SIGN_CRYPT_KEY:
-        q["cryptKey"] = settings.D4SIGN_CRYPT_KEY
-    req = urllib.request.Request(f"{_base()}{caminho}?{urllib.parse.urlencode(q)}",
-                                 method="GET", headers={"Accept": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            texto = r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        texto = e.read().decode("utf-8", "replace")
-        raise D4SignErro(f"D4Sign ({caminho}): HTTP {e.code} {texto[:200]}") from None
-    except OSError as e:
-        raise D4SignErro(f"D4Sign ({caminho}): {e}") from None
-    except Exception as e:  # noqa: BLE001 — ex.: InvalidURL traz a URL com o token
-        raise D4SignErro(f"D4Sign ({caminho}): requisição inválida ({type(e).__name__}).") from None
-    try:
-        return json.loads(texto) if texto else []
-    except ValueError:
-        return []
-
-
 def _campos_do_contrato(dc: dict, p, cfg: dict) -> dict:
     valores = {
         "razaoSocial": dc.get("razaoSocial") or "", "cnpj": dc.get("cnpj") or "", "nomeSocio": dc.get("nomeSocio") or "",
@@ -112,7 +89,7 @@ def gerar_contrato(empresa, proposta) -> dict:
     if not dc.get("email"):
         raise D4SignErro("A proposta não tem os dados de contratação (e-mail do cliente).")
     criado = _chamar(f"/documents/{cfg['cofre']}/makedocumentbytemplate", {
-        "name_document": f"Contrato {proposta.codigo} — {proposta.cliente_nome}",
+        "name_document": f"Contrato {proposta.codigo} · {proposta.cliente_nome}",
         "templates": {cfg["template"]: _campos_do_contrato(dc, proposta, cfg)},
     })
     uuid = str(criado.get("uuid") or criado.get("uuidDoc") or "")
@@ -137,77 +114,36 @@ def anexar_pdf(uuid: str, nome: str, conteudo: bytes) -> None:
     })
 
 
-def _url_no_objeto(obj) -> str:
-    """Procura uma URL de assinatura dentro da resposta do D4Sign (formato varia)."""
-    if isinstance(obj, str):
-        return obj if obj.startswith("http") else ""
-    if isinstance(obj, dict):
-        for chave in ("url", "link", "message", "signature", "signature_link", "urlSign"):
-            v = obj.get(chave)
-            if isinstance(v, str) and v.startswith("http"):
-                return v
-        for v in obj.values():
-            achado = _url_no_objeto(v)
-            if achado:
-                return achado
-    elif isinstance(obj, list):
-        for v in obj:
-            achado = _url_no_objeto(v)
-            if achado:
-                return achado
-    return ""
+def pronto_para_contrato(cfg: dict | None, template: str) -> bool:
+    """True quando dá para montar o contrato: credenciais + cofre + signatário da
+    empresa, e o template do tipo de proposta."""
+    cfg = cfg or {}
+    return bool(settings.D4SIGN_TOKEN_API and cfg.get("cofre") and cfg.get("signatarioEmail") and template)
 
 
-def _signatarios(uuid: str) -> list[dict]:
-    """Lista os signatários do documento (para obter a key-signer de cada um)."""
-    dados = _get(f"/documents/{uuid}/list")
-    bruto = dados.get("list") if isinstance(dados, dict) else dados
-    if not isinstance(bruto, list):
-        bruto = [bruto] if bruto else []
-    return [s for s in bruto if isinstance(s, dict) and (s.get("email") or s.get("e-mail"))]
+def _campos_do_template(proposta, dc: dict) -> dict:
+    """Valores enviados ao template: dados da proposta + campos do contrato
+    preenchidos pelo cliente (a chave de cada campo é o nome do placeholder no
+    template do D4Sign)."""
+    auto = {
+        "cliente": proposta.cliente_nome, "codigo": proposta.codigo, "titulo": proposta.titulo,
+        "valorMensal": brl(proposta.valor_mensal) if proposta.valor_mensal else "",
+        "valorUnico": brl(proposta.valor_unico) if proposta.valor_unico else "",
+        "data": data_br(timezone.localdate()),
+    }
+    return {**auto, **{str(k): str(v) for k, v in (dc or {}).items()}}
 
 
-def _key_signer(s: dict) -> str:
-    for k in ("key_signer", "key-signer", "key", "keySigner"):
-        if s.get(k):
-            return str(s[k])
-    return ""
-
-
-def link_de_assinatura(uuid: str, email: str) -> str:
-    """Link exclusivo de assinatura do signatário (para redirecionar o cliente).
-    Disponível só após o envio (sendtosigner). Devolve "" se não encontrar."""
-    email = (email or "").strip().lower()
-    alvo = next((s for s in _signatarios(uuid)
-                 if str(s.get("email") or s.get("e-mail") or "").strip().lower() == email), None)
-    key = _key_signer(alvo) if alvo else ""
-    if not key:
-        return ""
-    try:
-        ident = base64.b64decode(key).decode("utf-8", "replace").strip() or key
-    except (ValueError, UnicodeError):
-        ident = key
-    try:
-        resp = _get(f"/documents/{uuid}/signaturelink/{urllib.parse.quote(ident, safe='')}")
-    except D4SignErro:
-        return ""
-    return _url_no_objeto(resp)
-
-
-def assinatura_online(empresa, proposta, pdf_bytes: bytes | None = None) -> dict:
-    """Fluxo de aceite online: cria o termo pelo template, anexa o PDF da proposta,
-    cadastra os signatários e, sem disparar e-mail, devolve o link para redirecionar
-    o cliente ao D4Sign. Mantém a estrutura salva em Proposta.contrato."""
+def preparar_contrato(empresa, proposta, template: str, email_cliente: str, pdf_bytes: bytes | None = None) -> dict:
+    """Portão de revisão: cria o contrato pelo template do tipo de proposta, no
+    cofre da empresa, anexa o PDF da proposta e cadastra os signatários — mas NÃO
+    envia. O contrato fica pronto no D4Sign para a empresa revisar e enviar lá."""
     cfg = empresa.d4sign or {}
-    if not pronto(cfg):
-        raise D4SignErro("D4Sign não configurado para esta empresa.")
-    dc = proposta.dados_contratacao or {}
-    email_cliente = (dc.get("email") or "").strip().lower()
-    if not email_cliente:
-        raise D4SignErro("Sem e-mail do cliente para a assinatura.")
+    if not pronto_para_contrato(cfg, template):
+        raise D4SignErro("D4Sign não configurado (cofre/signatário/template).")
     criado = _chamar(f"/documents/{cfg['cofre']}/makedocumentbytemplate", {
-        "name_document": f"Termo de aceite {proposta.codigo} · {proposta.cliente_nome}",
-        "templates": {cfg["template"]: _campos_do_contrato(dc, proposta, cfg)},
+        "name_document": f"Contrato {proposta.codigo} · {proposta.cliente_nome}",
+        "templates": {template: _campos_do_template(proposta, proposta.dados_contratacao or {})},
     })
     uuid = str(criado.get("uuid") or criado.get("uuidDoc") or "")
     if not uuid:
@@ -216,15 +152,17 @@ def assinatura_online(empresa, proposta, pdf_bytes: bytes | None = None) -> dict
         try:
             anexar_pdf(uuid, f"Proposta {proposta.codigo}", pdf_bytes)
         except D4SignErro:
-            pass  # o anexo falhar não deve impedir a assinatura
-    assinante = {"act": "1", "foreign": "0", "certificadoicpbr": "0", "assinatura_presencial": "0"}
-    _chamar(f"/documents/{uuid}/createlist", {"signers": [
-        {"email": email_cliente, **assinante}, {"email": cfg["signatarioEmail"], **assinante}]})
-    _chamar(f"/documents/{uuid}/sendtosigner", {
-        "message": f"Termo de aceite da proposta {proposta.codigo}.", "skip_email": "1", "workflow": "0"})
-    link = link_de_assinatura(uuid, email_cliente)
-    return {"uuid": uuid, "status": "ENVIADO", "enviadoEm": timezone.now().isoformat().replace("+00:00", "Z"),
-            "signatarios": [email_cliente, cfg["signatarioEmail"]], "linkAssinatura": link}
+            pass  # o anexo falhar não deve impedir a criação do contrato
+    signatarios = []
+    email_cliente = (email_cliente or "").strip().lower()
+    if email_cliente:
+        assinante = {"act": "1", "foreign": "0", "certificadoicpbr": "0", "assinatura_presencial": "0"}
+        _chamar(f"/documents/{uuid}/createlist", {"signers": [
+            {"email": email_cliente, **assinante}, {"email": cfg["signatarioEmail"], **assinante}]})
+        signatarios = [email_cliente, cfg["signatarioEmail"]]
+    # Sem sendtosigner: aguarda a revisão e o envio manual pela empresa no D4Sign.
+    return {"uuid": uuid, "status": "EM_REVISAO", "cofre": cfg["cofre"],
+            "criadoEm": timezone.now().isoformat().replace("+00:00", "Z"), "signatarios": signatarios}
 
 
 # type_post numérico do D4Sign: 1 = documento finalizado, 3 = cancelado (2 e 4 não mudam o status)

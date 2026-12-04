@@ -90,5 +90,6 @@ class Command(BaseCommand):
                 "campos": m["campos"],
                 "secoes": m["secoes"],
                 "precificacao": m["precificacao"],
+                "contrato": m.get("contrato"),
             },
         )

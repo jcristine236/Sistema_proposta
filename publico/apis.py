@@ -21,6 +21,7 @@ from nucleo.limite import ip_cliente, permitir
 from propostas.avisos import avisar
 from propostas.models import Contato, Evento, Proposta, StatusProposta, TempoSecao, Visualizacao
 from propostas.regras.documentos import cnpj_valido, email_valido, formatar_cnpj, formatar_telefone, telefone_valido
+from propostas.regras import contrato as contrato_regras
 from integracoes import d4sign
 from publico import servico
 
@@ -131,6 +132,16 @@ def _ler_corpo(request) -> dict | None:
         if len(v) > maximo:
             return None
         d[k] = v
+    # Campos dinâmicos do contrato (id do campo -> valor), definidos pelo modelo
+    d["contrato"] = {}
+    contrato = corpo.get("contrato")
+    if isinstance(contrato, dict):
+        if len(contrato) > 40:
+            return None
+        for k, v in contrato.items():
+            if not isinstance(k, str) or len(k) > 60 or not isinstance(v, str) or len(v) > 1000:
+                return None
+            d["contrato"][k.strip()] = v.strip()
     return d
 
 
@@ -183,8 +194,11 @@ def decisao(request, slug):
         avisar(p, f"{p.cliente_nome} recusou a proposta", f"{d['nome']} recusou a proposta. Motivo: {d['motivo']}.{comentario}")
         return JsonResponse({"ok": True})
 
-    # Aceite: exige só nome + e-mail. Os demais dados do contrato são preenchidos
-    # pelo cliente no D4Sign, durante a assinatura.
+    # Aceite: nome + e-mail (identificação do signatário) + os campos do contrato
+    # definidos pelo modelo desta proposta (snapshot.contrato).
+    snap = p.snapshot or {}
+    conf_contrato = snap.get("contrato") or {}
+    spec = contrato_regras.campos_do_modelo(conf_contrato)
     erros = []
     if not d["nome"]:
         erros.append("Informe seu nome.")
@@ -192,17 +206,14 @@ def decisao(request, slug):
         erros.append("E-mail inválido.")
     if d["whatsapp"] and not telefone_valido(d["whatsapp"]):
         erros.append("WhatsApp inválido (informe DDD + número).")
+    erros += contrato_regras.validar(spec, d["contrato"])
     if erros:
         return JsonResponse({"erro": " ".join(erros)}, status=400)
 
     dados = {"nomeSocio": d["nome"], "email": d["email"].lower()}
     if d["whatsapp"]:
         dados["whatsapp"] = formatar_telefone(d["whatsapp"])
-    # Campos legais são opcionais aqui; se o cliente informou, aproveitamos
-    if d["razaoSocial"]:
-        dados["razaoSocial"] = d["razaoSocial"]
-    if d["cnpj"] and cnpj_valido(d["cnpj"]):
-        dados["cnpj"] = formatar_cnpj(d["cnpj"])
+    dados.update(contrato_regras.limpar(spec, d["contrato"]))
     if not _em_aberto(p).update(status=StatusProposta.ACEITA, decidida_em=agora, decisao_nome=d["nome"],
                                 comentario_decisao=d["texto"] or None, dados_contratacao=dados):
         return JsonResponse({"erro": "Esta proposta já foi respondida."}, status=409)
@@ -220,17 +231,18 @@ def decisao(request, slug):
         except Exception:  # noqa: BLE001 — falha aqui não impede o aceite
             pass
 
-    # Gera o termo de aceite no D4Sign (template da empresa) com o PDF da proposta
-    # anexado, sem disparar e-mail, e devolve o link para redirecionar o cliente.
+    # Portão de revisão: cria o contrato no D4Sign (template do tipo de proposta, no
+    # cofre da empresa) com o PDF anexado, SEM enviar. A empresa revisa e envia no D4Sign.
     p.dados_contratacao = dados
     p.status = StatusProposta.ACEITA
-    redirect, erro_d4 = None, None
-    if d4sign.pronto(p.empresa.d4sign):
+    contrato_pronto, erro_d4 = False, None
+    template = conf_contrato.get("template")
+    if d4sign.pronto_para_contrato(p.empresa.d4sign, template):
         try:
             from propostas.pdf import gerar_pdf_proposta
-            contrato = d4sign.assinatura_online(p.empresa, p, gerar_pdf_proposta(p))
+            contrato = d4sign.preparar_contrato(p.empresa, p, template, dados["email"], gerar_pdf_proposta(p))
             Proposta.objects.filter(pk=p.pk).update(contrato=contrato)
-            redirect = contrato.get("linkAssinatura") or None
+            contrato_pronto = True
         except Exception as e:  # noqa: BLE001 — o D4Sign falhar não invalida o aceite
             erro_d4 = str(e)
 
@@ -241,13 +253,11 @@ def decisao(request, slug):
         f"E-mail: {dados['email']}",
         f"WhatsApp: {dados.get('whatsapp', 'não informado')}",
         f'\nComentário: "{d["texto"]}"' if d["texto"] else "",
-        f"\n⚠ Termo no D4Sign não gerado automaticamente: {erro_d4}" if erro_d4 else "",
+        ("\n✅ Contrato criado no D4Sign e pronto para você revisar e enviar." if contrato_pronto else ""),
+        (f"\n⚠ Contrato no D4Sign não criado automaticamente: {erro_d4}" if erro_d4 else ""),
     ]
     avisar(p, f"{p.cliente_nome} ACEITOU a proposta", "\n".join(linhas), whatsapp=True)
-    resposta = {"ok": True}
-    if redirect:
-        resposta["redirect"] = redirect
-    return JsonResponse(resposta)
+    return JsonResponse({"ok": True, "contratoEmRevisao": contrato_pronto})
 
 
 

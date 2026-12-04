@@ -127,7 +127,7 @@ class DecisaoTest(Base):
         # Fluxo novo: só nome + e-mail; os demais dados são preenchidos no D4Sign
         with mock.patch("publico.apis.avisar") as avisar:
             r = self.decidir(acao="aceitar", nome="João", email="Joao@X.com", whatsapp="11912345678", texto="Ok")
-        self.assertEqual(r.json(), {"ok": True})
+        self.assertEqual(r.json(), {"ok": True, "contratoEmRevisao": False})
         p = Proposta.objects.get(pk=self.p.pk)
         dados = {"nomeSocio": "João", "email": "joao@x.com", "whatsapp": "(11) 91234-5678"}
         self.assertEqual((p.status, p.decisao_nome, p.comentario_decisao, p.dados_contratacao), ("ACEITA", "João", "Ok", dados))
@@ -136,18 +136,27 @@ class DecisaoTest(Base):
         self.assertEqual((c.responsavel, c.email, c.celular), ("João", "joao@x.com", "(11) 91234-5678"))
         self.assertTrue(avisar.call_args.kwargs.get("whatsapp"))
 
-    def test_aceitar_redireciona_para_d4sign(self):
-        # Com D4Sign pronto, o aceite gera o termo+PDF e devolve o link de assinatura
+    @override_settings(D4SIGN_TOKEN_API="tok")
+    def test_aceitar_prepara_contrato_para_revisao(self):
+        # Com o modelo com template e o D4Sign da empresa pronto, o aceite cria o
+        # contrato no D4Sign (portão de revisão) e NÃO redireciona o cliente.
+        Proposta.objects.filter(pk=self.p.pk).update(
+            snapshot={**(self.p.snapshot or {}), "contrato": {"template": "TPL", "campos": []}})
+        type(self.p.empresa).objects.filter(pk=self.p.empresa_id).update(
+            d4sign={"cofre": "c1", "signatarioEmail": "assina@empresa.com"})
         with mock.patch("publico.apis.avisar"), \
-             mock.patch("integracoes.d4sign.pronto", return_value=True), \
              mock.patch("propostas.pdf.gerar_pdf_proposta", return_value=b"%PDF-1.4 fake"), \
-             mock.patch("integracoes.d4sign.assinatura_online",
-                        return_value={"uuid": "U1", "status": "ENVIADO", "linkAssinatura": "https://d4.sign/u1"}) as ass:
+             mock.patch("integracoes.d4sign.preparar_contrato",
+                        return_value={"uuid": "U1", "status": "EM_REVISAO", "cofre": "c1",
+                                      "signatarios": ["joao@x.com", "assina@empresa.com"]}) as prep:
             r = self.decidir(acao="aceitar", nome="João", email="joao@x.com")
-        self.assertEqual(r.json(), {"ok": True, "redirect": "https://d4.sign/u1"})
-        ass.assert_called_once()
+        self.assertEqual(r.json(), {"ok": True, "contratoEmRevisao": True})
+        prep.assert_called_once()
+        # O template vem do modelo (snapshot) e o e-mail do cliente é repassado
+        self.assertEqual(prep.call_args.args[2], "TPL")
+        self.assertEqual(prep.call_args.args[3], "joao@x.com")
         p = Proposta.objects.get(pk=self.p.pk)
-        self.assertEqual((p.status, p.contrato["uuid"]), ("ACEITA", "U1"))
+        self.assertEqual((p.status, p.contrato["uuid"], p.contrato["status"]), ("ACEITA", "U1", "EM_REVISAO"))
 
     def test_expirada_409(self):
         p = criar_proposta(validade="2020-01-15")

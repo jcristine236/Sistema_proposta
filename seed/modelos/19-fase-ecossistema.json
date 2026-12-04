@@ -6,20 +6,205 @@
     "tipoSolucao": "ecossistema",
     "validadeDias": 15,
     "campos": [
-      {"id": "cliente", "tipo": "contato", "rotulo": "Nome do cliente", "obrigatorio": true},
-      {"id": "ecossistema", "tipo": "ecossistema", "rotulo": "Fases, CNPJs e desconto"},
-      {"id": "validade", "tipo": "data", "rotulo": "Validade da proposta", "padraoDias": 15},
-      {"id": "observacoes", "tipo": "lista", "rotulo": "Condições comerciais", "rotuloTitulo": "Item", "rotuloDescricao": "Detalhe", "max": 20, "padrao": [{"titulo": "Forma de Pagamento", "descricao": "Boleto Bancário"}, {"titulo": "Dia de Vencimento", "descricao": "5"}, {"titulo": "Periodicidade", "descricao": "Mensal, cobrada de forma antecipada"}, {"titulo": "Primeiro Vencimento", "dias": 3}, {"titulo": "Data de Ativação Prevista", "dias": 3}, {"titulo": "Vigência", "descricao": "Prazo Indeterminado"}, {"titulo": "Alteração da carteira", "descricao": "Mudanças na quantidade de CNPJs ajustam o plano no vencimento seguinte"}, {"titulo": "Cancelamento", "descricao": "Mediante aviso prévio de 30 dias, por escrito"}, {"titulo": "Impostos", "descricao": "Os valores já incluem os tributos incidentes"}, {"titulo": "Suporte", "descricao": "Atendimento pela equipe Fase Sistemas, das 08h às 18h através dos canais de atendimento da empresa"}]}
+      {
+        "id": "cliente",
+        "tipo": "contato",
+        "rotulo": "Nome do cliente",
+        "obrigatorio": true
+      },
+      {
+        "id": "ecossistema",
+        "tipo": "ecossistema",
+        "rotulo": "Fases, CNPJs e desconto"
+      },
+      {
+        "id": "validade",
+        "tipo": "data",
+        "rotulo": "Validade da proposta",
+        "padraoDias": 15
+      },
+      {
+        "id": "observacoes",
+        "tipo": "lista",
+        "rotulo": "Condições comerciais",
+        "rotuloTitulo": "Item",
+        "rotuloDescricao": "Detalhe",
+        "max": 20,
+        "padrao": [
+          {
+            "titulo": "Forma de Pagamento",
+            "descricao": "Boleto Bancário"
+          },
+          {
+            "titulo": "Dia de Vencimento",
+            "descricao": "5"
+          },
+          {
+            "titulo": "Periodicidade",
+            "descricao": "Mensal, cobrada de forma antecipada"
+          },
+          {
+            "titulo": "Primeiro Vencimento",
+            "dias": 3
+          },
+          {
+            "titulo": "Data de Ativação Prevista",
+            "dias": 3
+          },
+          {
+            "titulo": "Vigência",
+            "descricao": "Prazo Indeterminado"
+          },
+          {
+            "titulo": "Alteração da carteira",
+            "descricao": "Mudanças na quantidade de CNPJs ajustam o plano no vencimento seguinte"
+          },
+          {
+            "titulo": "Cancelamento",
+            "descricao": "Mediante aviso prévio de 30 dias, por escrito"
+          },
+          {
+            "titulo": "Impostos",
+            "descricao": "Os valores já incluem os tributos incidentes"
+          },
+          {
+            "titulo": "Suporte",
+            "descricao": "Atendimento pela equipe Fase Sistemas, das 08h às 18h através dos canais de atendimento da empresa"
+          }
+        ]
+      }
     ],
     "secoes": [
-      {"id": "capa", "tipo": "capa", "variante": "fase", "capitulo": "Início", "titulo": "Ecossistema\nContábil Fase"},
-      {"id": "visao", "tipo": "visaoEcossistema", "capitulo": "Visão geral", "eyebrow": "Visão geral", "titulo": "Sete fases.", "tituloEnfase": "Uma rotina mais leve.", "intro": "O ecossistema automatiza o que mais consome a equipe do escritório: consultar, transmitir, emitir, conciliar e organizar. Cada fase abaixo resolve uma etapa da rotina. Contrate o pacote completo ou só as fases de que você precisa, com desconto progressivo conforme o pacote.", "stats": [{"n": "+11 anos", "k": "atendendo escritórios"}, {"n": "+3.000", "k": "clientes atendidos"}, {"n": "7 fases", "k": "que conversam entre si"}, {"n": "Suporte", "k": "humano, time próprio"}]},
-      {"id": "sobre", "tipo": "sobreFase", "capitulo": "Quem é a Fase", "eyebrow": "Quem está por trás da Fase", "titulo": "Há mais de 11 anos", "tituloEnfase": "atendendo escritórios de contabilidade.", "texto": "A Fase Sistemas nasce de um grupo que há mais de uma década atende escritórios de contabilidade, e conhece de perto a rotina de quem cuida da carteira de clientes. Essa experiência vira ferramenta: menos horas em portais e telas, mais tempo de análise e atendimento, com um time próprio de suporte e configuração ao seu lado.", "diferenciais": [{"icone": "target", "titulo": "Uma fase para cada tarefa", "texto": "Cada módulo resolve uma etapa da rotina."}, {"icone": "plug", "titulo": "Todas conversam", "texto": "Um painel para todo o caminho."}, {"icone": "gear", "titulo": "Nossa equipe configura", "texto": "A implantação é feita pelo nosso time."}, {"icone": "headset", "titulo": "Suporte humano", "texto": "Atendimento por um time próprio."}]},
-      {"id": "fases", "tipo": "fasesEcossistema", "capitulo": "As fases", "campo": "ecossistema"},
-      {"id": "investimento", "tipo": "investimentoEcossistema", "capitulo": "Investimento", "campo": "ecossistema", "titulo": "Resumo da contratação", "rotuloTotal": "Valor mensal total", "implantacaoTitulo": "Implantação e treinamento (cobrança única)"},
-      {"id": "condicoes", "tipo": "campoLista", "variante": "grade", "capitulo": "Condições", "numero": "02", "titulo": "Condições comerciais", "subtitulo": "", "campo": "observacoes", "icone": "check", "mostrarSe": "observacoes"},
-      {"id": "fechamento", "tipo": "fechamento", "capitulo": "Vamos começar?", "titulo": "Vamos montar o ecossistema do seu escritório?", "botao": "Quero seguir com esta proposta", "site": "FASESISTEMAS.COM.BR"}
+      {
+        "id": "capa",
+        "tipo": "capa",
+        "variante": "fase",
+        "capitulo": "Início",
+        "titulo": "Ecossistema\nContábil Fase"
+      },
+      {
+        "id": "visao",
+        "tipo": "visaoEcossistema",
+        "capitulo": "Visão geral",
+        "eyebrow": "Visão geral",
+        "titulo": "Sete fases.",
+        "tituloEnfase": "Uma rotina mais leve.",
+        "intro": "O ecossistema automatiza o que mais consome a equipe do escritório: consultar, transmitir, emitir, conciliar e organizar. Cada fase abaixo resolve uma etapa da rotina. Contrate o pacote completo ou só as fases de que você precisa, com desconto progressivo conforme o pacote.",
+        "stats": [
+          {
+            "n": "+11 anos",
+            "k": "atendendo escritórios"
+          },
+          {
+            "n": "+3.000",
+            "k": "clientes atendidos"
+          },
+          {
+            "n": "7 fases",
+            "k": "que conversam entre si"
+          },
+          {
+            "n": "Suporte",
+            "k": "humano, time próprio"
+          }
+        ]
+      },
+      {
+        "id": "sobre",
+        "tipo": "sobreFase",
+        "capitulo": "Quem é a Fase",
+        "eyebrow": "Quem está por trás da Fase",
+        "titulo": "Há mais de 11 anos",
+        "tituloEnfase": "atendendo escritórios de contabilidade.",
+        "texto": "A Fase Sistemas nasce de um grupo que há mais de uma década atende escritórios de contabilidade, e conhece de perto a rotina de quem cuida da carteira de clientes. Essa experiência vira ferramenta: menos horas em portais e telas, mais tempo de análise e atendimento, com um time próprio de suporte e configuração ao seu lado.",
+        "diferenciais": [
+          {
+            "icone": "target",
+            "titulo": "Uma fase para cada tarefa",
+            "texto": "Cada módulo resolve uma etapa da rotina."
+          },
+          {
+            "icone": "plug",
+            "titulo": "Todas conversam",
+            "texto": "Um painel para todo o caminho."
+          },
+          {
+            "icone": "gear",
+            "titulo": "Nossa equipe configura",
+            "texto": "A implantação é feita pelo nosso time."
+          },
+          {
+            "icone": "headset",
+            "titulo": "Suporte humano",
+            "texto": "Atendimento por um time próprio."
+          }
+        ]
+      },
+      {
+        "id": "fases",
+        "tipo": "fasesEcossistema",
+        "capitulo": "As fases",
+        "campo": "ecossistema"
+      },
+      {
+        "id": "investimento",
+        "tipo": "investimentoEcossistema",
+        "capitulo": "Investimento",
+        "campo": "ecossistema",
+        "titulo": "Resumo da contratação",
+        "rotuloTotal": "Valor mensal total",
+        "implantacaoTitulo": "Implantação e treinamento (cobrança única)"
+      },
+      {
+        "id": "condicoes",
+        "tipo": "campoLista",
+        "variante": "grade",
+        "capitulo": "Condições",
+        "numero": "02",
+        "titulo": "Condições comerciais",
+        "subtitulo": "",
+        "campo": "observacoes",
+        "icone": "check",
+        "mostrarSe": "observacoes"
+      },
+      {
+        "id": "fechamento",
+        "tipo": "fechamento",
+        "capitulo": "Vamos começar?",
+        "titulo": "Vamos montar o ecossistema do seu escritório?",
+        "botao": "Quero seguir com esta proposta",
+        "site": "FASESISTEMAS.COM.BR"
+      }
     ],
-    "precificacao": {}
+    "precificacao": {},
+    "contrato": {
+      "template": "",
+      "campos": [
+        {
+          "id": "razaoSocial",
+          "rotulo": "Razão social",
+          "tipo": "texto",
+          "obrigatorio": true
+        },
+        {
+          "id": "cnpj",
+          "rotulo": "CNPJ",
+          "tipo": "cnpj",
+          "obrigatorio": true
+        },
+        {
+          "id": "endereco",
+          "rotulo": "Endereço completo",
+          "tipo": "textoLongo",
+          "obrigatorio": true
+        },
+        {
+          "id": "representante",
+          "rotulo": "Representante legal",
+          "tipo": "texto",
+          "obrigatorio": true
+        }
+      ]
+    }
   }
 }

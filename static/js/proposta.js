@@ -244,6 +244,8 @@
     if (!slug) return;
     var aceitar = tipo === "aceitar";
     var campos = {};
+    var contratoSpec = [];
+    try { contratoSpec = JSON.parse(raiz.dataset.contrato || "[]") || []; } catch (e) { contratoSpec = []; }
     function entrada(nome, attrs, mascara) {
       var el = h("input", attrs || {});
       if (mascara) el.addEventListener("input", function () { el.value = mascara(el.value); });
@@ -256,12 +258,25 @@
       var unico = raiz.dataset.unico || "";
       corpo.push(h("p", {}, ["Investimento de ", h("b", { texto: mensal }), " por mês"]
         .concat(unico ? [" + ", h("b", { texto: unico }), " de implantação"] : [])
-        .concat([". Ao confirmar, você será direcionado ao D4Sign para preencher os dados e assinar o termo de aceite."])));
+        .concat([". Preencha os dados abaixo para gerarmos o contrato."])));
       corpo.push(h("label", { texto: "Seu nome" }), entrada("nome", { autocomplete: "name", autofocus: true }));
       corpo.push(h("div", { class: "modal-2" }, [
         h("div", {}, [h("label", { texto: "E-mail" }), entrada("email", { type: "email", autocomplete: "email" })]),
         h("div", {}, [h("label", { texto: "WhatsApp (opcional)" }), entrada("whatsapp", { inputmode: "tel", placeholder: "(11) 91234-5678", autocomplete: "tel" }, formatarTelefone)]),
       ]));
+      contratoSpec.forEach(function (c) {
+        var attrs = { autocomplete: "off" }, mascara = null, textarea = false;
+        if (c.tipo === "email") attrs.type = "email";
+        else if (c.tipo === "cnpj") { attrs.inputmode = "numeric"; attrs.placeholder = "00.000.000/0000-00"; mascara = formatarCnpj; }
+        else if (c.tipo === "telefone") { attrs.inputmode = "tel"; attrs.placeholder = "(11) 91234-5678"; mascara = formatarTelefone; }
+        else if (c.tipo === "numero") attrs.inputmode = "numeric";
+        else if (c.tipo === "data") attrs.type = "date";
+        else if (c.tipo === "textoLongo") { textarea = true; attrs.maxlength = "1000"; }
+        var el = textarea ? h("textarea", attrs) : h("input", attrs);
+        if (mascara) el.addEventListener("input", function () { el.value = mascara(el.value); });
+        campos["c:" + c.id] = el;
+        corpo.push(h("label", { texto: c.rotulo + (c.obrigatorio ? "" : " (opcional)") }), el);
+      });
     } else {
       corpo.push(h("label", { texto: "Seu nome" }), entrada("nome", { autofocus: true }));
       corpo.push(h("label", { texto: "Seu e-mail (opcional)" }), entrada("email", { type: "email" }));
@@ -294,6 +309,13 @@
         if (!valor("nome").trim()) return mostrarErro("Informe seu nome.");
         if (!emailValido(valor("email"))) return mostrarErro("E-mail inválido.");
         if (valor("whatsapp").trim() && !telefoneValido(valor("whatsapp"))) return mostrarErro("WhatsApp inválido: informe DDD + número.");
+        for (var i = 0; i < contratoSpec.length; i++) {
+          var cc = contratoSpec[i], cv = (campos["c:" + cc.id] ? campos["c:" + cc.id].value : "").trim();
+          if (!cv) { if (cc.obrigatorio) return mostrarErro('Preencha "' + cc.rotulo + '".'); continue; }
+          if (cc.tipo === "email" && !emailValido(cv)) return mostrarErro('"' + cc.rotulo + '": e-mail inválido.');
+          if (cc.tipo === "cnpj" && !cnpjValido(cv)) return mostrarErro('"' + cc.rotulo + '": CNPJ inválido.');
+          if (cc.tipo === "telefone" && !telefoneValido(cv)) return mostrarErro('"' + cc.rotulo + '": informe DDD + número.');
+        }
       } else {
         if (!valor("nome").trim()) return mostrarErro("Informe seu nome.");
         if (tipo === "recusar" && !valor("motivo")) return mostrarErro("Selecione um motivo.");
@@ -302,9 +324,14 @@
       botao.disabled = true;
       botao.textContent = "Enviando...";
       if (erro.parentNode) erro.remove();
+      var contratoVals = {};
+      contratoSpec.forEach(function (c) {
+        var v = (campos["c:" + c.id] ? campos["c:" + c.id].value : "").trim();
+        if (v) contratoVals[c.id] = v;
+      });
       var corpoJson = {
         acao: tipo, nome: valor("nome"), email: valor("email"), motivo: valor("motivo"),
-        texto: valor("texto"), whatsapp: valor("whatsapp"),
+        texto: valor("texto"), whatsapp: valor("whatsapp"), contrato: contratoVals,
       };
       fetch("/api/propostas/" + encodeURIComponent(slug) + "/decisao", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpoJson),
@@ -317,10 +344,8 @@
           });
         }
         if (aceitar) {
-          return r.json().catch(function () { return null; }).then(function (j) {
-            if (j && j.redirect) { window.location.href = j.redirect; return; }
-            enviado("Que ótimo, proposta aceita!", "ACEITA");
-          });
+          enviado("Proposta aceita! Em breve você receberá o contrato por e-mail para assinatura.", "ACEITA");
+          return;
         }
         if (tipo === "recusar") enviado("Recebemos sua resposta.", "RECUSADA");
         else enviado("Mensagem enviada!");

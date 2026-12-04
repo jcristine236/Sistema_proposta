@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from nucleo.formato import brl, data_br
 from nucleo.tema import FONTES_PAINEL_URL, FONTES_URL
+from propostas.regras import contrato as contrato_regras
 from propostas.render.secoes import renderizar_proposta
 from publico import servico
 
@@ -45,6 +46,7 @@ def proposta(request, slug):
             "motivos": servico.motivos_da_empresa(p.empresa),
             "mensal": brl(mensal),
             "unico": brl(unico) if unico > 0 else "",
+            "contratoCampos": contrato_regras.campos_do_modelo((p.snapshot or {}).get("contrato")),
         },
     )
     return render(request, "publico/proposta.html", {

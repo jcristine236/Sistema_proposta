@@ -95,7 +95,7 @@ def criar_proposta(request, modelo, dados_brutos: dict) -> dict:
             titulo=f"{modelo.nome} · {cliente}", cliente_nome=cliente, dados=dados,
             # Congela o modelo e os preços do catálogo usados nesta proposta
             snapshot={"campos": campos, "secoes": modelo.secoes, "precificacao": precificacao, "catalogo": catalogo,
-                      "modeloNome": modelo.nome},
+                      "modeloNome": modelo.nome, "contrato": modelo.contrato or None},
             calculo=calc, **dict(zip(("valor_mensal", "valor_unico"), totais(modelo.secoes, dados, calc))),
             valida_ate=validade(campos, dados), desconto_acima_limite=calc["desconto"]["acimaLimite"],
         )

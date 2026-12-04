@@ -7,6 +7,7 @@ os endpoints JSON no fim do arquivo.
 import json
 import logging
 import math
+import re
 
 from django.db.models import Count
 from django.http import Http404, JsonResponse
@@ -20,6 +21,7 @@ from nucleo.permissoes import pode
 from nucleo.tema import FONTES_URL, tema_de
 from propostas import blocos
 from propostas.models import Modelo, SecaoModelo
+from propostas.regras import contrato as contrato_regras
 from propostas.regras.campos import valores_padrao
 from propostas.regras.contexto import montar_contexto
 from propostas.regras.js import js_number, js_round, js_string
@@ -227,6 +229,60 @@ def editor(request, modelo_id):
     if request.method == "POST":
         return _editor_post(request, modelo_id)
     return _editor_get(request, modelo_id)
+
+
+_ID_D4 = re.compile(r"[A-Za-z0-9-]{2,80}")
+
+
+def _limpar_campos_contrato(lista) -> list[dict]:
+    """Normaliza os campos do contrato vindos do formulário (id único, tipo válido)."""
+    tipos = {t["tipo"] for t in contrato_regras.TIPOS_CAMPO_CONTRATO}
+    out, vistos = [], set()
+    for c in (lista if isinstance(lista, list) else [])[:30]:
+        if not isinstance(c, dict):
+            continue
+        cid = re.sub(r"[^A-Za-z0-9_]", "", str(c.get("id") or ""))[:40]
+        rotulo = str(c.get("rotulo") or "").strip()[:80]
+        if not cid or not rotulo or cid in vistos:
+            continue
+        vistos.add(cid)
+        out.append({"id": cid, "rotulo": rotulo,
+                    "tipo": c.get("tipo") if c.get("tipo") in tipos else "texto",
+                    "obrigatorio": bool(c.get("obrigatorio"))})
+    return out
+
+
+@exige_sessao("modelos")
+def contrato(request, modelo_id):
+    """Configura o contrato D4Sign deste tipo de proposta: template + campos."""
+    m = Modelo.objects.filter(pk=modelo_id, empresa=request.empresa).first()
+    if m is None:
+        raise Http404
+    editavel = pode(request.usuario, "modelos", "editar")
+    ok = erro = None
+    if request.method == "POST" and editavel:
+        template = (request.POST.get("template") or "").strip()[:80]
+        if template and not _ID_D4.fullmatch(template):
+            erro = "Template do D4Sign inválido: use só letras, números e hífen."
+        else:
+            try:
+                entrada = json.loads(request.POST.get("campos_json") or "[]")
+            except ValueError:
+                entrada = []
+            campos = _limpar_campos_contrato(entrada)
+            m.contrato = {"template": template, "campos": campos} if (template or campos) else None
+            m.save(update_fields=["contrato", "atualizado_em"])
+            _auditar(request, "EDITAR", "Modelo", m.pk, f"contrato de {m.nome}")
+            ok = "Contrato salvo."
+    cont = m.contrato or {}
+    return render(request, "painel/modelos/contrato.html", {
+        "m": m,
+        "template_d4": cont.get("template") or "",
+        "campos": contrato_regras.campos_do_modelo(cont),
+        "tipos": contrato_regras.TIPOS_CAMPO_CONTRATO,
+        "pode_editar": editavel,
+        "ok": ok, "erro": erro,
+    })
 
 
 @exige_sessao("modelos")

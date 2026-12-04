@@ -1,0 +1,75 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block conteudo %}
+<div class="topo">
+  <div>
+    <h1>Contrato · {{ m.nome }}</h1>
+    <p>Template do D4Sign e os campos que o cliente preenche no aceite para gerar o contrato deste tipo de proposta. O cofre e o signatário da empresa ficam em <a href="/admin/cadastros/empresa">Empresa e marca</a>.</p>
+  </div>
+  <div><a class="btn ghost" href="/admin/modelos/{{ m.id }}/editar">Voltar ao modelo</a></div>
+</div>
+
+{% if ok %}<div class="aviso ok" style="margin-bottom:14px">{{ ok }}</div>{% endif %}
+{% if erro %}<div class="aviso erro" style="margin-bottom:14px">{{ erro }}</div>{% endif %}
+
+<div class="card">
+<fieldset{% if not pode_editar %} disabled{% endif %} style="border:0;padding:0;margin:0">
+<form method="post" id="form-contrato">{% csrf_token %}
+  <h2>Template do D4Sign</h2>
+  <div class="ajuda" style="margin-top:-6px;margin-bottom:10px">UUID do template deste tipo de contrato (ex.: contrato de nuvem). Os nomes dos campos abaixo devem bater com os placeholders do template. Deixe em branco para não gerar contrato automático neste modelo.</div>
+  <div class="campo"><input name="template" value="{{ template_d4 }}" placeholder="ex.: 11111111-1111-1111-..."></div>
+
+  <h2 style="margin-top:12px">Campos que o cliente preenche</h2>
+  <div class="ajuda" style="margin-top:-6px;margin-bottom:10px">Além de nome e e-mail (sempre pedidos), estes campos aparecem no aceite e vão para o contrato. O <b>id</b> é o nome do placeholder no template do D4Sign.</div>
+  <div id="linhas"></div>
+  <button type="button" class="btn claro pequeno" id="add">+ Adicionar campo</button>
+
+  <input type="hidden" name="campos_json" id="campos_json">
+  {% if pode_editar %}<div style="margin-top:16px"><button type="submit" class="btn gold">Salvar</button></div>{% endif %}
+</form>
+</fieldset>
+</div>
+
+<template id="tpl-linha">
+  <div class="linha-campo" style="display:grid;grid-template-columns:1fr 1.3fr 1fr auto auto;gap:8px;align-items:center;margin-bottom:8px">
+    <input class="cid" placeholder="id (ex.: razaoSocial)" maxlength="40">
+    <input class="crot" placeholder="Rótulo (ex.: Razão social)" maxlength="80">
+    <select class="ctipo">{% for t in tipos %}<option value="{{ t.tipo }}">{{ t.nome }}</option>{% endfor %}</select>
+    <label style="display:flex;gap:5px;align-items:center;white-space:nowrap"><input type="checkbox" class="cobr"> Obrigatório</label>
+    <button type="button" class="btn ghost pequeno rm" aria-label="Remover">×</button>
+  </div>
+</template>
+
+{{ campos|json_script:"campos-data" }}
+<script>
+(function () {
+  var existentes = JSON.parse(document.getElementById("campos-data").textContent || "[]");
+  var linhas = document.getElementById("linhas");
+  var tpl = document.getElementById("tpl-linha");
+
+  function addLinha(c) {
+    c = c || {};
+    var no = tpl.content.firstElementChild.cloneNode(true);
+    no.querySelector(".cid").value = c.id || "";
+    no.querySelector(".crot").value = c.rotulo || "";
+    if (c.tipo) no.querySelector(".ctipo").value = c.tipo;
+    no.querySelector(".cobr").checked = c.obrigatorio !== false;
+    no.querySelector(".rm").addEventListener("click", function () { no.remove(); });
+    linhas.appendChild(no);
+  }
+
+  (existentes.length ? existentes : [{ obrigatorio: true }]).forEach(addLinha);
+  document.getElementById("add").addEventListener("click", function () { addLinha(); });
+
+  document.getElementById("form-contrato").addEventListener("submit", function () {
+    var out = [];
+    linhas.querySelectorAll(".linha-campo").forEach(function (l) {
+      var id = l.querySelector(".cid").value.trim();
+      var rotulo = l.querySelector(".crot").value.trim();
+      if (!id || !rotulo) return;
+      out.push({ id: id, rotulo: rotulo, tipo: l.querySelector(".ctipo").value, obrigatorio: l.querySelector(".cobr").checked });
+    });
+    document.getElementById("campos_json").value = JSON.stringify(out);
+  });
+})();
+</script>
+{% endblock %}

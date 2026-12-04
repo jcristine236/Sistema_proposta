@@ -33,6 +33,7 @@ urlpatterns = [
     path("admin/modelos/secoes/<str:secao_id>/excluir", modelos.excluir_secao),
     path("admin/modelos/<str:modelo_id>", modelos.abrir),
     path("admin/modelos/<str:modelo_id>/editar", modelos.editor),
+    path("admin/modelos/<str:modelo_id>/contrato", modelos.contrato),
     path("admin/modelos/<str:modelo_id>/duplicar", modelos.duplicar),
     path("admin/modelos/<str:modelo_id>/alternar", modelos.alternar),
     path("admin/modelos/<str:modelo_id>/excluir", modelos.excluir),
