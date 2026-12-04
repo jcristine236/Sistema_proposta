@@ -256,13 +256,11 @@
       var unico = raiz.dataset.unico || "";
       corpo.push(h("p", {}, ["Investimento de ", h("b", { texto: mensal }), " por mês"]
         .concat(unico ? [" + ", h("b", { texto: unico }), " de implantação"] : [])
-        .concat([". Preencha os dados para prepararmos o contrato."])));
-      corpo.push(h("label", { texto: "Razão social" }), entrada("razaoSocial", { autocomplete: "organization", autofocus: true }));
-      corpo.push(h("label", { texto: "CNPJ" }), entrada("cnpj", { inputmode: "numeric", placeholder: "00.000.000/0000-00" }, formatarCnpj));
-      corpo.push(h("label", { texto: "Nome do sócio responsável" }), entrada("nomeSocio", { autocomplete: "name" }));
+        .concat([". Ao confirmar, você será direcionado ao D4Sign para preencher os dados e assinar o termo de aceite."])));
+      corpo.push(h("label", { texto: "Seu nome" }), entrada("nome", { autocomplete: "name", autofocus: true }));
       corpo.push(h("div", { class: "modal-2" }, [
         h("div", {}, [h("label", { texto: "E-mail" }), entrada("email", { type: "email", autocomplete: "email" })]),
-        h("div", {}, [h("label", { texto: "WhatsApp" }), entrada("whatsapp", { inputmode: "tel", placeholder: "(11) 91234-5678", autocomplete: "tel" }, formatarTelefone)]),
+        h("div", {}, [h("label", { texto: "WhatsApp (opcional)" }), entrada("whatsapp", { inputmode: "tel", placeholder: "(11) 91234-5678", autocomplete: "tel" }, formatarTelefone)]),
       ]));
     } else {
       corpo.push(h("label", { texto: "Seu nome" }), entrada("nome", { autofocus: true }));
@@ -293,11 +291,9 @@
 
     botao.addEventListener("click", function () {
       if (aceitar) {
-        if (!valor("razaoSocial").trim()) return mostrarErro("Informe a razão social.");
-        if (!cnpjValido(valor("cnpj"))) return mostrarErro("CNPJ inválido.");
-        if (!valor("nomeSocio").trim()) return mostrarErro("Informe o nome do sócio responsável.");
+        if (!valor("nome").trim()) return mostrarErro("Informe seu nome.");
         if (!emailValido(valor("email"))) return mostrarErro("E-mail inválido.");
-        if (!telefoneValido(valor("whatsapp"))) return mostrarErro("WhatsApp inválido: informe DDD + número.");
+        if (valor("whatsapp").trim() && !telefoneValido(valor("whatsapp"))) return mostrarErro("WhatsApp inválido: informe DDD + número.");
       } else {
         if (!valor("nome").trim()) return mostrarErro("Informe seu nome.");
         if (tipo === "recusar" && !valor("motivo")) return mostrarErro("Selecione um motivo.");
@@ -307,9 +303,8 @@
       botao.textContent = "Enviando...";
       if (erro.parentNode) erro.remove();
       var corpoJson = {
-        acao: tipo, nome: aceitar ? valor("nomeSocio") : valor("nome"), email: valor("email"), motivo: valor("motivo"),
-        texto: valor("texto"), razaoSocial: valor("razaoSocial"), cnpj: valor("cnpj"), nomeSocio: valor("nomeSocio"),
-        whatsapp: valor("whatsapp"),
+        acao: tipo, nome: valor("nome"), email: valor("email"), motivo: valor("motivo"),
+        texto: valor("texto"), whatsapp: valor("whatsapp"),
       };
       fetch("/api/propostas/" + encodeURIComponent(slug) + "/decisao", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpoJson),
@@ -321,8 +316,13 @@
             mostrarErro((j && j.erro) || "Não foi possível enviar. Tente novamente.");
           });
         }
-        if (aceitar) enviado("Que ótimo, proposta aceita!", "ACEITA");
-        else if (tipo === "recusar") enviado("Recebemos sua resposta.", "RECUSADA");
+        if (aceitar) {
+          return r.json().catch(function () { return null; }).then(function (j) {
+            if (j && j.redirect) { window.location.href = j.redirect; return; }
+            enviado("Que ótimo, proposta aceita!", "ACEITA");
+          });
+        }
+        if (tipo === "recusar") enviado("Recebemos sua resposta.", "RECUSADA");
         else enviado("Mensagem enviada!");
       });
     });

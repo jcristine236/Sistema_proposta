@@ -120,21 +120,34 @@ class DecisaoTest(Base):
     def test_aceitar_valida_tudo(self):
         r = self.decidir(acao="aceitar", cnpj="123", email="x", whatsapp="1")
         self.assertEqual(r.status_code, 400)
-        self.assertEqual(r.json()["erro"], "Informe a razão social. CNPJ inválido. Informe o nome do sócio responsável. "
-                                           "E-mail inválido. WhatsApp inválido (informe DDD + número).")
+        self.assertEqual(r.json()["erro"], "Informe seu nome. E-mail inválido. "
+                                           "WhatsApp inválido (informe DDD + número).")
 
     def test_aceitar(self):
+        # Fluxo novo: só nome + e-mail; os demais dados são preenchidos no D4Sign
         with mock.patch("publico.apis.avisar") as avisar:
-            r = self.decidir(acao="aceitar", razaoSocial="Exemplo SA", cnpj="11222333000181", nomeSocio="João",
-                             email="Joao@X.com", whatsapp="11912345678", texto="Ok")
+            r = self.decidir(acao="aceitar", nome="João", email="Joao@X.com", whatsapp="11912345678", texto="Ok")
         self.assertEqual(r.json(), {"ok": True})
         p = Proposta.objects.get(pk=self.p.pk)
-        dados = {"razaoSocial": "Exemplo SA", "cnpj": CNPJ, "nomeSocio": "João", "email": "joao@x.com", "whatsapp": "(11) 91234-5678"}
+        dados = {"nomeSocio": "João", "email": "joao@x.com", "whatsapp": "(11) 91234-5678"}
         self.assertEqual((p.status, p.decisao_nome, p.comentario_decisao, p.dados_contratacao), ("ACEITA", "João", "Ok", dados))
         self.assertEqual(Evento.objects.get(proposta=p, tipo="ACEITA").dados, {"nome": "João", **dados, "texto": "Ok"})
         c = Contato.objects.get(pk=p.contato_id)
-        self.assertEqual((c.razao_social, c.cnpj, c.responsavel, c.email, c.celular), ("Exemplo SA", CNPJ, "João", "joao@x.com", "(11) 91234-5678"))
+        self.assertEqual((c.responsavel, c.email, c.celular), ("João", "joao@x.com", "(11) 91234-5678"))
         self.assertTrue(avisar.call_args.kwargs.get("whatsapp"))
+
+    def test_aceitar_redireciona_para_d4sign(self):
+        # Com D4Sign pronto, o aceite gera o termo+PDF e devolve o link de assinatura
+        with mock.patch("publico.apis.avisar"), \
+             mock.patch("integracoes.d4sign.pronto", return_value=True), \
+             mock.patch("propostas.pdf.gerar_pdf_proposta", return_value=b"%PDF-1.4 fake"), \
+             mock.patch("integracoes.d4sign.assinatura_online",
+                        return_value={"uuid": "U1", "status": "ENVIADO", "linkAssinatura": "https://d4.sign/u1"}) as ass:
+            r = self.decidir(acao="aceitar", nome="João", email="joao@x.com")
+        self.assertEqual(r.json(), {"ok": True, "redirect": "https://d4.sign/u1"})
+        ass.assert_called_once()
+        p = Proposta.objects.get(pk=self.p.pk)
+        self.assertEqual((p.status, p.contrato["uuid"]), ("ACEITA", "U1"))
 
     def test_expirada_409(self):
         p = criar_proposta(validade="2020-01-15")
@@ -190,8 +203,7 @@ class DecisaoConcorrenteTest(TestCase):
     def test_segunda_resposta_nao_sobrescreve(self):
         from unittest import mock
         p = criar_proposta()
-        aceite = {"acao": "aceitar", "nome": "", "razaoSocial": "ACME", "cnpj": "11.222.333/0001-81", "nomeSocio": "Ana",
-                  "email": "ana@acme.com", "whatsapp": "11999998888", "texto": ""}
+        aceite = {"acao": "aceitar", "nome": "Ana", "email": "ana@acme.com", "whatsapp": "11999998888", "texto": ""}
         # A recusa chegou entre a leitura da proposta e a gravação do aceite
         real = Proposta.objects.filter
         with mock.patch("publico.servico.buscar", return_value=p):

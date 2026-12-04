@@ -40,7 +40,7 @@ class FormularioTest(Base):
         self.assertRegex(j["link"], r"^http://localhost:8000/p/acme-ltda-[0-9a-f]{12}$|/p/acme-ltda-[0-9a-f]{12}$")
         p = Proposta.objects.get(pk=j["id"])
         self.assertEqual(p.cliente_nome, "Acme Ltda")
-        self.assertEqual(p.titulo, "Servidor em nuvem — Acme Ltda")
+        self.assertEqual(p.titulo, "Servidor em nuvem · Acme Ltda")
         self.assertNotIn("lixo", p.dados)
         self.assertEqual(p.dados["cliente"]["contatoId"], p.contato_id)
         self.assertEqual(p.snapshot["modeloNome"], "Servidor em nuvem")

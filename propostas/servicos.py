@@ -66,6 +66,18 @@ def validade(campos: list[dict], dados: dict):
     return datetime.fromisoformat(f"{v}T23:59:59-03:00") if data_valida(v) else None
 
 
+def totais(secoes: list[dict], dados: dict, calc: dict):
+    """Valor mensal e único da proposta. O modelo Ecossistema não usa a
+    precificação genérica (seu preço vem do catálogo de fases por faixa de CNPJ),
+    então aqui o total é recalculado pelo motor do ecossistema."""
+    ie = next((s for s in (secoes or []) if s.get("tipo") == "investimentoEcossistema"), None)
+    if ie:
+        from propostas.regras.ecossistema import calcular_ecossistema
+        eco = calcular_ecossistema(dados.get(ie.get("campo")) or {})
+        return eco["totalMensal"], eco.get("implantacao", 0)
+    return calc["totalMensal"], calc["totalUnico"]
+
+
 def criar_proposta(request, modelo, dados_brutos: dict) -> dict:
     campos, precificacao = modelo.campos, modelo.precificacao
     erros = validar(campos, dados_brutos)
@@ -80,11 +92,11 @@ def criar_proposta(request, modelo, dados_brutos: dict) -> dict:
         codigo = proximo_codigo(empresa)
         p = Proposta.objects.create(
             empresa=empresa, codigo=codigo, modelo=modelo, autor=usuario, contato=contato, slug=slug,
-            titulo=f"{modelo.nome} — {cliente}", cliente_nome=cliente, dados=dados,
+            titulo=f"{modelo.nome} · {cliente}", cliente_nome=cliente, dados=dados,
             # Congela o modelo e os preços do catálogo usados nesta proposta
             snapshot={"campos": campos, "secoes": modelo.secoes, "precificacao": precificacao, "catalogo": catalogo,
                       "modeloNome": modelo.nome},
-            calculo=calc, valor_mensal=calc["totalMensal"], valor_unico=calc["totalUnico"],
+            calculo=calc, **dict(zip(("valor_mensal", "valor_unico"), totais(modelo.secoes, dados, calc))),
             valida_ate=validade(campos, dados), desconto_acima_limite=calc["desconto"]["acimaLimite"],
         )
         Evento.objects.create(proposta=p, tipo="CRIADA", dados={"nome": usuario.nome})
@@ -114,8 +126,8 @@ def editar_proposta(request, p: Proposta, dados_brutos: dict) -> dict:
         # Ao editar, a proposta volta a valer (reabre se tinha expirado ou sido recusada)
         Proposta.objects.filter(pk=p.pk).update(
             dados=dados, cliente_nome=cliente, contato=contato, snapshot={**snap, "catalogo": catalogo}, calculo=calc,
-            valor_mensal=calc["totalMensal"], valor_unico=calc["totalUnico"], valida_ate=validade(campos, dados),
-            desconto_acima_limite=calc["desconto"]["acimaLimite"],
+            **dict(zip(("valor_mensal", "valor_unico"), totais(snap.get("secoes") or [], dados, calc))),
+            valida_ate=validade(campos, dados), desconto_acima_limite=calc["desconto"]["acimaLimite"],
             status=StatusProposta.ABERTA if p.primeira_abertura_em else StatusProposta.PUBLICADA,
             decidida_em=None, decisao_nome=None, motivo_recusa=None, comentario_decisao=None,
         )

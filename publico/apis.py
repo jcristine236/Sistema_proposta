@@ -183,46 +183,71 @@ def decisao(request, slug):
         avisar(p, f"{p.cliente_nome} recusou a proposta", f"{d['nome']} recusou a proposta. Motivo: {d['motivo']}.{comentario}")
         return JsonResponse({"ok": True})
 
-    # Aceite: exige os dados para o contrato
+    # Aceite: exige só nome + e-mail. Os demais dados do contrato são preenchidos
+    # pelo cliente no D4Sign, durante a assinatura.
     erros = []
-    if not d["razaoSocial"]:
-        erros.append("Informe a razão social.")
-    if not cnpj_valido(d["cnpj"]):
-        erros.append("CNPJ inválido.")
-    if not d["nomeSocio"]:
-        erros.append("Informe o nome do sócio responsável.")
+    if not d["nome"]:
+        erros.append("Informe seu nome.")
     if not email_valido(d["email"]):
         erros.append("E-mail inválido.")
-    if not telefone_valido(d["whatsapp"]):
+    if d["whatsapp"] and not telefone_valido(d["whatsapp"]):
         erros.append("WhatsApp inválido (informe DDD + número).")
     if erros:
         return JsonResponse({"erro": " ".join(erros)}, status=400)
 
-    dados = {"razaoSocial": d["razaoSocial"], "cnpj": formatar_cnpj(d["cnpj"]), "nomeSocio": d["nomeSocio"],
-             "email": d["email"].lower(), "whatsapp": formatar_telefone(d["whatsapp"])}
-    if not _em_aberto(p).update(status=StatusProposta.ACEITA, decidida_em=agora, decisao_nome=d["nomeSocio"],
+    dados = {"nomeSocio": d["nome"], "email": d["email"].lower()}
+    if d["whatsapp"]:
+        dados["whatsapp"] = formatar_telefone(d["whatsapp"])
+    # Campos legais são opcionais aqui; se o cliente informou, aproveitamos
+    if d["razaoSocial"]:
+        dados["razaoSocial"] = d["razaoSocial"]
+    if d["cnpj"] and cnpj_valido(d["cnpj"]):
+        dados["cnpj"] = formatar_cnpj(d["cnpj"])
+    if not _em_aberto(p).update(status=StatusProposta.ACEITA, decidida_em=agora, decisao_nome=d["nome"],
                                 comentario_decisao=d["texto"] or None, dados_contratacao=dados):
         return JsonResponse({"erro": "Esta proposta já foi respondida."}, status=409)
-    Evento.objects.create(proposta=p, tipo="ACEITA", dados={"nome": d["nomeSocio"], **dados, "texto": d["texto"]})
+    Evento.objects.create(proposta=p, tipo="ACEITA", dados={"nome": d["nome"], **dados, "texto": d["texto"]})
     if p.contato_id:
         try:
-            Contato.objects.filter(pk=p.contato_id).update(razao_social=dados["razaoSocial"], cnpj=dados["cnpj"],
-                                                           responsavel=dados["nomeSocio"], email=dados["email"], celular=dados["whatsapp"])
-        except Exception:  # noqa: BLE001 — como no Next, falha aqui não impede o aceite
+            campos_contato = {"responsavel": d["nome"], "email": dados["email"]}
+            if dados.get("whatsapp"):
+                campos_contato["celular"] = dados["whatsapp"]
+            if dados.get("razaoSocial"):
+                campos_contato["razao_social"] = dados["razaoSocial"]
+            if dados.get("cnpj"):
+                campos_contato["cnpj"] = dados["cnpj"]
+            Contato.objects.filter(pk=p.contato_id).update(**campos_contato)
+        except Exception:  # noqa: BLE001 — falha aqui não impede o aceite
             pass
+
+    # Gera o termo de aceite no D4Sign (template da empresa) com o PDF da proposta
+    # anexado, sem disparar e-mail, e devolve o link para redirecionar o cliente.
+    p.dados_contratacao = dados
+    p.status = StatusProposta.ACEITA
+    redirect, erro_d4 = None, None
+    if d4sign.pronto(p.empresa.d4sign):
+        try:
+            from propostas.pdf import gerar_pdf_proposta
+            contrato = d4sign.assinatura_online(p.empresa, p, gerar_pdf_proposta(p))
+            Proposta.objects.filter(pk=p.pk).update(contrato=contrato)
+            redirect = contrato.get("linkAssinatura") or None
+        except Exception as e:  # noqa: BLE001 — o D4Sign falhar não invalida o aceite
+            erro_d4 = str(e)
+
     linhas = [
         f"Investimento: {brl(p.valor_mensal or 0)}/mês + {brl(p.valor_unico or 0)} único.",
         "",
-        "Dados para o contrato:",
-        f"Razão social: {dados['razaoSocial']}",
-        f"CNPJ: {dados['cnpj']}",
-        f"Sócio: {dados['nomeSocio']}",
+        f"Responsável: {d['nome']}",
         f"E-mail: {dados['email']}",
-        f"WhatsApp: {dados['whatsapp']}",
+        f"WhatsApp: {dados.get('whatsapp', 'não informado')}",
         f'\nComentário: "{d["texto"]}"' if d["texto"] else "",
+        f"\n⚠ Termo no D4Sign não gerado automaticamente: {erro_d4}" if erro_d4 else "",
     ]
     avisar(p, f"{p.cliente_nome} ACEITOU a proposta", "\n".join(linhas), whatsapp=True)
-    return JsonResponse({"ok": True})
+    resposta = {"ok": True}
+    if redirect:
+        resposta["redirect"] = redirect
+    return JsonResponse(resposta)
 
 
 
