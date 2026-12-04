@@ -18,7 +18,8 @@ from propostas.models import Evento, Proposta, StatusProposta
 from propostas.regras.js import js_num
 from propostas.servicos import link_publico
 
-STATUS_CONTRATO = {"ENVIADO": "Enviado para assinatura", "ASSINADO": "Assinado", "CANCELADO": "Cancelado"}
+STATUS_CONTRATO = {"EM_REVISAO": "Em revisão (revise e envie no D4Sign)", "ENVIADO": "Enviado para assinatura",
+                   "ASSINADO": "Assinado", "CANCELADO": "Cancelado"}
 
 
 def resumir_navegador(ua: str | None) -> str:

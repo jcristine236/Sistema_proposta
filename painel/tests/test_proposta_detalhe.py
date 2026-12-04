@@ -32,6 +32,30 @@ class DetalheTest(Base):
         self.assertIn('style="width:50%"', html)
         self.assertIn("“Dúvida”", html)
 
+    def test_detalhe_contrato_em_revisao(self):
+        p = criar_proposta(status="ACEITA", decidida_em=timezone.now(), decisao_nome="Maria",
+                           dados_contratacao={"razaoSocial": "X SA", "email": "m@x.com"},
+                           contrato={"uuid": "doc-1", "status": "EM_REVISAO", "cofre": "c1",
+                                     "criadoEm": "2026-12-04T13:00:00Z",
+                                     "signatarios": ["m@x.com", "assina@empresa.com"]})
+        html = self.client.get(f"/admin/propostas/{p.pk}").content.decode()
+        self.assertIn("Em revisão (revise e envie no D4Sign)", html)
+        self.assertIn("aguardando sua revisão", html)
+        self.assertIn("Criado em", html)
+        self.assertIn("doc-1", html)
+        self.assertIn("m@x.com, assina@empresa.com", html)
+
+    def test_detalhe_contrato_assinado(self):
+        p = criar_proposta(status="ACEITA", decidida_em=timezone.now(), decisao_nome="Maria",
+                           dados_contratacao={"razaoSocial": "X SA", "email": "m@x.com"},
+                           contrato={"uuid": "doc-2", "status": "ASSINADO",
+                                     "enviadoEm": "2026-12-04T13:00:00Z", "assinadoEm": "2026-12-05T10:00:00Z",
+                                     "signatarios": ["m@x.com"]})
+        html = self.client.get(f"/admin/propostas/{p.pk}").content.decode()
+        self.assertIn("Contrato <b>assinado</b>", html)
+        self.assertIn("Assinado em", html)
+        self.assertIn("Enviado em", html)
+
     def test_outro_autor_404_para_vendedor(self):
         p = criar_proposta()
         self.vendedor()
