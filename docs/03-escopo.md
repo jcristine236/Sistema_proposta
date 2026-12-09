@@ -1,6 +1,6 @@
 # Escopo — Plataforma comercial e marketing (CRM + Propostas)
 
-> Versão 2 · 09/12/2026 · Documento de escopo (sem implementação ainda).
+> Versão 3 · 09/12/2026 · Documento de escopo (sem implementação ainda).
 > Base: [01-analise-digital-funnel.md](01-analise-digital-funnel.md) e [02-plano-ecossistema-crm-propostas.md](02-plano-ecossistema-crm-propostas.md).
 
 ## 1. Princípio central
@@ -135,12 +135,49 @@ E no sentido contrário:
 - Botão **"Gerar proposta"** no negócio → abre o formulário de propostas já com contato, empresa e responsável (via parâmetros, sem import de models).
 - Widget **"Propostas"** no cartão/ficha do negócio, fornecido pelo módulo de propostas.
 
-### 4.5 Fora da Fase 1 (fica para as próximas)
+
+### 4.5 Incluído após a auditoria (09/12/2026) — ver [04-auditoria-comercial-marketing.md](04-auditoria-comercial-marketing.md)
+
+**Funil simples**
+- [ ] Abas de funis no topo do kanban; tela "Configurar funis e etapas" com **cor por etapa** (paleta), ordem, chance %, tipo.
+- [ ] Filtros rápidos de um clique: Meus · Hoje · Atrasados · Sem próxima ação · Esfriando.
+- [ ] **Negócio esfriando**: cartão muda de cor após X dias sem atividade (X configurável por etapa).
+- [ ] Aviso "sem próxima ação" em negócio aberto sem tarefa futura.
+- [ ] Cartão compacto/detalhado, recolher etapas, ordenar por valor/data/última atividade.
+- [ ] Mover negócio entre funis mantendo o histórico.
+
+**Rotina do vendedor**
+- [ ] Tela **Meu dia** (primeira tela do vendedor): tarefas de hoje e atrasadas, agenda do dia, negócios esfriando,
+  negócios sem próxima ação, sinais quentes (propostas abertas, comentários), metas do dia.
+- [ ] Ao concluir tarefa, perguntar **"qual a próxima ação?"** (pode pular, mas fica registrado).
+- [ ] **Busca global (Ctrl+K)** por contato, empresa, negócio e proposta; atalhos de teclado.
+- [ ] Notas com **@menção** de colegas (notificação no painel).
+- [ ] Notificações no painel (sino) para menções, tarefas vencendo e eventos de proposta.
+
+**Cadastro e dados**
+- [ ] **Cadastro pelo CNPJ**: razão social, nome fantasia, endereço, CNAE, porte, situação e sócios a partir de dados públicos;
+  **CEP** preenche o endereço.
+- [ ] Detectar duplicados (e-mail, telefone, CNPJ) ao criar e importar, e **mesclar** contatos/empresas.
+
+**Fechamento**
+- [ ] **Produtos no negócio**: itens do catálogo, quantidade, desconto, recorrente x único; total alimenta o valor do negócio.
+- [ ] Alçada de desconto: acima do limite pede aprovação do gerente (reaproveita a regra das propostas).
+
+**Relatórios básicos**
+- [ ] Conversão etapa a etapa · motivos de perda · tempo médio em cada etapa e ciclo de venda ·
+  atividades por vendedor · previsão de receita. Filtros por funil, vendedor, período; exportação Excel.
+
+**Base**
+- [ ] **LGPD básica**: base legal/consentimento no contato, exportar e excluir os dados de uma pessoa a pedido.
+- [ ] **Lixeira** (recuperar excluídos por 30 dias).
+- [ ] **Backup** automático diário do banco com rotina de restauração testada.
+
+### 4.6 Fora da Fase 1 (fica para as próximas)
 Inbox/WhatsApp (Fase 2) · campanhas e sequências de e-mail (Fase 3) · construtor de automações (Fase 4) ·
 redes sociais e relatórios avançados (Fase 5) · cadastro self-service, planos e cobrança (Fase 6) ·
 importação dos dados reais do Digital Funnel (quando houver os CSVs).
 
-### 4.6 Critérios de aceite da Fase 1
+### 4.7 Critérios de aceite da Fase 1
 1. Uma empresa com só **Propostas** ligado continua exatamente como hoje (todos os testes atuais passam).
 2. Uma empresa com só **Comercial** ligado usa funis e contatos sem nenhuma tela ou erro de Propostas.
 3. Com os dois ligados, o ciclo *negócio → proposta → aberta → aceita → assinada → ganho* acontece sem ação manual.
@@ -154,4 +191,5 @@ importação dos dados reais do Digital Funnel (quando houver os CSVs).
 3. **Campos:** campos básicos fixos em todo lead + campos personalizados criados pelo usuário em cada empresa
    + campos próprios dentro de cada funil.
 4. **Lead/negócio** tem anexos, tarefas e compromissos (agenda) já na Fase 1.
-5. **Projeto:** o CRM é construído dentro deste repositório (sistema de propostas, Django), como novos módulos.
+5. **Auditoria:** todos os itens sugeridos para a Fase 1 foram aprovados (seção 4.5).
+6. **Projeto:** o CRM é construído dentro deste repositório (sistema de propostas, Django), como novos módulos.
