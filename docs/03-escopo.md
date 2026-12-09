@@ -1,6 +1,6 @@
 # Escopo — Plataforma comercial e marketing (CRM + Propostas)
 
-> Versão 1 · 07/12/2026 · Documento de escopo (sem implementação ainda).
+> Versão 2 · 09/12/2026 · Documento de escopo (sem implementação ainda).
 > Base: [01-analise-digital-funnel.md](01-analise-digital-funnel.md) e [02-plano-ecossistema-crm-propostas.md](02-plano-ecossistema-crm-propostas.md).
 
 ## 1. Princípio central
@@ -77,12 +77,19 @@ elas passam a morar no app `propostas` (ou `propostas_painel`), e o `painel` fic
 - [ ] Manifesto de módulo + registro automático (menu, permissões, widgets).
 - [ ] Barramento de eventos (síncrono na Fase 1, com registro em tabela para auditoria/reprocessamento).
 - [ ] Perfis de permissão atualizados (Administrador, Gerente, Vendedor, Leitura) cobrindo os novos módulos.
+- [ ] **Visibilidade ajustável por usuário** (nas permissões): ver **só os próprios** registros, os **da equipe**
+  ou **todos** — por módulo (ex.: todas as propostas, mas só os próprios negócios). Inclui cadastro de equipes.
 - [ ] Página inicial com widgets dos módulos ligados.
 
 ### 4.2 Contatos
 - [ ] **Pessoas** e **empresas-cliente** (uma empresa tem várias pessoas).
   Campos: nome, cargo, e-mail(s), WhatsApp/telefone(s), CNPJ, razão social, cidade/UF, origem, responsável, tags, status (lead/cliente/inativo).
-- [ ] **Campos personalizados** por empresa (texto, número, data, lista, sim/não).
+- [ ] **Campos básicos** em todo lead, para saber quem ele é: nome, empresa, cargo, e-mail, WhatsApp/telefone,
+  CNPJ, cidade/UF, origem, responsável, tags e status.
+- [ ] **Campos personalizados criados pelo próprio usuário, em cada empresa** (CADDI, KOLP e FASE têm os seus):
+  texto, texto longo, número, moeda, data, lista de opções, múltipla escolha, sim/não, link, arquivo.
+  Agrupados em pastas/seções, com ordem, obrigatoriedade e ajuda.
+- [ ] **Anexos** no contato (arquivos com nome, tamanho, quem enviou e quando).
 - [ ] **Tags** com cor.
 - [ ] Lista com busca, filtros combináveis, colunas configuráveis, ações em massa (tag, responsável, excluir, exportar).
 - [ ] **Listas inteligentes** (filtros salvos).
@@ -92,14 +99,23 @@ elas passam a morar no app `propostas` (ou `propostas_painel`), e o `painel` fic
 - [ ] Migração dos contatos atuais de `propostas.Contato` sem perda.
 
 ### 4.3 Comercial (funis)
-- [ ] **Vários funis por empresa**, com etapas configuráveis (nome, cor, ordem, probabilidade %, tipo: aberta/ganho/perdido).
-- [ ] Funis iniciais sugeridos (editáveis): *Prospecção*, *Vendas e Negociações*, *Follow-up*.
+- [ ] **Cada empresa tem os seus funis** (nada é compartilhado entre CADDI, KOLP e FASE), com etapas configuráveis
+  (nome, cor, ordem, probabilidade %, tipo: aberta/ganho/perdido).
+- [ ] Funis de partida (copiáveis e editáveis, a empresa monta os seus a partir do zero ou de um deles):
+  *Prospecção*, *Vendas e Negociações*, *Follow-up*.
+- [ ] **Campos personalizados por funil**: além dos campos da empresa, cada funil pode ter campos próprios
+  (ex.: o funil "Fase X" pede "nº de CNPJs"; o de "Servidor em nuvem" pede "nº de usuários").
+  Opcionalmente, um campo pode ser **exigido ao entrar numa etapa** (ex.: "valor" obrigatório em "Proposta enviada").
 - [ ] **Negócio**: título, contato/empresa-cliente, valor mensal + valor único, responsável, origem, previsão de fechamento, tags, campos personalizados, motivo de perda.
 - [ ] **Kanban** com arrastar e soltar, totais por etapa (quantidade e valor), filtros (responsável, tag, origem, período), busca.
 - [ ] **Cartão personalizável** (escolher campos e layout padrão/compacto) e ações rápidas (WhatsApp, e-mail, tarefa, nota).
 - [ ] Visão **lista** com ordenação e exportação.
 - [ ] **Ganho / perdido** com motivo obrigatório na perda (motivos cadastráveis).
-- [ ] **Tarefas** (ligar, reunião, e-mail, WhatsApp, outro) com prazo, responsável, lembrete e lista "Minhas tarefas" (hoje / atrasadas / próximas).
+- [ ] **Anexos** no negócio.
+- [ ] **Tarefas** (ligar, e-mail, WhatsApp, outro) com prazo, responsável, lembrete e lista "Minhas tarefas" (hoje / atrasadas / próximas).
+- [ ] **Compromissos** (reunião presencial, online ou ligação) com data, hora, duração, local ou link, participantes,
+  lembrete, ligados ao lead/negócio; agenda do usuário e da equipe (dia/semana/mês).
+  Fora da Fase 1: página pública de agendamento e sincronização com Google/Outlook.
 - [ ] **Previsão** de receita por mês (valor × probabilidade da etapa).
 - [ ] Histórico de mudanças de etapa (para medir tempo em cada etapa).
 - [ ] Importação de negócios via CSV (com o mesmo assistente dos contatos).
@@ -129,11 +145,13 @@ importação dos dados reais do Digital Funnel (quando houver os CSVs).
 2. Uma empresa com só **Comercial** ligado usa funis e contatos sem nenhuma tela ou erro de Propostas.
 3. Com os dois ligados, o ciclo *negócio → proposta → aberta → aceita → assinada → ganho* acontece sem ação manual.
 4. Desligar um módulo esconde menu, widgets e permissões dele, sem apagar dados; religar restaura tudo.
-5. Um usuário vendedor só vê os próprios negócios (quando configurado), como já ocorre com propostas.
+5. A visibilidade de negócios e contatos segue a permissão de cada usuário: **só os próprios**, **da equipe** ou **todos**.
 6. Importar um CSV de 10 mil contatos funciona com prévia, duplicados identificados e relatório de erros.
 
-## 5. Perguntas para fechar a Fase 1
-1. Os **funis iniciais** (Prospecção, Vendas e Negociações, Follow-up) servem para as três empresas, ou cada uma tem os seus?
-2. Vendedor deve ver **só os próprios negócios** ou os de toda a equipe?
-3. Precisa de **agenda/calendário** já na Fase 1 (reuniões ligadas ao negócio), ou só tarefas com data?
-4. Quais **campos personalizados** são indispensáveis no lead hoje (ex.: nº de CNPJs, sistema contábil usado, nº de usuários)?
+## 5. Decisões tomadas (09/12/2026)
+1. **Funis:** cada empresa tem os seus.
+2. **Visibilidade:** ajustável nas permissões de cada usuário (próprios / equipe / todos).
+3. **Campos:** campos básicos fixos em todo lead + campos personalizados criados pelo usuário em cada empresa
+   + campos próprios dentro de cada funil.
+4. **Lead/negócio** tem anexos, tarefas e compromissos (agenda) já na Fase 1.
+5. **Projeto:** o CRM é construído dentro deste repositório (sistema de propostas, Django), como novos módulos.
