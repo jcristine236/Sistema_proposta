@@ -43,7 +43,7 @@ def _tela(request, *, campos, secoes, precificacao, nome_modelo, dados, url_salv
         from propostas.regras.ecossistema import config_editor
 
         config["ecossistema"] = config_editor()
-    return render(request, "painel/propostas/formulario.html", {
+    return render(request, "propostas/painel/formulario.html", {
         "titulo": f"Editar proposta {editar['codigo']}" if editar else f"Nova proposta · {nome_modelo}",
         "botao": "Salvar alterações" if editar else "Gerar link da proposta",
         "calc": ctx["calc"],
@@ -136,8 +136,8 @@ def calculo(request):
         cont = carregar_conteudo()
         for l in eco["linhas"]:
             l["cor"] = cont.get(l["fase"], {}).get("cor", "#334155")
-        return JsonResponse({"resumo": render_to_string("painel/propostas/_resumo_ecossistema.html", {"eco": eco}), "pct": 0})
-    return JsonResponse({"resumo": render_to_string("painel/propostas/_resumo.html", {"calc": ctx["calc"]}),
+        return JsonResponse({"resumo": render_to_string("propostas/painel/_resumo_ecossistema.html", {"eco": eco}), "pct": 0})
+    return JsonResponse({"resumo": render_to_string("propostas/painel/_resumo.html", {"calc": ctx["calc"]}),
                          "pct": ctx["calc"]["desconto"]["pct"]})
 
 

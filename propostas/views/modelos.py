@@ -54,7 +54,7 @@ def lista(request):
     modelos = (Modelo.objects.filter(empresa=request.empresa).annotate(n_propostas=Count("propostas"))
                .order_by("-ativo", "nome"))
     secoes = SecaoModelo.objects.filter(empresa=request.empresa).order_by("nome")
-    return render(request, "painel/modelos/lista.html", {
+    return render(request, "propostas/modelos/lista.html", {
         "aba": aba,
         "modelos": modelos,
         "secoes": [{"s": s, "tipo": blocos.NOMES.get((s.secao or {}).get("tipo"), (s.secao or {}).get("tipo"))}
@@ -165,7 +165,7 @@ def _corpo(request) -> dict:
 
 
 def _tela_editor(request, *, modo, inicial, favoritas, secao_id=None, url_salvar):
-    return render(request, "painel/modelos/editor.html", {
+    return render(request, "propostas/modelos/editor.html", {
         "fontes": FONTES_URL,
         "config": {
             "modo": modo, "inicial": inicial, "favoritas": favoritas, "secaoModeloId": secao_id,
@@ -275,7 +275,7 @@ def contrato(request, modelo_id):
             _auditar(request, "EDITAR", "Modelo", m.pk, f"contrato de {m.nome}")
             ok = "Contrato salvo."
     cont = m.contrato or {}
-    return render(request, "painel/modelos/contrato.html", {
+    return render(request, "propostas/modelos/contrato.html", {
         "m": m,
         "template_d4": cont.get("template") or "",
         "campos": contrato_regras.campos_do_modelo(cont),

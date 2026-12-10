@@ -12,7 +12,7 @@ from nucleo.auditoria import auditar
 from nucleo.auth import exige_acao, exige_sessao, filtro_propostas, pode_agir
 from nucleo.formato import brl
 from nucleo.permissoes import pode
-from painel.views.propostas import EVENTOS, STATUS
+from propostas.views.propostas import EVENTOS, STATUS
 from propostas.blocos import NOMES
 from propostas.models import Evento, Proposta, StatusProposta
 from propostas.regras.js import js_num
@@ -63,7 +63,7 @@ def detalhe(request, proposta_id):
     u = request.usuario
     contrato = p.contrato or None
     secoes = (p.snapshot or {}).get("secoes") or []
-    return render(request, "painel/propostas/detalhe.html", {
+    return render(request, "propostas/painel/detalhe.html", {
         "p": p,
         "link": link_publico(request.empresa.dominio_propostas, p.slug),
         "status": STATUS[p.status],

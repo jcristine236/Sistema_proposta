@@ -72,7 +72,7 @@ def inicio(request):
         Evento.objects.filter(proposta__in=Proposta.objects.filter(filtro)).exclude(tipo="CRIADA")
         .select_related("proposta").order_by("-criado_em")[:12]
     )
-    return render(request, "painel/propostas/inicio.html", {
+    return render(request, "propostas/painel/inicio.html", {
         "kpis": kpis,
         "eventos": [{"e": e, "rotulo": EVENTOS.get(e.tipo, e.tipo)} for e in eventos],
         "pendentes": [{"p": p, "rotulo": STATUS[p.status]} for p in pendentes],
@@ -113,7 +113,7 @@ def lista(request):
             "leitura": f"{len(vis)}× · {duracao(tempo)}" if vis else None,
         })
     filtros = [{"rotulo": v, "href": link(k), "ativo": status == k} for k, v in STATUS.items() if k != "RASCUNHO"]
-    return render(request, "painel/propostas/lista.html", {
+    return render(request, "propostas/painel/lista.html", {
         "linhas": linhas, "status": status, "busca": busca, "todas": link(), "filtros": filtros,
         "pode_criar": pode(request.usuario, "propostas", "criar"),
     })
@@ -124,4 +124,4 @@ def nova(request):
     modelos = list(Modelo.objects.filter(empresa=request.empresa, ativo=True).order_by("nome"))
     if len(modelos) == 1:
         return redirect(f"/admin/propostas/nova/{modelos[0].pk}")
-    return render(request, "painel/propostas/nova.html", {"modelos": modelos})
+    return render(request, "propostas/painel/nova.html", {"modelos": modelos})
