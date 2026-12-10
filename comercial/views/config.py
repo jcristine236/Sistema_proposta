@@ -9,7 +9,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from comercial import servicos as sv
-from comercial.models import Etapa, Funil, MotivoPerda, Negocio, TipoEtapa
+from comercial.models import Etapa, Funil, Gatilho, MotivoPerda, Negocio, TipoEtapa
 from contatos.models import CampoPersonalizado, Entidade, TipoCampo
 from contatos.views.config import salvar_campo_de
 from nucleo.auditoria import auditar
@@ -32,7 +32,7 @@ def _tela(request, atual=None, **msg):
     funis = list(Funil.objects.filter(empresa=empresa).annotate(n=Count("negocios")).order_by("ordem", "nome"))
     atual = atual or (funis[0] if funis else None)
     ctx = {"funis": funis, "atual": atual, "modelos": list(sv.FUNIS_PADRAO), "cores": sv.CORES,
-           "tipos": TipoEtapa.choices, "tipos_campo": TipoCampo.choices,
+           "tipos": TipoEtapa.choices, "gatilhos": Gatilho.choices, "tipos_campo": TipoCampo.choices,
            "motivos": MotivoPerda.objects.filter(empresa=empresa), **msg}
     if atual:
         etapas = list(atual.etapas.annotate(n=Count("negocios")).order_by("ordem"))
@@ -119,6 +119,8 @@ def _ler_etapa(request, etapa: Etapa, validos: set[str]):
     except ValueError:
         return "Dias para esfriar deve ser um número."
     etapa.exige = [c for c in p.getlist("exige") if c in validos][:20]
+    gatilho = txt(p, "gatilho", 20)
+    etapa.gatilho = gatilho if gatilho in Gatilho.values and etapa.tipo == TipoEtapa.ABERTA else ""
     return None
 
 

@@ -31,3 +31,71 @@ def sinais(empresa, usuario):
                                      tipo__in=list(rotulos)).select_related("proposta").order_by("-criado_em")[:15])
     return [{"quando": e.criado_em, "texto": f"{e.proposta.cliente_nome} {rotulos[e.tipo]}",
              "codigo": e.proposta.codigo, "link": f"/admin/propostas/{e.proposta.id}", "tipo": e.tipo} for e in eventos]
+
+
+# ---- Integração com o Comercial -------------------------------------------------------
+
+@fornecer("propostas.url_nova", modulo="propostas")
+def url_nova(empresa, negocio_id, **_):
+    """Endereço do formulário de nova proposta já ligado ao negócio (o cliente vem dele)."""
+    return f"/admin/propostas/nova?negocio={negocio_id}"
+
+
+@fornecer("propostas.do_negocio", modulo="propostas")
+def do_negocio(empresa, negocio_id):
+    from propostas.models import Proposta
+
+    return [{"id": p.id, "codigo": p.codigo, "titulo": p.titulo, "status": p.status, "status_nome": p.get_status_display(),
+             "valor_mensal": p.valor_mensal, "valor_unico": p.valor_unico, "publicada_em": p.publicada_em,
+             "link": f"/admin/propostas/{p.id}"}
+            for p in Proposta.objects.filter(empresa=empresa, negocio_id=negocio_id).order_by("-publicada_em")[:20]]
+
+
+# Linha do tempo do contato/negócio para cada evento da proposta (None = não registra)
+def _atividade(p, tipo: str, d: dict):
+    nome = d.get("nome") or "Cliente"
+    return {
+        "CRIADA": (f"Proposta {p.codigo} enviada", p.titulo),
+        "EDITADA": (f"Proposta {p.codigo} editada", ""),
+        "ABERTA": (f"Cliente abriu a proposta {p.codigo}", ""),
+        "REABERTA": (f"Proposta {p.codigo} aberta por um novo leitor", ""),
+        "COMENTARIO": (f"{nome} comentou na proposta {p.codigo}", d.get("texto") or ""),
+        "ACEITA": (f"Proposta {p.codigo} aceita por {nome}", d.get("texto") or ""),
+        "RECUSADA": (f"Proposta {p.codigo} recusada por {nome}",
+                     " · ".join(x for x in (d.get("motivo"), d.get("texto")) if x)),
+        "CONTRATO_ENVIADO": (f"Contrato da proposta {p.codigo} enviado para assinatura", ""),
+        "CONTRATO_ASSINADO": (f"Contrato da proposta {p.codigo} assinado", ""),
+        "CONTRATO_CANCELADO": (f"Contrato da proposta {p.codigo} cancelado", ""),
+    }.get(tipo)
+
+
+def _ao_registrar_evento(sender, instance, created, **_):
+    """Cada evento de proposta vira item da linha do tempo e é publicado como `propostas.<tipo>`."""
+    if not created:
+        return
+    from contatos.servicos import registrar_atividade
+    from nucleo.eventos import publicar
+    from propostas.models import Proposta
+
+    p = Proposta.objects.select_related("empresa").filter(pk=instance.proposta_id).first()
+    if p is None:
+        return
+    d = instance.dados if isinstance(instance.dados, dict) else {}
+    item = _atividade(p, instance.tipo, d)
+    if item:
+        registrar_atividade(p.empresa, titulo=item[0], texto=item[1][:2000], tipo="proposta", modulo="propostas",
+                            contato_id=p.contato_id, registro_id=p.negocio_id, link=f"/admin/propostas/{p.id}")
+    publicar(f"propostas.{instance.tipo.lower()}", p.empresa, proposta_id=p.id, codigo=p.codigo,
+             negocio_id=p.negocio_id, contato_id=p.contato_id, autor_id=p.autor_id, cliente=p.cliente_nome,
+             valor_mensal=p.valor_mensal, valor_unico=p.valor_unico, dados=d)
+
+
+def _ligar_sinais():
+    from django.db.models.signals import post_save
+
+    from propostas.models import Evento
+
+    post_save.connect(_ao_registrar_evento, sender=Evento, dispatch_uid="propostas.evento_publicado")
+
+
+_ligar_sinais()

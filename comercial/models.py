@@ -34,6 +34,13 @@ class TipoEtapa(models.TextChoices):
     PERDIDO = "perdido", "Perdido"
 
 
+class Gatilho(models.TextChoices):
+    """Evento de outro módulo que traz o negócio para a etapa (só avança, nunca volta)."""
+    NENHUM = "", "Só manualmente"
+    PROPOSTA_ENVIADA = "proposta_enviada", "Quando uma proposta for enviada"
+    PROPOSTA_ABERTA = "proposta_aberta", "Quando o cliente abrir a proposta"
+
+
 class Etapa(models.Model):
     id = _pk()
     funil = models.ForeignKey(Funil, on_delete=models.CASCADE, related_name="etapas")
@@ -46,6 +53,7 @@ class Etapa(models.Model):
     dias_esfriar = models.PositiveSmallIntegerField(null=True, blank=True)
     # Chaves de campos (fixos ou personalizados) exigidos para entrar nesta etapa
     exige = models.JSONField(default=list, blank=True)
+    gatilho = models.CharField(max_length=20, choices=Gatilho.choices, default="", blank=True)
 
     class Meta:
         ordering = ["ordem"]

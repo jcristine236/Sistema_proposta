@@ -1,5 +1,6 @@
 """Painel (KPIs) e propostas: lista, escolha de modelo (src/app/admin/page.tsx e propostas/**)."""
 
+import re
 from datetime import timedelta
 from urllib.parse import urlencode
 
@@ -120,6 +121,8 @@ def lista(request):
 @exige_sessao("propostas", "criar")
 def nova(request):
     modelos = list(Modelo.objects.filter(empresa=request.empresa, ativo=True).order_by("nome"))
+    negocio = re.sub(r"[^0-9a-f]", "", (request.GET.get("negocio") or "").lower())[:32]
+    qs = f"?negocio={negocio}" if negocio else ""
     if len(modelos) == 1:
-        return redirect(f"/admin/propostas/nova/{modelos[0].pk}")
-    return render(request, "propostas/painel/nova.html", {"modelos": modelos})
+        return redirect(f"/admin/propostas/nova/{modelos[0].pk}{qs}")
+    return render(request, "propostas/painel/nova.html", {"modelos": modelos, "qs": qs})

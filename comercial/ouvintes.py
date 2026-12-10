@@ -39,3 +39,149 @@ def alertas(empresa, usuario):
     sem_acao = list(com_sinais(meus).filter(tem_proxima=False, atrasada=False).select_related("etapa", "contato")
                     .order_by("ultima_atividade_em")[:10])
     return {"esfriando": esfriando, "sem_acao": sem_acao}
+
+
+# ---- Propostas -> negócio ------------------------------------------------------------
+# A proposta carrega `negocio_id` (de onde saiu ou o único negócio aberto do cliente).
+# O Comercial reage: guarda a proposta no negócio, avança a etapa, cria a próxima ação
+# e marca ganho no aceite. A recusa não perde o negócio sozinha: vira tarefa para o
+# vendedor (dá para mandar outra versão).
+
+@fornecer("comercial.negocio_do_contato", modulo="comercial")
+def negocio_do_contato(empresa, contato_id):
+    from comercial.models import Status
+
+    ids = list(Negocio.objects.filter(empresa=empresa, contato_id=contato_id, status=Status.ABERTO,
+                                      excluido_em__isnull=True).values_list("id", flat=True)[:2])
+    return ids[0] if len(ids) == 1 else None
+
+
+def _negocio(empresa, negocio_id):
+    if not negocio_id:
+        return None
+    return (Negocio.objects.select_related("etapa", "empresa").filter(id=negocio_id, empresa=empresa,
+                                                                       excluido_em__isnull=True).first())
+
+
+def _tarefa(n, titulo: str, tipo: str = "ligar"):
+    """Próxima ação para o responsável, para hoje (sem repetir uma igual em aberto)."""
+    from django.utils import timezone
+
+    from agenda.models import Tarefa
+
+    base = Tarefa.objects.filter(empresa=n.empresa, modulo="comercial", registro_id=n.id, concluida_em__isnull=True)
+    if base.filter(titulo=titulo[:200]).exists():
+        return None
+    return Tarefa.objects.create(empresa=n.empresa, titulo=titulo[:200], tipo=tipo, prazo=timezone.now(),
+                                 responsavel_id=n.responsavel_id, contato_id=n.contato_id, pessoa_id=n.pessoa_id,
+                                 modulo="comercial", registro_id=n.id)
+
+
+def _avancar(n, gatilho: str, origem: str):
+    """Leva o negócio à etapa com este gatilho, só se ela estiver à frente da atual."""
+    from comercial.models import Etapa, Status, TipoEtapa
+    from comercial.servicos import MovimentoInvalido, mover
+
+    if n.status != Status.ABERTO:
+        return
+    alvo = (Etapa.objects.select_related("funil").filter(funil_id=n.funil_id, gatilho=gatilho, tipo=TipoEtapa.ABERTA)
+            .order_by("ordem").first())
+    if alvo is None or alvo.ordem <= n.etapa.ordem:
+        return
+    try:
+        mover(n, alvo, origem_evento=origem)
+    except MovimentoInvalido as e:
+        _tarefa(n, f"Mover para “{alvo.nome}”: {e}", "outro")
+
+
+def _valores_da_proposta(n, valor_mensal, valor_unico):
+    """Sem itens próprios, o valor do negócio passa a ser o da proposta."""
+    if n.itens.exists() or (valor_mensal is None and valor_unico is None):
+        return
+    n.valor_mensal, n.valor_unico = valor_mensal or 0, valor_unico or 0
+    Negocio.objects.filter(id=n.id).update(valor_mensal=n.valor_mensal, valor_unico=n.valor_unico)
+
+
+@escutar("propostas.criada", modulo="comercial")
+def proposta_criada(empresa, negocio_id, proposta_id, valor_mensal=None, valor_unico=None, **_):
+    n = _negocio(empresa, negocio_id)
+    if n is None:
+        return
+    from django.utils import timezone
+
+    Negocio.objects.filter(id=n.id).update(proposta_id=proposta_id, ultima_atividade_em=timezone.now())
+    n.proposta_id = proposta_id
+    _valores_da_proposta(n, valor_mensal, valor_unico)
+    _avancar(n, "proposta_enviada", "proposta enviada")
+
+
+@escutar("propostas.editada", modulo="comercial")
+def proposta_editada(empresa, negocio_id, proposta_id, valor_mensal=None, valor_unico=None, **_):
+    n = _negocio(empresa, negocio_id)
+    if n is not None and n.proposta_id == proposta_id:
+        _valores_da_proposta(n, valor_mensal, valor_unico)
+
+
+@escutar("propostas.aberta", modulo="comercial")
+def proposta_aberta(empresa, negocio_id, codigo, cliente, **_):
+    n = _negocio(empresa, negocio_id)
+    if n is None:
+        return
+    from comercial.servicos import tocar
+
+    tocar(n.id)
+    _tarefa(n, f"Ligar para {cliente}: abriu a proposta {codigo}")
+    _avancar(n, "proposta_aberta", "cliente abriu a proposta")
+
+
+@escutar("propostas.reaberta", modulo="comercial")
+@escutar("propostas.contrato_assinado", modulo="comercial")
+def proposta_movimento(empresa, negocio_id, **_):
+    from comercial.servicos import tocar
+
+    if _negocio(empresa, negocio_id) is not None:
+        tocar(negocio_id)
+
+
+@escutar("propostas.comentario", modulo="comercial")
+def proposta_comentada(empresa, negocio_id, codigo, **_):
+    n = _negocio(empresa, negocio_id)
+    if n is None:
+        return
+    from comercial.servicos import tocar
+
+    tocar(n.id)
+    _tarefa(n, f"Responder o comentário na proposta {codigo}", "email")
+
+
+@escutar("propostas.aceita", modulo="comercial")
+def proposta_aceita(empresa, negocio_id, codigo, valor_mensal=None, valor_unico=None, **_):
+    n = _negocio(empresa, negocio_id)
+    if n is None:
+        return
+    from comercial.models import Etapa, Status, TipoEtapa
+    from comercial.servicos import MovimentoInvalido, mover
+
+    if n.status != Status.ABERTO:
+        return
+    _valores_da_proposta(n, valor_mensal, valor_unico)
+    ganho = Etapa.objects.select_related("funil").filter(funil_id=n.funil_id, tipo=TipoEtapa.GANHO).order_by("ordem").first()
+    if ganho is None:
+        _tarefa(n, f"Proposta {codigo} aceita: marcar o negócio como ganho", "outro")
+        return
+    try:
+        mover(n, ganho, origem_evento=f"proposta {codigo} aceita")
+    except MovimentoInvalido as e:
+        _tarefa(n, f"Proposta {codigo} aceita: {e}", "outro")
+
+
+@escutar("propostas.recusada", modulo="comercial")
+def proposta_recusada(empresa, negocio_id, codigo, dados=None, **_):
+    n = _negocio(empresa, negocio_id)
+    if n is None:
+        return
+    from comercial.servicos import tocar
+
+    tocar(n.id)
+    motivo = (dados or {}).get("motivo")
+    _tarefa(n, f"Proposta {codigo} recusada{f' ({motivo})' if motivo else ''}: entender e decidir o próximo passo")

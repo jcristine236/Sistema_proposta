@@ -43,6 +43,10 @@ FUNIS_PADRAO = {
 MOTIVOS_PADRAO = ["Preço", "Escolheu concorrente", "Sem orçamento", "Sem resposta", "Adiou a decisão", "Não era o perfil"]
 
 
+# Etapas de fábrica que andam sozinhas com eventos das propostas
+GATILHOS_PADRAO = {"Proposta enviada": "proposta_enviada"}
+
+
 @transaction.atomic
 def criar_funil(empresa, nome: str, modelo: str | None = None) -> Funil:
     ultimo = Funil.objects.filter(empresa=empresa).order_by("-ordem").first()
@@ -50,7 +54,8 @@ def criar_funil(empresa, nome: str, modelo: str | None = None) -> Funil:
     etapas = FUNIS_PADRAO.get(modelo) or [("Nova", CORES[0], 10, "aberta", None), ("Ganho", "#16a34a", 100, "ganho", None),
                                           ("Perdido", "#dc2626", 0, "perdido", None)]
     for i, (n, cor, prob, tipo, dias) in enumerate(etapas):
-        Etapa.objects.create(funil=funil, nome=n, cor=cor, probabilidade=prob, tipo=tipo, dias_esfriar=dias, ordem=i)
+        Etapa.objects.create(funil=funil, nome=n, cor=cor, probabilidade=prob, tipo=tipo, dias_esfriar=dias, ordem=i,
+                             gatilho=GATILHOS_PADRAO.get(n, ""))
     return funil
 
 

@@ -62,6 +62,9 @@
     </div>
   </div>
   <div>
+    {% if propostas %}<div class="card" id="propostas"><h2>Propostas</h2>
+      {% for p in propostas %}<div class="tarefa"><div><a href="{{ p.link }}"><b>{{ p.codigo }}</b></a> <span class="status {{ p.status }}">{{ p.status_nome }}</span><div class="quando">{{ p.publicada_em|data_br }}{% if p.valor_mensal %} · {{ p.valor_mensal|brl }}/mês{% endif %}{% if p.valor_unico %} · {{ p.valor_unico|brl }} único{% endif %}</div></div></div>{% endfor %}
+    </div>{% endif %}
     <div class="card" id="tarefas"><h2>Próximas ações</h2>
       {% include "agenda/_tarefas.html" with tarefas=tarefas_abertas voltar=url vinculo=vinculo %}
       {% if tarefas_feitas %}<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:13px">Concluídas ({{ tarefas_feitas|length }})</summary>{% for t in tarefas_feitas %}<div class="tarefa"><div><s>{{ t.titulo }}</s><div class="quando">{{ t.concluida_em|data_hora_br }}{% if t.resultado %} · {{ t.resultado }}{% endif %}</div></div></div>{% endfor %}</details>{% endif %}

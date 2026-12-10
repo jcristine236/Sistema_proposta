@@ -140,6 +140,8 @@ class Proposta(models.Model):
     dados_contratacao = models.JSONField(null=True, blank=True)
     # Contrato no D4Sign: { uuid, status, enviadoEm, assinadoEm, signatarios }
     contrato = models.JSONField(null=True, blank=True)
+    # Negócio do Comercial de onde a proposta saiu (referência opaca: o módulo pode estar desligado)
+    negocio_id = models.CharField(max_length=32, null=True, blank=True, db_index=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 

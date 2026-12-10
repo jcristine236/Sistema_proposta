@@ -257,6 +257,7 @@ def _tela(request, n, **msg):
         "contatos": Contato.objects.filter(empresa=empresa, excluido_em__isnull=True).order_by("organizacao"),
         "pessoas": Pessoa.objects.filter(empresa=empresa, excluido_em__isnull=True).order_by("nome"),
         "itens": n.itens.all(), "produtos": consultar("catalogo.produtos", empresa),
+        "propostas": consultar("propostas.do_negocio", empresa, negocio_id=n.id),
         "tarefas_abertas": [t for t in tarefas if t.concluida_em is None],
         "tarefas_feitas": [t for t in tarefas if t.concluida_em][-10:],
         "compromissos": Compromisso.objects.filter(empresa=empresa, modulo="comercial", registro_id=n.id,

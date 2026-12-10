@@ -24,6 +24,7 @@ Leia antes de mudar: `README.md` (visão geral), `docs/mapa-funcional.md`, `SECU
 | Paleta/logos por empresa | `Empresa.tema` (`nucleo/tema.py`); logos em `publico_raiz/empresas/<slug>/` |
 | Modelos de fábrica | `seed/modelos/*.json` (carregados por `python manage.py semear`) |
 | Empresas de fábrica | `seed/empresas.py` |
+| Integração com o Comercial (proposta ligada ao negócio, eventos `propostas.<tipo>` publicados a cada `Evento`) | `propostas/ouvintes.py` (publica) e `comercial/ouvintes.py` (move o negócio, cria tarefas, marca ganho) |
 | Permissões | `nucleo/permissoes.py`, checagem em `nucleo/auth.py` (`exige_sessao`, `exige_acao`, `filtro_escopo`) |
 | Módulos (manifesto, menu, perfis, liga/desliga por empresa) | `<app>/modulo.py` + `nucleo/modulos.py`; `Empresa.modulos` |
 | Eventos entre módulos | `nucleo/eventos.py` (`publicar`, `escutar`) |

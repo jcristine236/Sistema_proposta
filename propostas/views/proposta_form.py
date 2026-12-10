@@ -16,6 +16,7 @@ from nucleo.auth import exige_acao, exige_sessao, filtro_propostas
 from django.utils import timezone
 
 from nucleo.formato import data_br
+from nucleo.eventos import consultar
 from nucleo.tema import FONTES_URL, tema_de
 from contatos.models import Contato
 from propostas.models import Modelo, Proposta, StatusProposta
@@ -26,11 +27,21 @@ from propostas.render.secoes import renderizar_proposta
 from propostas.servicos import catalogo_da_empresa, criar_proposta, editar_proposta
 
 
+def _negocio_valido(request, nid) -> dict | None:
+    """Negócio do Comercial na empresa da sessão (ou None se não existe ou o módulo está desligado)."""
+    nid = str(nid or "")[:32]
+    if not nid:
+        return None
+    info = consultar("comercial.registro", request.empresa, padrao={}, registro_id=nid)
+    return {**info, "id": nid} if info else None
+
+
 def _empresa_ctx(e) -> dict:
     return {"nome": e.razao_social or e.nome, "site": e.site, "rodape": e.rodape}
 
 
-def _tela(request, *, campos, secoes, precificacao, nome_modelo, dados, url_salvar, editar=None, chave=None):
+def _tela(request, *, campos, secoes, precificacao, nome_modelo, dados, url_salvar, editar=None, chave=None,
+          negocio=None):
     empresa = request.empresa
     catalogo = catalogo_do_modelo(campos, catalogo_da_empresa(empresa))
     ctx = montar_contexto(campos, precificacao, dados, catalogo, _empresa_ctx(empresa))
@@ -50,6 +61,7 @@ def _tela(request, *, campos, secoes, precificacao, nome_modelo, dados, url_salv
         "calc": ctx["calc"],
         "config": config,
         "fontes": FONTES_URL,
+        "negocio": negocio,
     })
 
 
@@ -69,9 +81,19 @@ def nova(request, modelo_id):
                 if c["tipo"] == "data":
                     iniciais.pop(c["id"], None)
             dados = {**dados, **iniciais}
+    # Vindo de um negócio (ou duplicando uma proposta que veio de um): liga a nova proposta a ele
+    negocio = _negocio_valido(request, request.GET.get("negocio") or (origem.negocio_id if de and origem else None))
+    url_salvar = f"/admin/propostas/nova/{modelo.pk}/criar"
+    if negocio:
+        url_salvar += f"?negocio={negocio['id']}"
+        campo = next((c for c in modelo.campos if c.get("tipo") == "contato"), None)
+        contato = (Contato.objects.filter(pk=negocio.get("contato_id"), empresa=request.empresa).first()
+                   if negocio.get("contato_id") else None)
+        if campo and contato and not de:
+            dados[campo["id"]] = {"nome": contato.organizacao, "contatoId": contato.pk}
     return _tela(request, campos=modelo.campos, secoes=modelo.secoes, precificacao=modelo.precificacao,
-                 nome_modelo=modelo.nome, dados=dados, url_salvar=f"/admin/propostas/nova/{modelo.pk}/criar",
-                 chave={"modelo": modelo.pk})
+                 nome_modelo=modelo.nome, dados=dados, url_salvar=url_salvar, chave={"modelo": modelo.pk},
+                 negocio=negocio)
 
 
 @exige_sessao("propostas", "editar")
@@ -161,7 +183,9 @@ def criar(request, modelo_id):
     if modelo is None:
         return JsonResponse({"erros": ["Modelo não encontrado nesta empresa."]})
     dados = _corpo(request).get("dados")
-    return JsonResponse(criar_proposta(request, modelo, dados if isinstance(dados, dict) else {}))
+    negocio = _negocio_valido(request, request.GET.get("negocio"))
+    return JsonResponse(criar_proposta(request, modelo, dados if isinstance(dados, dict) else {},
+                                       negocio_id=negocio["id"] if negocio else None))
 
 
 @require_POST

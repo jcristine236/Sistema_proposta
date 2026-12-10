@@ -8,6 +8,7 @@ from datetime import datetime
 from django.conf import settings
 from django.db import transaction
 
+from nucleo.eventos import consultar
 from nucleo.auditoria import auditar
 from nucleo.formato import slugify_br
 from contatos.models import Contato
@@ -79,7 +80,7 @@ def totais(secoes: list[dict], dados: dict, calc: dict):
     return calc["totalMensal"], calc["totalUnico"]
 
 
-def criar_proposta(request, modelo, dados_brutos: dict) -> dict:
+def criar_proposta(request, modelo, dados_brutos: dict, negocio_id: str | None = None) -> dict:
     campos, precificacao = modelo.campos, modelo.precificacao
     erros = validar(campos, dados_brutos)
     if erros:
@@ -91,6 +92,9 @@ def criar_proposta(request, modelo, dados_brutos: dict) -> dict:
         calc = calcular(precificacao, dados, catalogo)
         slug = f"{slugify_br(cliente)}-{secrets.token_hex(6)}"
         codigo = proximo_codigo(empresa)
+        if not negocio_id and contato is not None:
+            # Sem negócio informado: liga ao único negócio em aberto do cliente, se houver
+            negocio_id = consultar("comercial.negocio_do_contato", empresa, contato_id=contato.pk) or None
         p = Proposta.objects.create(
             empresa=empresa, codigo=codigo, modelo=modelo, autor=usuario, contato=contato, slug=slug,
             titulo=f"{modelo.nome} · {cliente}", cliente_nome=cliente, dados=dados,
@@ -99,6 +103,7 @@ def criar_proposta(request, modelo, dados_brutos: dict) -> dict:
                       "modeloNome": modelo.nome, "contrato": modelo.contrato or None},
             calculo=calc, **dict(zip(("valor_mensal", "valor_unico"), totais(modelo.secoes, dados, calc))),
             valida_ate=validade(campos, dados), desconto_acima_limite=calc["desconto"]["acimaLimite"],
+            negocio_id=negocio_id,
         )
         Evento.objects.create(proposta=p, tipo="CRIADA", dados={"nome": usuario.nome})
     auditar(request, usuario=usuario, empresa_id=empresa.pk, acao="CRIAR", entidade="Proposta", entidade_id=p.pk,
