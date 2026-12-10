@@ -8,7 +8,8 @@ from django.views.decorators.http import require_POST
 
 from nucleo.auditoria import auditar
 from nucleo.auth import SEM_PERMISSAO, empresas_do_usuario, exige_sessao, pode_agir
-from nucleo.models import Empresa
+from nucleo.models import Empresa, modulos_padrao
+from nucleo.modulos import contrataveis
 from nucleo.permissoes import pode
 from nucleo.tema import CORES_TEMA, tema_de
 from painel.views.cadastros import com_query, txt
@@ -198,12 +199,28 @@ def _valores_plataforma(e=None) -> dict:
             "razaoSocial": e.razao_social or "", "site": e.site or ""}
 
 
-def _tela_empresas(request, editar=None, valores=None, **msg):
+def _modulos_form(marcados) -> list[dict]:
+    return [{"chave": m.chave, "nome": m.nome, "descricao": m.descricao, "marcado": m.chave in marcados}
+            for m in contrataveis()]
+
+
+def _modulos_enviados(f) -> list[str] | None:
+    """Módulos marcados no formulário (None = o formulário não trouxe a seção)."""
+    if "modulos_form" not in f:
+        return None
+    validos = {m.chave for m in contrataveis()}
+    return [c for c in f.getlist("modulos") if c in validos]
+
+
+def _tela_empresas(request, editar=None, valores=None, modulos=None, **msg):
     empresas = list(Empresa.objects.annotate(n_propostas=Count("propostas")).order_by("nome"))
     atual = next((e for e in empresas if e.id == editar), None) if editar else None
+    if modulos is None:
+        modulos = atual.modulos if atual else modulos_padrao()
     return render(request, "painel/cadastros/empresas.html", {
         "lista": empresas,
         "atual": atual,
+        "modulos": _modulos_form(modulos),
         "v": valores if valores is not None else _valores_plataforma(atual),
         **msg,
     })
@@ -220,7 +237,7 @@ def empresas(request):
     d, problema = _validar_empresa(f)
     if problema:
         digitado = {k: txt(f, k) for k in ("nome", "slug", "prefixo", "dominioPropostas", "razaoSocial", "site")}
-        return _tela_empresas(request, editar=eid or None, valores=digitado, erro=problema)
+        return _tela_empresas(request, editar=eid or None, valores=digitado, modulos=_modulos_enviados(f), erro=problema)
     conflito = Empresa.objects.filter(
         Q(slug=d["slug"]) | Q(prefixo=d["prefixo"]) | Q(dominio_propostas=d["dominioPropostas"])
     )
@@ -228,10 +245,13 @@ def empresas(request):
         conflito = conflito.exclude(id=d["id"])
     if conflito.exists():
         digitado = {k: txt(f, k) for k in ("nome", "slug", "prefixo", "dominioPropostas", "razaoSocial", "site")}
-        return _tela_empresas(request, editar=eid or None, valores=digitado,
+        return _tela_empresas(request, editar=eid or None, valores=digitado, modulos=_modulos_enviados(f),
                               erro="Identificador, prefixo ou domínio já usado por outra empresa.")
     dados = {"nome": d["nome"], "slug": d["slug"], "prefixo": d["prefixo"], "dominio_propostas": d["dominioPropostas"],
              "razao_social": d["razaoSocial"], "site": d["site"]}
+    modulos = _modulos_enviados(f)
+    if modulos is not None:
+        dados["modulos"] = modulos
     if d["id"]:
         # No Next, um id inexistente estoura no update (erro 500); aqui vira mensagem
         if not Empresa.objects.filter(id=d["id"]).update(**dados):

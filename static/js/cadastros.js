@@ -123,10 +123,35 @@
           });
           h += "</tr>";
         });
-        h += '</tbody></table></div><label class="check" style="margin-top:12px"><input type="checkbox" data-acao="propostasDeTodos"' + ck(u.permissoes.propostasDeTodos) + '>Vê as propostas de todos os usuários (desmarcado: só as próprias)</label>' +
-          '<p class="muted" style="font-size:12.5px">Você só consegue conceder permissões que você mesmo tem.</p>';
+        h += '</tbody></table></div><h3 style="margin:16px 0 6px;font-size:14px">Quais registros vê</h3>';
+        dados.modulos.forEach(function (m) {
+          if (!m.escopo) return;
+          var atual = escopoDe(m.id);
+          h += '<div class="campo"><label>' + esc(m.nome) + '</label><select data-acao="escopo" data-modo="' + esc(m.id) + '">';
+          dados.escopos.forEach(function (e) {
+            h += '<option value="' + esc(e.id) + '"' + (e.id === atual ? " selected" : "") + '>' + esc(e.nome) + '</option>';
+          });
+          h += "</select></div>";
+        });
+        h += '<p class="muted" style="font-size:12.5px">Você só consegue conceder permissões que você mesmo tem.</p>';
       }
       return h + "</div>";
+    }
+
+    // Escopo: propostas guardam "todos" em propostasDeTodos (formato antigo); o resto em permissoes.escopo
+    function escopoDe(m) {
+      if (m === "propostas" && u.permissoes.propostasDeTodos) return "todos";
+      return (u.permissoes.escopo || {})[m] || "proprios";
+    }
+
+    function definirEscopo(m, v) {
+      var escopo = Object.assign({}, u.permissoes.escopo || {});
+      if (m === "propostas") {
+        u.permissoes.propostasDeTodos = v === "todos";
+        if (v === "todos") v = "proprios";
+      }
+      if (v === "proprios") delete escopo[m]; else escopo[m] = v;
+      if (Object.keys(escopo).length) u.permissoes.escopo = escopo; else delete u.permissoes.escopo;
     }
 
     function desenhar() { raiz.innerHTML = html(); }
@@ -174,6 +199,7 @@
     raiz.addEventListener("change", function (e) {
       var el = e.target;
       var acao = el.dataset && el.dataset.acao;
+      if (acao === "escopo") { definirEscopo(el.dataset.modo, el.value); desenhar(); return; }
       if (!acao || el.type !== "checkbox") return;
       if (acao === "ativo" || acao === "superAdmin" || acao === "todasEmpresas") u[acao] = el.checked;
       else if (acao === "empresa") {
@@ -182,7 +208,7 @@
       } else if (acao === "permissao") {
         var p = el.dataset.modo.split(":");
         alternar(p[0], p[1]);
-      } else if (acao === "propostasDeTodos") u.permissoes.propostasDeTodos = el.checked;
+      }
       desenhar();
     });
     raiz.addEventListener("click", function (e) {

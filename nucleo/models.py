@@ -13,6 +13,11 @@ def _pk():
     return models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
 
 
+def modulos_padrao():
+    """Módulos que uma empresa nova já recebe ligados."""
+    return ["propostas"]
+
+
 class Empresa(models.Model):
     id = _pk()
     slug = models.SlugField(unique=True, max_length=30)  # caddi, kolp, fase
@@ -32,6 +37,8 @@ class Empresa(models.Model):
     # Config do D4Sign: { cofre, template, signatarioNome, signatarioEmail, campos }
     d4sign = models.JSONField(null=True, blank=True)
     motivos_recusa = models.JSONField(default=list)
+    # Módulos contratados (chaves de nucleo.modulos.REGISTRO com contratavel=True)
+    modulos = models.JSONField(default=modulos_padrao)
     ativo = models.BooleanField(default=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -106,6 +113,23 @@ class Membro(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["usuario", "empresa"], name="membro_unico")]
+
+
+class Equipe(models.Model):
+    """Time dentro da empresa. Quem tem escopo "equipe" vê os registros dos colegas de equipe."""
+
+    id = _pk()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="equipes")
+    nome = models.CharField(max_length=80)
+    membros = models.ManyToManyField(Usuario, related_name="equipes", blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["nome"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "nome"], name="equipe_nome_unico")]
+
+    def __str__(self):
+        return self.nome
 
 
 class Upload(models.Model):

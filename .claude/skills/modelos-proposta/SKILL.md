@@ -20,11 +20,14 @@ Leia antes de mudar: `README.md` (visão geral), `docs/mapa-funcional.md`, `SECU
 | Cálculo (mensalidade, adicionais, desconto, únicos) | `propostas/regras/precificacao.py` |
 | Variáveis `{{...}}` nos textos | `propostas/regras/contexto.py` (`montar_contexto`, `preencher`) |
 | Validação do que o editor salva | `propostas/regras/validacao.py` |
-| Editor arrastar-e-soltar | `static/js/editor-modelo.js` + `painel/views/modelos.py` |
+| Editor arrastar-e-soltar | `static/js/editor-modelo.js` + `propostas/views/modelos.py` |
 | Paleta/logos por empresa | `Empresa.tema` (`nucleo/tema.py`); logos em `publico_raiz/empresas/<slug>/` |
 | Modelos de fábrica | `seed/modelos/*.json` (carregados por `python manage.py semear`) |
 | Empresas de fábrica | `seed/empresas.py` |
-| Permissões | `nucleo/permissoes.py`, checagem em `nucleo/auth.py` (`exige_sessao`, `exige_acao`) |
+| Permissões | `nucleo/permissoes.py`, checagem em `nucleo/auth.py` (`exige_sessao`, `exige_acao`, `filtro_escopo`) |
+| Módulos (manifesto, menu, perfis, liga/desliga por empresa) | `<app>/modulo.py` + `nucleo/modulos.py`; `Empresa.modulos` |
+| Eventos entre módulos | `nucleo/eventos.py` (`publicar`, `escutar`) |
+| Telas do painel de propostas (lista, detalhe, formulário, modelos) | `propostas/views/` + `propostas/templates/propostas/` |
 
 ## Importar um modelo a partir de um mockup (HTML/PDF)
 

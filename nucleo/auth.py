@@ -14,7 +14,8 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 
 from nucleo.models import Empresa, Usuario
-from nucleo.permissoes import pode, ve_propostas_de_todos
+from nucleo.modulos import permissao_ligada
+from nucleo.permissoes import escopo_de, pode
 
 COOKIE_EMPRESA = "pp_empresa"
 SEM_PERMISSAO = "Você não tem permissão para esta ação."
@@ -83,6 +84,11 @@ def empresa_atual(request) -> Empresa:
     return request.empresa
 
 
+def pode_na_empresa(usuario, empresa, modulo: str, acao: str) -> bool:
+    """Permissão do usuário E módulo ligado na empresa (módulo desligado vale para todos)."""
+    return permissao_ligada(empresa, modulo) and pode(usuario, modulo, acao)
+
+
 def exige_sessao(modulo: str | None = None, acao: str = "ver", permitir_troca_senha: bool = False):
     """Para páginas do painel: exige login e, opcionalmente, uma permissão."""
 
@@ -95,7 +101,7 @@ def exige_sessao(modulo: str | None = None, acao: str = "ver", permitir_troca_se
             u = request.usuario
             if u.trocar_senha and not permitir_troca_senha:
                 return redirect("/admin/conta?trocar=1")
-            if modulo and not pode(u, modulo, acao):
+            if modulo and not pode_na_empresa(u, request.empresa, modulo, acao):
                 return redirect("/admin/sem-permissao")
             return view(request, *args, **kwargs)
 
@@ -113,7 +119,7 @@ def exige_acao(modulo: str, acao: str):
             if request.usuario is None or _carregar(request) is not None:
                 return JsonResponse({"erro": SEM_PERMISSAO}, status=403)
             u = request.usuario
-            if u.trocar_senha or not pode(u, modulo, acao):
+            if u.trocar_senha or not pode_na_empresa(u, request.empresa, modulo, acao):
                 return JsonResponse({"erro": SEM_PERMISSAO}, status=403)
             return view(request, *args, **kwargs)
 
@@ -125,12 +131,34 @@ def exige_acao(modulo: str, acao: str):
 def pode_agir(request, modulo: str, acao: str) -> bool:
     """Checagem para POST de formulário (que já passou por exige_sessao)."""
     u = request.usuario
-    return u is not None and not u.trocar_senha and pode(u, modulo, acao)
+    return (u is not None and not u.trocar_senha
+            and pode_na_empresa(u, getattr(request, "empresa", None), modulo, acao))
+
+
+def colegas_de_equipe(usuario, empresa) -> list:
+    """IDs de quem está em alguma equipe do usuário nesta empresa (inclui ele mesmo)."""
+    from nucleo.models import Equipe
+
+    ids = set(Equipe.membros.through.objects.filter(
+        equipe__empresa=empresa, equipe__membros=usuario).values_list("usuario_id", flat=True))
+    ids.add(usuario.pk)
+    return list(ids)
+
+
+def filtro_escopo(request, chave: str, campo: str = "autor") -> Q:
+    """Q dos registros que o usuário vê no módulo `chave`, já limitado à empresa ativa.
+
+    `campo` é o FK de usuário dono do registro (autor, responsavel...).
+    """
+    q = Q(empresa=request.empresa)
+    escopo = escopo_de(request.usuario, chave)
+    if escopo == "equipe":
+        q &= Q(**{f"{campo}_id__in": colegas_de_equipe(request.usuario, request.empresa)})
+    elif escopo != "todos":
+        q &= Q(**{campo: request.usuario})
+    return q
 
 
 def filtro_propostas(request) -> Q:
-    """Quem não tem "propostas de todos" só vê as próprias."""
-    q = Q(empresa=request.empresa)
-    if not ve_propostas_de_todos(request.usuario):
-        q &= Q(autor=request.usuario)
-    return q
+    """Próprias, da equipe ou de todos, conforme a permissão do usuário."""
+    return filtro_escopo(request, "propostas")

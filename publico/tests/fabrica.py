@@ -29,7 +29,7 @@ def criar_proposta(slug_empresa="caddi", tipo="servidor-nuvem", validade="2099-1
     _SEQ[0] += 1
     empresa = Empresa.objects.get(slug=slug_empresa)
     modelo = Modelo.objects.get(empresa=empresa, tipo_solucao=tipo)
-    autor = Usuario.objects.filter(super_admin=True).first()
+    autor = extra.pop("autor", None) or Usuario.objects.filter(super_admin=True).first()
     dados = valores_padrao(modelo.campos)
     contato = Contato.objects.create(empresa=empresa, organizacao=cliente)
     for c in modelo.campos:

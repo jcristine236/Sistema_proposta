@@ -5,67 +5,73 @@ Superadmin ignora tudo isto e acessa todos os módulos de todas as empresas.
 
 import json
 
-MODULOS = {
-    "painel": {"nome": "Painel", "acoes": ["ver"]},
-    "propostas": {"nome": "Propostas", "acoes": ["ver", "criar", "editar", "excluir"]},
-    "modelos": {"nome": "Modelos e seções", "acoes": ["ver", "criar", "editar", "excluir"]},
-    "catalogo": {"nome": "Produtos e planos", "acoes": ["ver", "criar", "editar", "excluir"]},
-    "clientes": {"nome": "Clientes", "acoes": ["ver", "criar", "editar", "excluir"]},
-    "empresa": {"nome": "Empresa e marca", "acoes": ["ver", "editar"]},
-    "usuarios": {"nome": "Usuários", "acoes": ["ver", "criar", "editar", "excluir"]},
-    "auditoria": {"nome": "Auditoria", "acoes": ["ver"]},
-}
+# Preenchido pelos módulos registrados (nucleo/modulos.py): {chave: {"nome", "acoes", "escopo"}}
+MODULOS: dict[str, dict] = {}
 NOMES_ACOES = {"ver": "Ver", "criar": "Criar", "editar": "Editar", "excluir": "Excluir"}
-TODOS = list(MODULOS)
+# Lista viva (mesmo objeto) com as chaves de MODULOS, na ordem de exibição
+TODOS: list[str] = []
+ESCOPOS = {"proprios": "Só os próprios", "equipe": "Da equipe", "todos": "Todos"}
+_ORDEM: dict[str, tuple] = {}
 
-
-def _tudo(mods, acoes=None):
-    return {m: {a: True for a in MODULOS[m]["acoes"] if acoes is None or a in acoes} for m in mods}
-
-
-# Perfis prontos para preencher as permissões rapidamente (ordem da tela).
+# Perfis prontos para preencher as permissões rapidamente (ordem da tela). Cada módulo
+# registrado acrescenta as permissões dele (ver Modulo.perfis).
 PERFIS = {
     "administrador": {
         "nome": "Administrador",
         "descricao": "Tudo nas empresas que acessa, inclusive usuários.",
-        "permissoes": {"modulos": _tudo(TODOS), "propostasDeTodos": True},
+        "permissoes": {"modulos": {}, "propostasDeTodos": True},
     },
     "gerente": {
         "nome": "Gerente comercial",
-        "descricao": "Propostas de todo o time, modelos, catálogo e clientes.",
-        "permissoes": {
-            "modulos": {**_tudo(["painel", "propostas", "modelos", "catalogo", "clientes"]), "empresa": {"ver": True}},
-            "propostasDeTodos": True,
-        },
+        "descricao": "Propostas e negócios de todo o time, modelos, catálogo e clientes.",
+        "permissoes": {"modulos": {}, "propostasDeTodos": True},
     },
     "vendedor": {
         "nome": "Vendedor",
-        "descricao": "Cria e acompanha as próprias propostas.",
-        "permissoes": {
-            "modulos": {
-                "painel": {"ver": True},
-                "propostas": {"ver": True, "criar": True, "editar": True},
-                "modelos": {"ver": True},
-                "catalogo": {"ver": True},
-                "clientes": {"ver": True, "criar": True, "editar": True},
-            },
-            "propostasDeTodos": False,
-        },
+        "descricao": "Cria e acompanha as próprias propostas e negócios.",
+        "permissoes": {"modulos": {}, "propostasDeTodos": False},
     },
     "leitura": {
         "nome": "Somente leitura",
         "descricao": "Visualiza tudo, sem alterar.",
-        "permissoes": {
-            "modulos": _tudo([m for m in TODOS if m not in ("usuarios", "auditoria")], ["ver"]),
-            "propostasDeTodos": True,
-        },
+        "permissoes": {"modulos": {}, "propostasDeTodos": True},
     },
 }
 
 
+def registrar_permissao(chave: str, p, modulo) -> None:
+    MODULOS[chave] = {"nome": p.nome, "acoes": list(p.acoes), "escopo": bool(p.escopo)}
+    _ORDEM[chave] = (modulo.ordem, len(_ORDEM))
+    ordenadas = sorted(MODULOS, key=lambda k: _ORDEM[k])
+    itens = {k: MODULOS[k] for k in ordenadas}
+    MODULOS.clear()
+    MODULOS.update(itens)
+    TODOS[:] = ordenadas
+
+
+def aplicar_perfis(modulo) -> None:
+    """Acrescenta aos perfis prontos as permissões que o módulo define para cada um."""
+    for perfil_id, por_chave in modulo.perfis.items():
+        alvo = PERFIS[perfil_id]["permissoes"]
+        for chave, acoes in por_chave.items():
+            todas = MODULOS[chave]["acoes"]
+            lista = todas if acoes == "*" else [a for a in todas if a in acoes]
+            if lista:
+                alvo["modulos"][chave] = {a: True for a in lista}
+    for perfil_id, escopo in modulo.escopo_perfis.items():
+        alvo = PERFIS[perfil_id]["permissoes"]
+        for chave, p in modulo.permissoes.items():
+            if p.escopo and chave != "propostas" and chave in alvo["modulos"]:
+                alvo.setdefault("escopo", {})[chave] = escopo
+
+
 def ler_permissoes(valor) -> dict:
     p = valor if isinstance(valor, dict) else {}
-    return {"modulos": p.get("modulos") or {}, "propostasDeTodos": bool(p.get("propostasDeTodos"))}
+    lido = {"modulos": p.get("modulos") or {}, "propostasDeTodos": bool(p.get("propostasDeTodos"))}
+    escopo = {k: v for k, v in (p.get("escopo") or {}).items() if v in ESCOPOS} if isinstance(p.get("escopo"), dict) else {}
+    if escopo:
+        lido["escopo"] = escopo
+    return lido
 
 
 def pode(usuario, modulo: str, acao: str = "ver") -> bool:
@@ -75,7 +81,26 @@ def pode(usuario, modulo: str, acao: str = "ver") -> bool:
 
 
 def ve_propostas_de_todos(usuario) -> bool:
-    return usuario.super_admin or ler_permissoes(usuario.permissoes)["propostasDeTodos"]
+    return escopo_de(usuario, "propostas") == "todos"
+
+
+NIVEL_ESCOPO = {"proprios": 0, "equipe": 1, "todos": 2}
+
+
+def escopo_de(usuario, chave: str) -> str:
+    """Quais registros o usuário vê no módulo: "proprios", "equipe" ou "todos"."""
+    if usuario.super_admin:
+        return "todos"
+    return escopo_nas_permissoes(ler_permissoes(usuario.permissoes), chave)
+
+
+def escopo_nas_permissoes(p: dict, chave: str) -> str:
+    """Propostas guardam o legado `propostasDeTodos`; "equipe" vem de `escopo["propostas"]`."""
+    if chave == "propostas":
+        if p["propostasDeTodos"]:
+            return "todos"
+        return "equipe" if p.get("escopo", {}).get("propostas") == "equipe" else "proprios"
+    return p.get("escopo", {}).get(chave, "proprios")
 
 
 def sanitizar_permissoes(p: dict) -> dict:
@@ -87,7 +112,14 @@ def sanitizar_permissoes(p: dict) -> dict:
         if acoes:
             # Qualquer ação implica poder ver o módulo
             modulos[m] = {"ver": True, **acoes}
-    return {"modulos": modulos, "propostasDeTodos": bool((p or {}).get("propostasDeTodos"))}
+    resultado = {"modulos": modulos, "propostasDeTodos": bool((p or {}).get("propostasDeTodos"))}
+    pedido = (p or {}).get("escopo") if isinstance((p or {}).get("escopo"), dict) else {}
+    escopo = {m: v for m, v in pedido.items() if m in modulos and MODULOS[m].get("escopo") and v in ESCOPOS}
+    if resultado["propostasDeTodos"]:
+        escopo.pop("propostas", None)
+    if escopo:
+        resultado["escopo"] = escopo
+    return resultado
 
 
 def _canonico(p) -> str:

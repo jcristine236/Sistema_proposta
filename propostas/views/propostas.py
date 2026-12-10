@@ -7,9 +7,9 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
-from nucleo.auth import exige_sessao, filtro_propostas
+from nucleo.auth import exige_sessao, filtro_propostas, pode_na_empresa
 from nucleo.formato import brl, duracao
-from nucleo.permissoes import MODULOS, pode
+from nucleo.permissoes import pode
 from propostas.models import Evento, Modelo, Proposta, StatusProposta, Visualizacao
 
 STATUS = dict(StatusProposta.choices)
@@ -25,11 +25,6 @@ EVENTOS = {
     "CONTRATO_ASSINADO": "Contrato assinado (D4Sign)",
     "CONTRATO_CANCELADO": "Contrato cancelado (D4Sign)",
 }
-ROTAS_MODULO = {"propostas": "/admin/propostas", "modelos": "/admin/modelos", "catalogo": "/admin/catalogo",
-                "clientes": "/admin/contatos", "empresa": "/admin/empresa", "usuarios": "/admin/usuarios",
-                "auditoria": "/admin/auditoria"}
-
-
 def _js_round(x: float) -> int:
     import math
     return math.floor(x + 0.5)
@@ -38,9 +33,12 @@ def _js_round(x: float) -> int:
 @exige_sessao()
 def inicio(request):
     u = request.usuario
-    if not pode(u, "painel"):
-        primeiro = next((m for m in MODULOS if m in ROTAS_MODULO and pode(u, m)), None)
-        return redirect(ROTAS_MODULO[primeiro] if primeiro else "/admin/conta")
+    if not pode_na_empresa(u, request.empresa, "painel", "ver"):
+        from painel.context_processors import montar_menu
+
+        primeiro = next((i["href"] for i in montar_menu(u, "", request.empresa)
+                         if i["href"] not in ("/admin", "/admin/empresas")), "/admin/conta")
+        return redirect(primeiro)
 
     filtro = filtro_propostas(request)
     desde = timezone.now() - timedelta(days=90)
