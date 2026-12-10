@@ -1,0 +1,770 @@
+{
+  "_origem": "FASE_SISTEMAS-TABELA_DE_PRECO.xlsx (abas Planos Fase * e Pacotes combinados)",
+  "_regras": {
+    "preco": "preço total mensal que o cliente paga, por faixa de CNPJ/cliente",
+    "protegido": "parte do preço que NÃO entra no desconto de pacote (repasse/custo). Desconto incide sobre (preco - protegido)",
+    "desconto": "% da curva pelo nº de módulos ativos; usa 'cinx' se os módulos ativos forem só de {C,I,N,X}, senão 'geral'",
+    "faixa": "usar a faixa de CNPJ que cobre a carteira (arredonda pra cima); abaixo do mínimo cobra o mínimo",
+    "serpro_padrao": "Interna",
+    "consultas_padrao": 1
+  },
+  "fases": {
+    "C": {
+      "nome": "Consultas",
+      "dimensao": "consultas",
+      "unidade": "CNPJs",
+      "tabela": [
+        {
+          "cnpj": 100,
+          "preco": 248.0,
+          "protegido": 46.64,
+          "consultas": 1
+        },
+        {
+          "cnpj": 100,
+          "preco": 268.0,
+          "protegido": 91.51,
+          "consultas": 2
+        },
+        {
+          "cnpj": 100,
+          "preco": 398.0,
+          "protegido": 181.25,
+          "consultas": 4
+        },
+        {
+          "cnpj": 150,
+          "preco": 298.0,
+          "protegido": 69.63,
+          "consultas": 1
+        },
+        {
+          "cnpj": 150,
+          "preco": 318.0,
+          "protegido": 136.91,
+          "consultas": 2
+        },
+        {
+          "cnpj": 150,
+          "preco": 578.0,
+          "protegido": 271.48,
+          "consultas": 4
+        },
+        {
+          "cnpj": 200,
+          "preco": 348.0,
+          "protegido": 92.61,
+          "consultas": 1
+        },
+        {
+          "cnpj": 200,
+          "preco": 398.0,
+          "protegido": 182.31,
+          "consultas": 2
+        },
+        {
+          "cnpj": 200,
+          "preco": 748.0,
+          "protegido": 361.72,
+          "consultas": 4
+        },
+        {
+          "cnpj": 250,
+          "preco": 388.0,
+          "protegido": 115.59,
+          "consultas": 1
+        },
+        {
+          "cnpj": 250,
+          "preco": 488.0,
+          "protegido": 227.72,
+          "consultas": 2
+        },
+        {
+          "cnpj": 250,
+          "preco": 918.0,
+          "protegido": 451.96,
+          "consultas": 4
+        },
+        {
+          "cnpj": 300,
+          "preco": 418.0,
+          "protegido": 138.58,
+          "consultas": 1
+        },
+        {
+          "cnpj": 300,
+          "preco": 568.0,
+          "protegido": 273.12,
+          "consultas": 2
+        },
+        {
+          "cnpj": 300,
+          "preco": 1088.0,
+          "protegido": 542.2,
+          "consultas": 4
+        },
+        {
+          "cnpj": 350,
+          "preco": 448.0,
+          "protegido": 161.56,
+          "consultas": 1
+        },
+        {
+          "cnpj": 350,
+          "preco": 648.0,
+          "protegido": 318.52,
+          "consultas": 2
+        },
+        {
+          "cnpj": 350,
+          "preco": 1248.0,
+          "protegido": 632.44,
+          "consultas": 4
+        },
+        {
+          "cnpj": 400,
+          "preco": 488.0,
+          "protegido": 184.55,
+          "consultas": 1
+        },
+        {
+          "cnpj": 400,
+          "preco": 738.0,
+          "protegido": 363.92,
+          "consultas": 2
+        },
+        {
+          "cnpj": 400,
+          "preco": 1418.0,
+          "protegido": 722.68,
+          "consultas": 4
+        },
+        {
+          "cnpj": 450,
+          "preco": 518.0,
+          "protegido": 207.53,
+          "consultas": 1
+        },
+        {
+          "cnpj": 450,
+          "preco": 818.0,
+          "protegido": 409.33,
+          "consultas": 2
+        },
+        {
+          "cnpj": 450,
+          "preco": 1588.0,
+          "protegido": 812.91,
+          "consultas": 4
+        },
+        {
+          "cnpj": 500,
+          "preco": 548.0,
+          "protegido": 230.52,
+          "consultas": 1
+        },
+        {
+          "cnpj": 500,
+          "preco": 898.0,
+          "protegido": 454.73,
+          "consultas": 2
+        },
+        {
+          "cnpj": 500,
+          "preco": 1748.0,
+          "protegido": 903.15,
+          "consultas": 4
+        }
+      ]
+    },
+    "D": {
+      "nome": "Declarações",
+      "dimensao": "serpro",
+      "unidade": "CNPJs",
+      "tabela": [
+        {
+          "cnpj": 100,
+          "preco": 278.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 100,
+          "preco": 588.0,
+          "protegido": 310.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 150,
+          "preco": 318.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 150,
+          "preco": 778.0,
+          "protegido": 460.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 200,
+          "preco": 358.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 200,
+          "preco": 978.0,
+          "protegido": 620.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 250,
+          "preco": 418.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 250,
+          "preco": 1188.0,
+          "protegido": 770.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 300,
+          "preco": 488.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 300,
+          "preco": 1408.0,
+          "protegido": 920.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 350,
+          "preco": 548.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 350,
+          "preco": 1628.0,
+          "protegido": 1080.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 400,
+          "preco": 618.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 400,
+          "preco": 1848.0,
+          "protegido": 1230.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 450,
+          "preco": 688.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 450,
+          "preco": 2068.0,
+          "protegido": 1380.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 500,
+          "preco": 748.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 500,
+          "preco": 2288.0,
+          "protegido": 1540.0,
+          "contrato": "Interna"
+        }
+      ]
+    },
+    "G": {
+      "nome": "Guias",
+      "dimensao": "serpro",
+      "unidade": "CNPJs",
+      "tabela": [
+        {
+          "cnpj": 100,
+          "preco": 258.0,
+          "protegido": 10.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 100,
+          "preco": 598.0,
+          "protegido": 350.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 150,
+          "preco": 298.0,
+          "protegido": 20.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 150,
+          "preco": 808.0,
+          "protegido": 530.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 200,
+          "preco": 318.0,
+          "protegido": 20.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 200,
+          "preco": 998.0,
+          "protegido": 700.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 250,
+          "preco": 358.0,
+          "protegido": 20.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 250,
+          "preco": 1218.0,
+          "protegido": 880.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 300,
+          "preco": 398.0,
+          "protegido": 30.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 300,
+          "preco": 1418.0,
+          "protegido": 1050.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 350,
+          "preco": 428.0,
+          "protegido": 30.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 350,
+          "preco": 1628.0,
+          "protegido": 1230.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 400,
+          "preco": 468.0,
+          "protegido": 30.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 400,
+          "preco": 1838.0,
+          "protegido": 1400.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 450,
+          "preco": 508.0,
+          "protegido": 40.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 450,
+          "preco": 2038.0,
+          "protegido": 1570.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 500,
+          "preco": 538.0,
+          "protegido": 40.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 500,
+          "preco": 2248.0,
+          "protegido": 1750.0,
+          "contrato": "Interna"
+        }
+      ]
+    },
+    "I": {
+      "nome": "Integração Bancária",
+      "dimensao": "unica",
+      "unidade": "CNPJs",
+      "tabela": [
+        {
+          "cnpj": 100,
+          "preco": 398.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 150,
+          "preco": 448.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 200,
+          "preco": 498.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 250,
+          "preco": 548.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 300,
+          "preco": 598.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 350,
+          "preco": 648.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 400,
+          "preco": 698.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 450,
+          "preco": 748.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 500,
+          "preco": 798.0,
+          "protegido": 0.0
+        }
+      ]
+    },
+    "N": {
+      "nome": "Nota Fiscal",
+      "dimensao": "unica",
+      "unidade": "CNPJs",
+      "tabela": [
+        {
+          "cnpj": 50,
+          "preco": 398.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 100,
+          "preco": 448.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 150,
+          "preco": 498.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 200,
+          "preco": 548.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 250,
+          "preco": 598.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 300,
+          "preco": 648.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 350,
+          "preco": 698.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 400,
+          "preco": 748.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 450,
+          "preco": 798.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 500,
+          "preco": 848.0,
+          "protegido": 0.0
+        }
+      ]
+    },
+    "S": {
+      "nome": "Simples Nacional",
+      "dimensao": "serpro",
+      "unidade": "CNPJs",
+      "tabela": [
+        {
+          "cnpj": 100,
+          "preco": 268.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 100,
+          "preco": 528.0,
+          "protegido": 260.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 150,
+          "preco": 318.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 150,
+          "preco": 708.0,
+          "protegido": 390.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 200,
+          "preco": 348.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 200,
+          "preco": 868.0,
+          "protegido": 520.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 250,
+          "preco": 388.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 250,
+          "preco": 1028.0,
+          "protegido": 640.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 300,
+          "preco": 418.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 300,
+          "preco": 1188.0,
+          "protegido": 770.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 350,
+          "preco": 458.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 350,
+          "preco": 1358.0,
+          "protegido": 900.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 400,
+          "preco": 498.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 400,
+          "preco": 1528.0,
+          "protegido": 1030.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 450,
+          "preco": 528.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 450,
+          "preco": 1678.0,
+          "protegido": 1150.0,
+          "contrato": "Interna"
+        },
+        {
+          "cnpj": 500,
+          "preco": 558.0,
+          "protegido": 0.0,
+          "contrato": "Cliente"
+        },
+        {
+          "cnpj": 500,
+          "preco": 1838.0,
+          "protegido": 1280.0,
+          "contrato": "Interna"
+        }
+      ]
+    },
+    "X": {
+      "nome": "XML",
+      "dimensao": "unica",
+      "unidade": "CNPJs",
+      "tabela": [
+        {
+          "cnpj": 100,
+          "preco": 398.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 150,
+          "preco": 458.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 200,
+          "preco": 498.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 250,
+          "preco": 578.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 300,
+          "preco": 648.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 350,
+          "preco": 728.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 400,
+          "preco": 798.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 450,
+          "preco": 878.0,
+          "protegido": 0.0
+        },
+        {
+          "cnpj": 500,
+          "preco": 948.0,
+          "protegido": 0.0
+        }
+      ]
+    }
+  },
+  "descontoModulos": {
+    "geral": {
+      "1": 0.0,
+      "2": 0.05,
+      "3": 0.1,
+      "4": 0.1,
+      "5": 0.1,
+      "6": 0.1,
+      "7": 0.2
+    },
+    "cinx": {
+      "1": 0.0,
+      "2": 0.05,
+      "3": 0.1,
+      "4": 0.1,
+      "5": 0.1,
+      "6": 0.1,
+      "7": 0.15
+    }
+  },
+  "combos": [
+    {
+      "nome": "Dupla Fiscal",
+      "fases": [
+        "D",
+        "G"
+      ]
+    },
+    {
+      "nome": "Dupla Simples",
+      "fases": [
+        "C",
+        "S"
+      ]
+    },
+    {
+      "nome": "Trio Obrigações",
+      "fases": [
+        "C",
+        "D",
+        "G"
+      ]
+    },
+    {
+      "nome": "Quarteto Contábil",
+      "fases": [
+        "C",
+        "D",
+        "G",
+        "S"
+      ]
+    },
+    {
+      "nome": "Quinteto Contábil",
+      "fases": [
+        "C",
+        "D",
+        "G",
+        "S",
+        "X"
+      ]
+    },
+    {
+      "nome": "Dupla Financeira",
+      "fases": [
+        "I",
+        "N"
+      ]
+    },
+    {
+      "nome": "Completo",
+      "fases": [
+        "C",
+        "D",
+        "G",
+        "I",
+        "N",
+        "S",
+        "X"
+      ]
+    }
+  ]
+}

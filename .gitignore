@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.superpowers/
+.venv/
+uploads/
+staticfiles/
+__pycache__/
+logs/
