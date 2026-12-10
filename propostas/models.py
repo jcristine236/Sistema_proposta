@@ -7,6 +7,7 @@ calculo, contrato...) mantêm o formato do sistema Next.
 from django.db import models
 
 from nucleo.ids import novo_id
+from contatos.models import Contato
 from nucleo.models import Empresa, Usuario
 
 
@@ -26,23 +27,6 @@ class StatusProposta(models.TextChoices):
     ACEITA = "ACEITA", "Aceita"
     RECUSADA = "RECUSADA", "Recusada"
     EXPIRADA = "EXPIRADA", "Expirada"
-
-
-class Contato(models.Model):
-    id = _pk()
-    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="contatos")
-    # Nome da empresa cliente (ex.: Grupo Mofarrej)
-    organizacao = models.CharField(max_length=200)
-    razao_social = models.CharField(max_length=200, null=True, blank=True)
-    cnpj = models.CharField(max_length=20, null=True, blank=True)
-    responsavel = models.CharField(max_length=120, null=True, blank=True)
-    email = models.CharField(max_length=160, null=True, blank=True)
-    celular = models.CharField(max_length=20, null=True, blank=True)
-    ativo = models.BooleanField(default=True)
-    criado_em = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        indexes = [models.Index(fields=["empresa"])]
 
 
 class Produto(models.Model):

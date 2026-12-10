@@ -8,7 +8,8 @@ from nucleo.models import Empresa, LogAuditoria, Membro, Upload, Usuario
 from nucleo.permissoes import PERFIS
 from painel.tests.test_login import SENHA, Base
 from painel.views.cadastros import ler_atributos, numero_js, texto_atributos
-from propostas.models import Contato, Produto
+from contatos.models import Contato
+from propostas.models import Produto
 
 SEM = "Você não tem permissão para esta ação."
 CNPJ = "11.222.333/0001-81"

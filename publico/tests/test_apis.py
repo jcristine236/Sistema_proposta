@@ -4,7 +4,8 @@ from unittest import mock
 from django.test import TestCase, override_settings
 
 from nucleo.models import LimiteTaxa, Usuario
-from propostas.models import Contato, Evento, Proposta, TempoSecao, Visualizacao
+from contatos.models import Contato
+from propostas.models import Evento, Proposta, TempoSecao, Visualizacao
 from publico.tests.fabrica import criar_proposta, semear
 
 CNPJ = "11.222.333/0001-81"

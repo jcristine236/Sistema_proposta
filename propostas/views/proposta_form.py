@@ -17,7 +17,8 @@ from django.utils import timezone
 
 from nucleo.formato import data_br
 from nucleo.tema import FONTES_URL, tema_de
-from propostas.models import Contato, Modelo, Proposta, StatusProposta
+from contatos.models import Contato
+from propostas.models import Modelo, Proposta, StatusProposta
 from propostas.regras.campos import valores_padrao
 from propostas.regras.contexto import montar_contexto
 from propostas.regras.precificacao import catalogo_do_modelo

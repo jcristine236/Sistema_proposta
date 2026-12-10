@@ -2,7 +2,8 @@ import json
 
 from nucleo.models import LogAuditoria
 from painel.tests.test_login import Base
-from propostas.models import Contato, Evento, Modelo, Proposta
+from contatos.models import Contato
+from propostas.models import Evento, Modelo, Proposta
 
 
 def jpost(client, url, corpo):

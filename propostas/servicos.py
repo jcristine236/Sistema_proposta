@@ -10,7 +10,8 @@ from django.db import transaction
 
 from nucleo.auditoria import auditar
 from nucleo.formato import slugify_br
-from propostas.models import Contato, Evento, Proposta, Produto, StatusProposta
+from contatos.models import Contato
+from propostas.models import Evento, Proposta, Produto, StatusProposta
 from propostas.numeracao import proximo_codigo
 from propostas.regras.campos import data_valida, validar
 from propostas.regras.precificacao import calcular, catalogo_do_modelo

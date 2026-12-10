@@ -5,7 +5,8 @@ from datetime import datetime
 from django.core.management import call_command
 
 from nucleo.models import Empresa, Usuario
-from propostas.models import Contato, Modelo, Produto, Proposta
+from contatos.models import Contato
+from propostas.models import Modelo, Produto, Proposta
 from propostas.regras.campos import valores_padrao
 from propostas.regras.precificacao import calcular
 

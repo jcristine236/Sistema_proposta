@@ -17,7 +17,7 @@ class CascaTest(Base):
         self.login(email="vend@x.com")
         menu = rotulos_menu(self.client.get("/admin").content.decode())
         self.assertEqual(
-            menu, ["Painel", "Propostas", "Nova proposta", "Modelos", "Produtos e planos", "Clientes", "Minha conta"]
+            menu, ["Painel", "Propostas", "Nova proposta", "Modelos", "Produtos e planos", "Contatos", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):

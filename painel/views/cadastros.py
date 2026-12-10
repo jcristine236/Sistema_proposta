@@ -16,7 +16,8 @@ from django.views.decorators.http import require_POST
 from nucleo.auditoria import auditar
 from nucleo.auth import SEM_PERMISSAO, exige_sessao, pode_agir
 from nucleo.permissoes import pode
-from propostas.models import Contato, Produto
+from contatos.models import Contato
+from propostas.models import Produto
 from propostas.regras.documentos import cnpj_valido, email_valido, formatar_cnpj
 
 # ---- Utilidades comuns aos cadastros ----------------------------------------------

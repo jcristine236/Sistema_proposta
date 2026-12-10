@@ -19,7 +19,8 @@ from django.views.decorators.http import require_POST
 from nucleo.formato import brl
 from nucleo.limite import ip_cliente, permitir
 from propostas.avisos import avisar
-from propostas.models import Contato, Evento, Proposta, StatusProposta, TempoSecao, Visualizacao
+from contatos.models import Contato
+from propostas.models import Evento, Proposta, StatusProposta, TempoSecao, Visualizacao
 from propostas.regras.documentos import cnpj_valido, email_valido, formatar_cnpj, formatar_telefone, telefone_valido
 from propostas.regras import contrato as contrato_regras
 from integracoes import d4sign
