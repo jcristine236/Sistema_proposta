@@ -1,0 +1,42 @@
+/* Telas do CRM (Contatos, Comercial, Meu dia). Usa as variáveis de globals.css. */
+.etq { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 99px; color: #fff; white-space: nowrap; }
+.etqs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.etq-escolha { display: flex; flex-wrap: wrap; gap: 6px; }
+.etq-escolha label { cursor: pointer; }
+.etq-escolha input { position: absolute; opacity: 0; pointer-events: none; }
+.etq-escolha .etq { opacity: .35; }
+.etq-escolha input:checked + .etq { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px currentColor; }
+.etq-escolha input:focus-visible + .etq { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.filtros { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.filtros .input-inline { height: 36px; }
+.filtros select { height: 36px; border: 1.5px solid var(--line); border-radius: 9px; padding: 0 10px; background: #fff; }
+
+.perfil { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .perfil { grid-template-columns: 1fr; } }
+.perfil-topo { display: flex; gap: 14px; align-items: center; }
+.avatar { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 18px; background: var(--primary); color: #fff; flex: none; }
+.avatar.pessoa { border-radius: 50%; background: var(--accent); color: var(--primary); }
+.linha3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+@media (max-width: 700px) { .linha3 { grid-template-columns: 1fr; } }
+.secao-form { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin: 18px 0 10px; }
+.check-inline { display: flex; gap: 8px; align-items: center; font-size: 13.5px; margin-bottom: 14px; }
+
+.tl { list-style: none; margin: 0; padding: 0; }
+.tl li { position: relative; padding: 0 0 14px 22px; border-left: 2px solid var(--line); margin-left: 6px; }
+.tl li:last-child { border-left-color: transparent; }
+.tl li::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--muted); }
+.tl li.nota::before { border-color: var(--accent); background: var(--accent); }
+.tl li.proposta::before { border-color: #2563eb; }
+.tl li.negocio::before { border-color: #16a34a; }
+.tl .quando { font-size: 12px; color: var(--muted); }
+.tl .texto { white-space: pre-wrap; background: var(--bg); border-radius: 9px; padding: 8px 10px; margin-top: 4px; font-size: 13.5px; }
+.nota-form textarea { width: 100%; min-height: 70px; border: 1.5px solid var(--line); border-radius: 9px; padding: 10px 12px; resize: vertical; font: inherit; }
+
+.anexo { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+.anexo:last-child { border-bottom: 0; }
+.mini-lista a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); text-decoration: none; color: inherit; }
+.mini-lista a:last-child { border-bottom: 0; }
+.grupo-dup { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 12px; background: #fff; }
+.grupo-dup label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+.campo .check-inline input, .check-inline input { width: auto; height: auto; }

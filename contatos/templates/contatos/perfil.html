@@ -1,0 +1,76 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo">
+  <div>
+    <a href="/admin/contatos?aba={% if pessoa %}pessoas{% else %}empresas{% endif %}" class="muted">← Contatos</a>
+    <div class="perfil-topo" style="margin-top:8px">
+      <div class="avatar{% if pessoa %} pessoa{% endif %}">{{ nome|slice:":1"|upper }}</div>
+      <div><h1>{{ nome }}</h1>
+        <p>{% if pessoa %}{{ r.cargo|default:"Pessoa" }}{% if r.organizacao %} · <a href="/admin/contatos/empresas/{{ r.organizacao.id }}">{{ r.organizacao.organizacao }}</a>{% endif %}{% else %}{{ r.razao_social|default:"Empresa cliente" }}{% if r.cnpj %} · <span class="mono">{{ r.cnpj }}</span>{% endif %}{% endif %} · desde {{ r.criado_em|data_br }}</p>
+        {% include "contatos/_etqs.html" with lista=r.etiquetas.all %}
+      </div>
+    </div>
+  </div>
+  <div class="acoes-linha">
+    {% if pode_editar %}<a class="btn claro pequeno" href="{{ url }}/exportar" title="Todos os dados guardados deste titular (LGPD)">Exportar dados</a>{% endif %}
+    {% if pode_excluir %}<form method="post" action="{{ url }}/excluir">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Mover &quot;{{ nome }}&quot; para a lixeira? Dá para restaurar por 30 dias.">Excluir</button></form>{% endif %}
+  </div>
+</div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+<div class="perfil">
+  <div class="card">
+    <h2>Dados</h2>
+    <form method="post" data-enviando="Salvando..." data-autopreencher>{% csrf_token %}
+    <fieldset style="border:0;padding:0;margin:0"{% if not pode_editar %} disabled{% endif %}>
+    {% if pessoa %}
+      <div class="campo"><label>Nome</label><input name="nome" value="{{ r.nome }}" required></div>
+      <div class="linha2"><div class="campo"><label>Cargo</label><input name="cargo" value="{{ r.cargo|default_if_none:'' }}"></div>
+        <div class="campo"><label>Empresa</label><select name="organizacao_id"><option value="">Sem empresa</option>{% for o in organizacoes %}<option value="{{ o.id }}"{% if o.id == r.organizacao_id %} selected{% endif %}>{{ o.organizacao }}</option>{% endfor %}</select></div></div>
+      <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ r.email|default_if_none:'' }}"></div><div class="campo"><label>Celular / WhatsApp</label><input name="celular" type="tel" value="{{ r.celular|default_if_none:'' }}"></div></div>
+      <div class="linha2"><div class="campo"><label>Telefone</label><input name="telefone" type="tel" value="{{ r.telefone|default_if_none:'' }}"></div><div class="campo"><label>Aniversário</label><input name="aniversario" type="date" value="{{ r.aniversario|date:'Y-m-d' }}"></div></div>
+    {% else %}
+      <div class="linha2"><div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ r.cnpj|default_if_none:'' }}" data-cnpj></div><div class="campo"><label>Nome da empresa</label><input name="organizacao" value="{{ r.organizacao }}" required></div></div>
+      <div class="campo"><label>Razão social</label><input name="razaoSocial" value="{{ r.razao_social|default_if_none:'' }}"></div>
+      <div class="linha2"><div class="campo"><label>Contato principal</label><input name="responsavel" value="{{ r.responsavel|default_if_none:'' }}"></div><div class="campo"><label>Segmento</label><input name="segmento" value="{{ r.segmento|default_if_none:'' }}"></div></div>
+      <div class="linha3"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ r.email|default_if_none:'' }}"></div><div class="campo"><label>Celular</label><input name="celular" type="tel" value="{{ r.celular|default_if_none:'' }}"></div><div class="campo"><label>Telefone</label><input name="telefone" type="tel" value="{{ r.telefone|default_if_none:'' }}"></div></div>
+      <div class="campo"><label>Site</label><input name="site" value="{{ r.site|default_if_none:'' }}"></div>
+      <div class="secao-form">Endereço</div>
+      <div class="linha3"><div class="campo"><label>CEP</label><input name="cep" value="{{ r.cep|default_if_none:'' }}" data-cep></div><div class="campo" style="grid-column:span 2"><label>Endereço</label><input name="endereco" value="{{ r.endereco|default_if_none:'' }}"></div></div>
+      <div class="linha3"><div class="campo"><label>Número</label><input name="numero" value="{{ r.numero|default_if_none:'' }}"></div><div class="campo"><label>Complemento</label><input name="complemento" value="{{ r.complemento|default_if_none:'' }}"></div><div class="campo"><label>Bairro</label><input name="bairro" value="{{ r.bairro|default_if_none:'' }}"></div></div>
+      <div class="linha2"><div class="campo"><label>Cidade</label><input name="cidade" value="{{ r.cidade|default_if_none:'' }}"></div><div class="campo"><label>UF</label><input name="uf" value="{{ r.uf|default_if_none:'' }}" maxlength="2"></div></div>
+    {% endif %}
+    {% if campos_extras %}<div class="secao-form">Campos da empresa</div>{% for x in campos_extras %}{% include "contatos/_campo_extra.html" %}{% endfor %}{% endif %}
+    <div class="secao-form">Gestão</div>
+    <div class="linha2"><div class="campo"><label>Dono do cadastro</label><select name="dono"><option value="">Ninguém</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == r.dono_id %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Origem</label><input name="origem" value="{{ r.origem|default_if_none:'' }}" placeholder="Indicação, site, Instagram..." list="origens"><datalist id="origens"><option>Indicação</option><option>Site</option><option>Instagram</option><option>Google</option><option>WhatsApp</option><option>Evento</option><option>Prospecção</option></datalist></div></div>
+    {% if etiquetas %}<div class="campo"><label>Etiquetas</label><div class="etq-escolha">{% for e in etiquetas %}<label><input type="checkbox" name="etiquetas" value="{{ e.id }}"{% if e.id in marcadas %} checked{% endif %}><span class="etq" style="background:{{ e.cor }};color:#fff">{{ e.nome }}</span></label>{% endfor %}</div></div>{% endif %}
+    <div class="secao-form">Privacidade (LGPD)</div>
+    <div class="linha2"><div class="campo"><label>Base legal do tratamento</label><select name="base_legal">{% for k, n in bases_legais %}<option value="{{ k }}"{% if k == r.base_legal or not k and not r.base_legal %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Marketing</label><label class="check-inline" style="height:40px;margin:0"><input type="checkbox" name="aceita_marketing" value="1"{% if r.aceita_marketing %} checked{% endif %}> Aceita receber comunicações</label>{% if r.consentimento_em %}<div class="ajuda">Consentimento em {{ r.consentimento_em|data_hora_br }}</div>{% endif %}</div></div>
+    {% if pode_editar %}<button class="btn destaque">Salvar</button>{% endif %}
+    </fieldset></form>
+  </div>
+  <div>
+    <div class="card" id="linha-do-tempo"><h2>Linha do tempo</h2>
+      <form method="post" action="{{ url }}/nota" class="nota-form" style="margin-bottom:16px">{% csrf_token %}<textarea name="texto" placeholder="Escreva uma nota: o que foi conversado, próximos passos..." required></textarea><div style="text-align:right;margin-top:6px"><button class="btn pequeno">Salvar nota</button></div></form>
+      {% if atividades %}<ul class="tl">{% for a in atividades %}<li class="{{ a.tipo }}">
+        <div class="quando">{{ a.criado_em|data_hora_br }}{% if a.autor %} · {{ a.autor.nome }}{% endif %}{% if not pessoa and a.pessoa %} · {{ a.pessoa.nome }}{% endif %}</div>
+        <div>{% if a.link %}<a href="{{ a.link }}"><b>{{ a.titulo }}</b></a>{% else %}<b>{{ a.titulo }}</b>{% endif %}{% if a.tipo == "nota" and a.autor_id == usuario.id or a.tipo == "nota" and pode_excluir %}<form method="post" action="/admin/contatos/notas/{{ a.id }}/excluir" style="display:inline">{% csrf_token %}<button class="btn claro pequeno" style="height:22px;padding:0 8px;margin-left:6px;font-size:11.5px" data-confirmar="Excluir esta nota?">Excluir</button></form>{% endif %}</div>
+        {% if a.texto %}<div class="texto">{{ a.texto }}</div>{% endif %}
+      </li>{% endfor %}</ul>{% else %}<div class="vazio">Nada por aqui ainda. Notas, propostas e negócios aparecem nesta linha do tempo.</div>{% endif %}
+    </div>
+    {% if not pessoa %}<div class="card"><h2>Pessoas ({{ pessoas|length }})</h2>
+      <div class="mini-lista">{% for p in pessoas %}<a href="/admin/contatos/pessoas/{{ p.id }}"><span><b>{{ p.nome }}</b>{% if p.cargo %} <span class="muted">· {{ p.cargo }}</span>{% endif %}</span><span class="muted" style="font-size:13px">{{ p.email|default:p.celular|default:"" }}</span></a>{% empty %}<div class="muted" style="font-size:13px">Nenhuma pessoa ligada a esta empresa.</div>{% endfor %}</div>
+      {% if pode_criar %}<form method="post" action="/admin/contatos" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr auto;gap:6px">{% csrf_token %}<input type="hidden" name="tipo" value="pessoa"><input type="hidden" name="organizacao_id" value="{{ r.id }}"><input type="hidden" name="voltar" value="{{ url }}"><input class="input-inline" name="nome" placeholder="Nome" required aria-label="Nome"><input class="input-inline" name="email" type="email" placeholder="E-mail" aria-label="E-mail"><button class="btn claro pequeno">Adicionar</button></form>{% endif %}
+    </div>
+    {% if propostas %}<div class="card"><h2>Propostas</h2><div class="mini-lista">{% for p in propostas %}<a href="/admin/propostas/{{ p.id }}"><span><span class="mono muted">{{ p.codigo }}</span> {{ p.titulo }}</span><span class="status {{ p.status }}">{{ p.get_status_display }}</span></a>{% endfor %}</div></div>{% endif %}
+    {% endif %}
+    <div class="card" id="anexos"><h2>Anexos</h2>
+      {% for a in anexos %}<div class="anexo"><span><a href="/admin/contatos/anexos/{{ a.id }}">{{ a.nome }}</a> <span class="muted" style="font-size:12px">· {{ a.tamanho|filesizeformat }} · {{ a.criado_em|data_br }}</span></span>{% if pode_editar %}<form method="post" action="/admin/contatos/anexos/{{ a.id }}/excluir">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Excluir o anexo &quot;{{ a.nome }}&quot;?">Excluir</button></form>{% endif %}</div>{% empty %}<div class="muted" style="font-size:13px">Nenhum anexo.</div>{% endfor %}
+      {% if pode_editar %}<form method="post" action="{{ url }}/anexo" enctype="multipart/form-data" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap" data-enviando="Enviando...">{% csrf_token %}<input type="file" name="arquivo" required aria-label="Arquivo"><button class="btn claro pequeno">Anexar</button><span class="muted" style="font-size:12px">até 15 MB</span></form>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}" src="{% static 'js/contatos.js' %}" defer></script>{% endblock %}

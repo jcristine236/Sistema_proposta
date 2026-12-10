@@ -1,0 +1,42 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/contatos" class="muted">← Contatos</a><h1 style="margin-top:6px">Campos e etiquetas</h1><p>Crie os campos que a sua empresa precisa saber de cada cliente. Campos de um funil específico ficam na configuração do funil.</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+<div class="grade g2">
+  <div>
+    {% for g in grupos %}<div class="card"><h2>{{ g.nome }}</h2>
+      {% if g.campos %}<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Campo</th><th>Tipo</th><th style="text-align:right">Ações</th></tr></thead><tbody>
+      {% for c in g.campos %}<tr style="opacity:{% if c.ativo %}1{% else %}.5{% endif %}"><td><b>{{ c.rotulo }}</b>{% if c.obrigatorio %} <span class="chip">obrigatório</span>{% endif %}{% if c.opcoes %}<div class="muted" style="font-size:12px">{{ c.opcoes|join:", " }}</div>{% endif %}</td><td class="muted">{{ c.get_tipo_display }}</td>
+        <td><div class="acoes-linha">
+          <form method="post" action="/admin/contatos/configurar/campo/{{ c.id }}/mover">{% csrf_token %}<input type="hidden" name="direcao" value="cima"><button class="btn claro pequeno" aria-label="Subir {{ c.rotulo }}">↑</button></form>
+          <form method="post" action="/admin/contatos/configurar/campo/{{ c.id }}/mover">{% csrf_token %}<input type="hidden" name="direcao" value="baixo"><button class="btn claro pequeno" aria-label="Descer {{ c.rotulo }}">↓</button></form>
+          <form method="post" action="/admin/contatos/configurar/campo/{{ c.id }}/alternar">{% csrf_token %}<button class="btn claro pequeno">{% if c.ativo %}Desativar{% else %}Ativar{% endif %}</button></form>
+        </div></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="muted" style="font-size:13px">Nenhum campo ainda.</div>{% endif %}
+    </div>{% endfor %}
+  </div>
+  <div>
+    <div class="card"><h2>Novo campo</h2>
+      <form method="post" action="/admin/contatos/configurar/campo" data-enviando="Salvando...">{% csrf_token %}
+        <div class="linha2"><div class="campo"><label>Aparece em</label><select name="entidade">{% for g in grupos %}<option value="{{ g.entidade }}">{{ g.nome }}</option>{% endfor %}</select></div>
+          <div class="campo"><label>Tipo</label><select name="tipo">{% for k, n in tipos %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></div></div>
+        <div class="campo"><label>Nome do campo</label><input name="rotulo" placeholder="Ex.: Nº de funcionários" required></div>
+        <div class="campo"><label>Opções (só para listas)</label><textarea name="opcoes" placeholder="Uma por linha"></textarea></div>
+        <label class="check-inline"><input type="checkbox" name="obrigatorio" value="1"> Preenchimento obrigatório</label>
+        <button class="btn destaque">Criar campo</button>
+        <p class="muted" style="font-size:12.5px;margin-top:10px">Desativar esconde o campo dos formulários sem apagar o que já foi preenchido.</p>
+      </form>
+    </div>
+    <div class="card" id="etiquetas"><h2>Etiquetas</h2>
+      {% for e in etiquetas %}<div class="anexo"><span><span class="etq" style="background:{{ e.cor }}">{{ e.nome }}</span> <span class="muted" style="font-size:12px">{{ e.n }} cadastro(s)</span></span>
+        <form method="post" action="/admin/contatos/configurar/etiqueta/{{ e.id }}/excluir">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Excluir a etiqueta &quot;{{ e.nome }}&quot;? Ela sai de todos os cadastros.">Excluir</button></form></div>
+      {% empty %}<div class="muted" style="font-size:13px">Nenhuma etiqueta ainda.</div>{% endfor %}
+      <form method="post" action="/admin/contatos/configurar/etiqueta" style="margin-top:12px">{% csrf_token %}
+        <div class="campo"><label>Nova etiqueta</label><input name="nome" placeholder="Ex.: Cliente VIP" required></div>
+        <div class="campo"><label>Cor</label><div class="etq-escolha">{% for c in cores %}<label><input type="radio" name="cor" value="{{ c }}"{% if forloop.first %} checked{% endif %}><span class="etq" style="background:{{ c }};color:{{ c }}">&nbsp;&nbsp;&nbsp;</span></label>{% endfor %}</div></div>
+        <button class="btn claro pequeno">Criar etiqueta</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

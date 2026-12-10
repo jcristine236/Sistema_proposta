@@ -89,3 +89,11 @@ class CascaTest(Base):
     def test_sem_permissao_pagina(self):
         self.login()
         self.assertContains(self.client.get("/admin/sem-permissao"), "Acesso não permitido")
+
+
+class MenuAtivoTest(Base):
+    def test_conta_nao_acende_em_contatos(self):
+        from painel.context_processors import montar_menu
+
+        ativos = [i["rotulo"] for i in montar_menu(self.admin, "/admin/contatos/empresas/x", self.caddi) if i["on"]]
+        self.assertEqual(ativos, ["Contatos"])

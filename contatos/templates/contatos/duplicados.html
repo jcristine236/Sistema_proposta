@@ -1,0 +1,19 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/contatos" class="muted">← Contatos</a><h1 style="margin-top:6px">Possíveis duplicados</h1><p>Cadastros com o mesmo e-mail, celular, CNPJ ou nome. Escolha qual fica: os outros são juntados nele (dados vazios completados, histórico, anexos e propostas movidos).</p></div></div>
+<div class="grade g2">
+  <div><h2 style="font-size:16px;margin-bottom:10px">Pessoas</h2>
+    {% for g in grupos.pessoas %}<form method="post" action="/admin/contatos/mesclar" class="grupo-dup">{% csrf_token %}<input type="hidden" name="tipo" value="pessoas">
+      {% for p in g %}<input type="hidden" name="ids" value="{{ p.id }}"><label><input type="radio" name="principal" value="{{ p.id }}"{% if forloop.first %} checked{% endif %}><span><a href="/admin/contatos/pessoas/{{ p.id }}"><b>{{ p.nome }}</b></a><br><span class="muted" style="font-size:13px">{{ p.email|default:"" }} {{ p.celular|default:"" }} · criado em {{ p.criado_em|data_br }}</span></span></label>{% endfor %}
+      <button class="btn pequeno" data-confirmar="Juntar estes cadastros? Isso não pode ser desfeito.">Juntar no marcado</button></form>
+    {% empty %}<div class="card vazio">Nenhuma pessoa duplicada.</div>{% endfor %}
+  </div>
+  <div><h2 style="font-size:16px;margin-bottom:10px">Empresas</h2>
+    {% for g in grupos.empresas %}<form method="post" action="/admin/contatos/mesclar" class="grupo-dup">{% csrf_token %}<input type="hidden" name="tipo" value="empresas">
+      {% for c in g %}<input type="hidden" name="ids" value="{{ c.id }}"><label><input type="radio" name="principal" value="{{ c.id }}"{% if forloop.first %} checked{% endif %}><span><a href="/admin/contatos/empresas/{{ c.id }}"><b>{{ c.organizacao }}</b></a><br><span class="muted mono" style="font-size:12.5px">{{ c.cnpj|default:"sem CNPJ" }}</span> <span class="muted" style="font-size:13px">· criado em {{ c.criado_em|data_br }}</span></span></label>{% endfor %}
+      <button class="btn pequeno" data-confirmar="Juntar estes cadastros? Isso não pode ser desfeito.">Juntar no marcado</button></form>
+    {% empty %}<div class="card vazio">Nenhuma empresa duplicada.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

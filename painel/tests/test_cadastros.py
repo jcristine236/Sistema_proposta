@@ -8,7 +8,6 @@ from nucleo.models import Empresa, LogAuditoria, Membro, Upload, Usuario
 from nucleo.permissoes import PERFIS
 from painel.tests.test_login import SENHA, Base
 from painel.views.cadastros import ler_atributos, numero_js, texto_atributos
-from contatos.models import Contato
 from propostas.models import Produto
 
 SEM = "Você não tem permissão para esta ação."
@@ -23,99 +22,6 @@ class Comum(Base):
 
     def leitura(self):
         return self.usuario_com("leitura@x.com", PERFIS["leitura"]["permissoes"])
-
-
-class ContatosTest(Comum):
-    def setUp(self):
-        super().setUp()
-        self.login()
-
-    def test_lista_e_formulario(self):
-        Contato.objects.create(empresa=self.caddi, organizacao="Grupo Mofarrej")
-        r = self.client.get("/admin/contatos")
-        self.assertContains(r, "<h1>Clientes</h1>", html=False)
-        self.assertContains(r, "<h2>Novo cliente</h2>")
-        self.assertContains(r, "Cadastrar cliente")
-        self.assertContains(r, 'data-confirmar="Excluir &quot;Grupo Mofarrej&quot;? As propostas continuam com o nome do cliente."')
-
-    def test_criar_limpa_formulario_e_audita(self):
-        r = self.client.post("/admin/contatos", {"organizacao": " ACME ", "cnpj": "11222333000181", "email": "a@b.com",
-                                                 "responsavel": "Ana"})
-        self.assertContains(r, '<div class="alerta ok">Cliente cadastrado.</div>', html=True)
-        self.assertContains(r, '<input name="organizacao" required>', html=True)  # formulário limpo
-        c = Contato.objects.get(organizacao="ACME")
-        self.assertEqual((c.cnpj, c.email, c.responsavel, c.razao_social), (CNPJ, "a@b.com", "Ana", None))
-        log = LogAuditoria.objects.get(acao="CRIAR", entidade="Contato")
-        self.assertEqual((log.descricao, log.entidade_id, log.empresa_id), ("ACME", None, self.caddi.id))
-
-    def test_validacoes(self):
-        casos = [({"organizacao": ""}, "Informe a empresa do cliente."),
-                 ({"organizacao": "X", "email": "ruim"}, "E-mail inválido."),
-                 ({"organizacao": "X", "cnpj": "11222333000100"}, "CNPJ inválido.")]
-        for dados, msg in casos:
-            r = self.client.post("/admin/contatos", dados)
-            self.assertContains(r, f'<div class="alerta erro">{msg}</div>', html=True)
-        self.assertFalse(Contato.objects.filter(organizacao="X").exists())
-
-    def test_editar_redireciona(self):
-        c = Contato.objects.create(empresa=self.caddi, organizacao="Velho")
-        r = self.client.get(f"/admin/contatos?editar={c.id}")
-        self.assertContains(r, "<h2>Editar Velho</h2>")
-        self.assertContains(r, 'style="background:var(--accent-soft)"')
-        r = self.client.post(f"/admin/contatos?editar={c.id}", {"id": c.id, "organizacao": "Novo"})
-        self.assertRedirects(r, "/admin/contatos", fetch_redirect_response=False)
-        c.refresh_from_db()
-        self.assertEqual(c.organizacao, "Novo")
-        self.assertTrue(LogAuditoria.objects.filter(acao="EDITAR", entidade="Contato", entidade_id=c.id).exists())
-
-    def test_editar_de_outra_empresa(self):
-        kolp = Empresa.objects.get(slug="kolp")
-        c = Contato.objects.create(empresa=kolp, organizacao="Outra")
-        r = self.client.post("/admin/contatos", {"id": c.id, "organizacao": "Hack"})
-        self.assertContains(r, "Cliente não encontrado.")
-        c.refresh_from_db()
-        self.assertEqual(c.organizacao, "Outra")
-
-    def test_busca(self):
-        Contato.objects.create(empresa=self.caddi, organizacao="Zeta Ltda", cnpj=CNPJ)
-        html = self.client.get("/admin/contatos?q=zeta").content.decode()
-        self.assertIn("Zeta Ltda", html)
-        self.assertNotIn("Grupo Mofarrej</b>", html)
-        self.assertIn("Zeta Ltda", self.client.get("/admin/contatos?q=333/0001").content.decode())
-        self.assertContains(self.client.get("/admin/contatos?q=nada"), "Nenhum cliente encontrado.")
-
-    def test_excluir(self):
-        c = Contato.objects.create(empresa=self.caddi, organizacao="Some")
-        r = self.client.post(f"/admin/contatos/{c.id}/excluir?q=x")
-        self.assertRedirects(r, "/admin/contatos?q=x", fetch_redirect_response=False)
-        self.assertFalse(Contato.objects.filter(id=c.id).exists())
-        self.assertTrue(LogAuditoria.objects.filter(acao="EXCLUIR", entidade="Contato", entidade_id=c.id).exists())
-        self.client.post("/admin/contatos/inexistente/excluir")
-        self.assertEqual(LogAuditoria.objects.filter(acao="EXCLUIR").count(), 1)
-
-    def test_permissoes_vendedor(self):
-        self.client.logout()
-        self.vendedor()
-        self.login(email="vend@x.com")
-        r = self.client.get("/admin/contatos")
-        self.assertContains(r, "Novo cliente")
-        self.assertNotContains(r, ">Excluir</button>")
-        c = Contato.objects.create(empresa=self.caddi, organizacao="Fica")
-        self.assertContains(self.client.get("/admin/contatos"), ">Editar</a>")
-        self.client.post(f"/admin/contatos/{c.id}/excluir")
-        self.assertTrue(Contato.objects.filter(id=c.id).exists())
-
-    def test_somente_leitura_sem_formulario(self):
-        self.client.logout()
-        self.leitura()
-        self.login(email="leitura@x.com")
-        r = self.client.get("/admin/contatos")
-        self.assertNotContains(r, "Novo cliente")
-        self.assertNotContains(r, ">Editar</a>")
-        # Sem o formulário na tela, a mensagem não aparece (igual ao Next), mas nada é gravado
-        r = self.client.post("/admin/contatos", {"organizacao": "X"})
-        self.assertEqual(r.status_code, 200)
-        self.assertFalse(Contato.objects.filter(organizacao="X").exists())
 
 
 class CatalogoTest(Comum):

@@ -1,4 +1,4 @@
-"""Rotas dos cadastros do painel: clientes, catálogo, empresa, empresas, usuários, auditoria e uploads."""
+"""Rotas dos cadastros do painel: catálogo, empresa, empresas, usuários, auditoria e uploads."""
 
 from django.urls import path
 
@@ -8,8 +8,6 @@ urlpatterns = [
     path("admin/catalogo", cadastros.catalogo),
     path("admin/catalogo/<str:pid>/alternar", cadastros.alternar_produto),
     path("admin/catalogo/<str:pid>/excluir", cadastros.excluir_produto),
-    path("admin/contatos", cadastros.contatos),
-    path("admin/contatos/<str:cid>/excluir", cadastros.excluir_contato),
     path("admin/empresa", empresa.empresa),
     path("admin/empresas", empresa.empresas),
     path("admin/empresas/<str:eid>/alternar", empresa.alternar_empresa),

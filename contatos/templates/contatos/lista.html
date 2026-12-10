@@ -1,0 +1,82 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo">
+  <div><h1>Contatos</h1><p>Empresas clientes e pessoas, com histórico, anexos e campos da sua empresa.</p></div>
+  <div class="acoes-linha">
+    {% if pode_configurar %}<a class="btn claro pequeno" href="/admin/contatos/configurar">Campos e etiquetas</a>{% endif %}
+    <a class="btn claro pequeno" href="/admin/contatos/duplicados">Duplicados</a>
+  </div>
+</div>
+<div class="filtros">
+  <div class="abas">{% for chave, nome in abas.items %}<a class="aba {% if aba == chave %}on{% endif %}" href="/admin/contatos?aba={{ chave }}">{{ nome }}</a>{% endfor %}</div>
+  {% if aba != "lixeira" %}
+  <form class="filtros" style="margin:0">
+    <input type="hidden" name="aba" value="{{ aba }}">
+    <input name="q" value="{{ busca }}" placeholder="Buscar por nome, e-mail, CNPJ, cidade..." class="input-inline" style="width:280px" aria-label="Buscar">
+    {% if etiquetas %}<select name="etiqueta" aria-label="Etiqueta"><option value="">Todas as etiquetas</option>{% for e in etiquetas %}<option value="{{ e.id }}"{% if e.id == etiqueta %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select>{% endif %}
+    <button class="btn claro pequeno">Filtrar</button>
+  </form>
+  {% endif %}
+</div>
+{% if erro %}<div class="alerta erro">{{ erro }}{% if duplicado %} <a href="/admin/contatos/{% if aba == 'pessoas' %}pessoas{% else %}empresas{% endif %}/{{ duplicado.id }}">Abrir cadastro existente</a>{% endif %}</div>{% endif %}
+{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+
+{% if aba == "empresas" %}
+<div class="grade g2">
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th>Empresa</th><th>Contato principal</th><th>Pessoas</th><th>Propostas</th><th>Dono</th></tr></thead>
+    <tbody>{% for c in empresas %}<tr>
+      <td><a href="/admin/contatos/empresas/{{ c.id }}">{{ c.organizacao }}</a>{% if c.cnpj %}<div class="mono muted" style="font-size:12px">{{ c.cnpj }}</div>{% endif %}{% include "contatos/_etqs.html" with lista=c.etiquetas.all %}</td>
+      <td style="font-size:13px">{{ c.responsavel|default_if_none:"" }}{% if c.email %}<div class="muted">{{ c.email }}</div>{% endif %}</td>
+      <td>{{ c.n_pessoas }}</td><td>{{ c.n_propostas }}</td>
+      <td class="muted" style="font-size:13px">{{ c.dono.nome|default:"—" }}</td>
+    </tr>{% empty %}<tr><td colspan="5" class="vazio">Nenhuma empresa encontrada.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if pode_criar %}<div class="card"><h2>Nova empresa</h2>
+    <form method="post" data-enviando="Salvando..." data-autopreencher>{% csrf_token %}<input type="hidden" name="tipo" value="empresa">
+      <div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ v.cnpj|default:'' }}" placeholder="Digite e os dados são buscados" data-cnpj></div>
+      <div class="campo"><label>Nome da empresa</label><input name="organizacao" value="{{ v.organizacao|default:'' }}" required></div>
+      <div class="campo"><label>Contato principal</label><input name="responsavel" value="{{ v.responsavel|default:'' }}"></div>
+      <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ v.email|default:'' }}"></div><div class="campo"><label>Celular</label><input name="celular" value="{{ v.celular|default:'' }}"></div></div>
+      {% if duplicado %}<label class="check-inline"><input type="checkbox" name="mesmo_assim" value="1"> Cadastrar mesmo assim</label>{% endif %}
+      <button class="btn destaque">Cadastrar empresa</button>
+    </form></div>{% endif %}
+</div>
+{% elif aba == "pessoas" %}
+<div class="grade g2">
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th>Pessoa</th><th>Empresa</th><th>Contato</th><th>Dono</th></tr></thead>
+    <tbody>{% for p in pessoas %}<tr>
+      <td><a href="/admin/contatos/pessoas/{{ p.id }}">{{ p.nome }}</a>{% if p.cargo %}<div class="muted" style="font-size:12.5px">{{ p.cargo }}</div>{% endif %}{% include "contatos/_etqs.html" with lista=p.etiquetas.all %}</td>
+      <td>{% if p.organizacao %}<a href="/admin/contatos/empresas/{{ p.organizacao.id }}" style="font-weight:500">{{ p.organizacao.organizacao }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td style="font-size:13px">{{ p.email|default_if_none:"" }}{% if p.celular %}<div class="muted">{{ p.celular }}</div>{% endif %}</td>
+      <td class="muted" style="font-size:13px">{{ p.dono.nome|default:"—" }}</td>
+    </tr>{% empty %}<tr><td colspan="4" class="vazio">Nenhuma pessoa encontrada.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if pode_criar %}<div class="card"><h2>Nova pessoa</h2>
+    <form method="post" data-enviando="Salvando...">{% csrf_token %}<input type="hidden" name="tipo" value="pessoa">
+      <div class="campo"><label>Nome</label><input name="nome" value="{{ v.nome|default:'' }}" required></div>
+      <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ v.email|default:'' }}"></div><div class="campo"><label>Celular / WhatsApp</label><input name="celular" value="{{ v.celular|default:'' }}"></div></div>
+      <div class="linha2"><div class="campo"><label>Cargo</label><input name="cargo" value="{{ v.cargo|default:'' }}"></div>
+      <div class="campo"><label>Empresa</label><select name="organizacao_id"><option value="">Sem empresa</option>{% for o in organizacoes %}<option value="{{ o.id }}"{% if o.id == v.organizacao_id %} selected{% endif %}>{{ o.organizacao }}</option>{% endfor %}</select></div></div>
+      {% if duplicado %}<label class="check-inline"><input type="checkbox" name="mesmo_assim" value="1"> Cadastrar mesmo assim</label>{% endif %}
+      <button class="btn destaque">Cadastrar pessoa</button>
+    </form></div>{% endif %}
+</div>
+{% else %}
+<div class="tabela-wrap"><table class="tabela">
+  <thead><tr><th>Cadastro</th><th>Tipo</th><th>Excluído em</th><th style="text-align:right">Ações</th></tr></thead>
+  <tbody>{% for x in lixeira %}<tr>
+    <td><b>{{ x.nome }}</b></td><td class="muted">{% if x.tipo == "pessoas" %}Pessoa{% else %}Empresa{% endif %}</td>
+    <td class="muted">{{ x.r.excluido_em|data_hora_br }}</td>
+    <td><div class="acoes-linha">{% if pode_excluir %}
+      <form method="post" action="/admin/contatos/{{ x.tipo }}/{{ x.r.id }}/restaurar">{% csrf_token %}<button class="btn claro pequeno">Restaurar</button></form>
+      <form method="post" action="/admin/contatos/{{ x.tipo }}/{{ x.r.id }}/apagar">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Apagar &quot;{{ x.nome }}&quot; de vez? Isso não pode ser desfeito.">Apagar de vez</button></form>
+    {% endif %}</div></td>
+  </tr>{% empty %}<tr><td colspan="4" class="vazio">A lixeira está vazia.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="muted" style="font-size:12.5px;margin-top:10px">Itens excluídos ficam aqui por {{ dias_lixeira }} dias e depois são apagados de vez.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}" src="{% static 'js/contatos.js' %}" defer></script>{% endblock %}

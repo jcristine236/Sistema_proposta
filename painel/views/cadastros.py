@@ -1,4 +1,4 @@
-"""Clientes e catálogo (src/app/admin/{contatos,catalogo}/page.tsx e cadastros.ts).
+"""Catálogo de produtos e utilidades dos cadastros (src/app/admin/catalogo/page.tsx e cadastros.ts).
 
 As server actions do Next viram POST comum: o formulário volta para a mesma URL
 e a página é renderizada de novo com a mensagem (como o FormAcao). Cadastro novo
@@ -9,16 +9,13 @@ import math
 import re
 from decimal import ROUND_HALF_UP, Decimal
 
-from django.db.models import Count, Q
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from nucleo.auditoria import auditar
 from nucleo.auth import SEM_PERMISSAO, exige_sessao, pode_agir
 from nucleo.permissoes import pode
-from contatos.models import Contato
 from propostas.models import Produto
-from propostas.regras.documentos import cnpj_valido, email_valido, formatar_cnpj
 
 # ---- Utilidades comuns aos cadastros ----------------------------------------------
 
@@ -191,91 +188,3 @@ def excluir_produto(request, pid):
         auditar(request, usuario=request.usuario, empresa_id=request.empresa.id, acao="EXCLUIR",
                 entidade="Produto", entidade_id=pid)
     return redirect(com_query("/admin/catalogo", request))
-
-
-# ---- Clientes ---------------------------------------------------------------------
-
-_CAMPOS_CONTATO = ("organizacao", "razaoSocial", "cnpj", "responsavel", "email", "celular")
-
-
-def _valores_contato(c=None) -> dict:
-    if c is None:
-        return {"organizacao": None, "razaoSocial": "", "cnpj": "", "responsavel": "", "email": "", "celular": ""}
-    return {"organizacao": c.organizacao, "razaoSocial": c.razao_social or "", "cnpj": c.cnpj or "",
-            "responsavel": c.responsavel or "", "email": c.email or "", "celular": c.celular or ""}
-
-
-def _tela_contatos(request, editar=None, valores=None, **msg):
-    empresa = request.empresa
-    busca = (request.GET.get("q") or "").strip()[:80]
-    filtro = Q(empresa=empresa, ativo=True)
-    if busca:
-        filtro &= Q(organizacao__icontains=busca) | Q(cnpj__contains=busca) | Q(responsavel__icontains=busca)
-    contatos = Contato.objects.filter(filtro).annotate(n_propostas=Count("propostas")).order_by("organizacao")
-    atual = Contato.objects.filter(id=editar, empresa=empresa).first() if editar else None
-    u = request.usuario
-    pode_form = pode(u, "clientes", "editar") if atual else pode(u, "clientes", "criar")
-    return render(request, "painel/cadastros/contatos.html", {
-        "contatos": contatos,
-        "busca": busca,
-        "editar": editar,
-        "atual": atual,
-        "pode_form": pode_form,
-        "pode_editar": pode(u, "clientes", "editar"),
-        "pode_excluir": pode(u, "clientes", "excluir"),
-        "v": valores if valores is not None else _valores_contato(atual),
-        **msg,
-    })
-
-
-@exige_sessao("clientes")
-def contatos(request):
-    if request.method != "POST":
-        return _tela_contatos(request, editar=request.GET.get("editar"))
-    f = request.POST
-    cid = txt(f, "id", 40)
-    digitado = {k: txt(f, k, 1000) for k in _CAMPOS_CONTATO}
-
-    def erro(msg):
-        return _tela_contatos(request, editar=cid or None, valores=digitado, erro=msg)
-
-    if not pode_agir(request, "clientes", "editar" if cid else "criar"):
-        return erro(SEM_PERMISSAO)
-    if not txt(f, "organizacao"):
-        return erro("Informe a empresa do cliente.")
-    email = txt(f, "email", 160)
-    if email and not email_valido(email):
-        return erro("E-mail inválido.")
-    cnpj = txt(f, "cnpj", 20)
-    if cnpj and not cnpj_valido(cnpj):
-        return erro("CNPJ inválido.")
-    dados = {
-        "organizacao": txt(f, "organizacao", 160),
-        "razao_social": txt(f, "razaoSocial", 200) or None,
-        "cnpj": formatar_cnpj(cnpj) if cnpj else None,
-        "responsavel": txt(f, "responsavel", 120) or None,
-        "email": email or None,
-        "celular": txt(f, "celular", 20) or None,
-    }
-    empresa = request.empresa
-    if cid:
-        if not Contato.objects.filter(id=cid, empresa=empresa).update(**dados):
-            return erro("Cliente não encontrado.")
-    else:
-        Contato.objects.create(empresa=empresa, **dados)
-    auditar(request, usuario=request.usuario, empresa_id=empresa.id, acao="EDITAR" if cid else "CRIAR",
-            entidade="Contato", entidade_id=cid or None, descricao=dados["organizacao"])
-    if cid:
-        return redirect("/admin/contatos")
-    return _tela_contatos(request, ok="Cliente cadastrado.")
-
-
-@require_POST
-@exige_sessao("clientes", "excluir")
-def excluir_contato(request, cid):
-    # As propostas mantêm o nome do cliente; só perdem o vínculo com o cadastro
-    apagados, _ = Contato.objects.filter(id=cid, empresa=request.empresa).delete()
-    if apagados:
-        auditar(request, usuario=request.usuario, empresa_id=request.empresa.id, acao="EXCLUIR",
-                entidade="Contato", entidade_id=cid)
-    return redirect(com_query("/admin/contatos", request))

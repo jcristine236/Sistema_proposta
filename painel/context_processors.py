@@ -14,7 +14,8 @@ def _ativo(item, path: str) -> bool:
         return path == item.href
     if item.href == "/admin/propostas":
         return path == item.href or bool(_PROPOSTA_INTERNA.match(path))
-    return path.startswith(item.ativo_prefixo or item.href)
+    prefixo = item.ativo_prefixo or item.href
+    return path == prefixo or path.startswith(prefixo + "/")
 
 
 def _visivel(usuario, empresa, modulo, item) -> bool:
