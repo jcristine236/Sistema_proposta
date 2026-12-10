@@ -63,3 +63,30 @@ def publicar(evento: str, empresa, **dados) -> int:
             log.exception("Ouvinte %s.%s falhou no evento %s", ouvinte.modulo,
                           getattr(ouvinte.funcao, "__name__", "?"), evento)
     return ok
+
+
+# ---- Consultas entre módulos ---------------------------------------------------------
+# Leitura de dados de outro módulo sem importar models dele. O módulo dono registra um
+# fornecedor; quem consulta recebe [] se o módulo dono estiver desligado na empresa.
+#
+#     @fornecer("catalogo.produtos", modulo="propostas")
+#     def produtos(empresa): return [{"id": ..., "nome": ..., "preco": ..., "recorrencia": ...}]
+#
+#     consultar("catalogo.produtos", empresa)
+
+FORNECEDORES: dict[str, Ouvinte] = {}
+
+
+def fornecer(nome: str, modulo: str):
+    def decorador(funcao):
+        FORNECEDORES[nome] = Ouvinte(funcao, modulo)
+        return funcao
+
+    return decorador
+
+
+def consultar(nome: str, empresa, padrao=None, **parametros):
+    f = FORNECEDORES.get(nome)
+    if f is None or not ligado(empresa, f.modulo):
+        return [] if padrao is None else padrao
+    return f.funcao(empresa, **parametros)

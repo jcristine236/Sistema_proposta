@@ -28,7 +28,7 @@ button, input, select, textarea { font: inherit; }
 .lateral .marca { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
 .lateral .marca img { height: 34px; max-width: 150px; object-fit: contain; }
 .lateral .marca b { font-size: 18px; letter-spacing: .04em; }
-.lateral nav { display: grid; gap: 2px; }
+.lateral nav { display: grid; gap: 2px; overflow-y: auto; min-height: 0; flex: 1 1 auto; align-content: start; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; }
 .lateral nav .grupo { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.5); margin: 16px 10px 6px; }
 .lateral nav a { display: flex; align-items: center; gap: 10px; text-decoration: none; padding: 9px 10px; border-radius: 9px; color: rgba(255,255,255,.82); font-weight: 500; }
 .lateral nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
@@ -54,6 +54,7 @@ button, input, select, textarea { font: inherit; }
 .card h2 { font-size: 16px; margin-bottom: 14px; }
 .card + .card { margin-top: 16px; }
 .grade { display: grid; gap: 16px; }
+.grade > .card + .card { margin-top: 0; }
 .g2 { grid-template-columns: 1.25fr .9fr; }
 .g3 { grid-template-columns: repeat(3, 1fr); }
 .g4 { grid-template-columns: repeat(4, 1fr); }

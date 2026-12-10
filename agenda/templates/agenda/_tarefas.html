@@ -1,0 +1,23 @@
+{% comment %}Lista de tarefas abertas com concluir (+ próxima ação) e formulário de nova tarefa.
+Contexto: tarefas, voltar, vinculo (dict com modulo/registro_id/contato_id/pessoa_id), tipos_tarefa, hoje, amanha.{% endcomment %}
+{% for t in tarefas %}<div class="tarefa">
+  <div><b>{{ t.titulo }}</b><div class="quando{% if t.prazo < agora %} atrasada{% endif %}">{{ t.get_tipo_display }} · {% if t.dia_todo %}{{ t.prazo|data_br }}{% else %}{{ t.prazo|data_hora_br }}{% endif %}{% if t.responsavel_id != usuario.id %} · {{ t.responsavel.nome }}{% endif %}</div>{% if t.notas %}<div class="muted" style="font-size:12.5px">{{ t.notas }}</div>{% endif %}</div>
+  <details><summary class="btn claro pequeno">Concluir</summary>
+    <form method="post" action="/admin/agenda/tarefas/{{ t.id }}/concluir" class="card" style="position:absolute;right:30px;z-index:5;width:340px;margin-top:6px;box-shadow:0 12px 30px rgba(15,23,42,.15)">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}">
+      {% for k, v in vinculo.items %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+      <div class="campo"><label>Como foi?</label><input name="resultado" placeholder="Ex.: pediu retorno na sexta"></div>
+      <div class="secao-form" style="margin-top:4px">Qual a próxima ação?</div>
+      <div class="campo"><input name="titulo_prox" placeholder="Ex.: Ligar para confirmar proposta" aria-label="Próxima ação"></div>
+      <div class="linha2"><div class="campo"><input type="date" name="data_prox" value="{{ amanha|date:'Y-m-d' }}" aria-label="Data"></div><div class="campo"><input type="time" name="hora_prox" aria-label="Hora"></div></div>
+      <input type="hidden" name="tipo_prox" value="{{ t.tipo }}">
+      <div class="acoes-linha"><button class="btn pequeno">Concluir</button><button class="btn claro pequeno" name="sem_proxima" value="1">Concluir sem próxima</button></div>
+    </form></details>
+  <form method="post" action="/admin/agenda/tarefas/{{ t.id }}/adiar">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}"><button class="btn claro pequeno" title="Adiar para amanhã">+1 dia</button></form>
+</div>{% empty %}<div class="muted" style="font-size:13px;padding:4px 0 8px">Nenhuma tarefa aberta.</div>{% endfor %}
+<form method="post" action="/admin/agenda/tarefas" class="form-linha" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}">
+  {% for k, v in vinculo.items %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <input name="titulo" placeholder="Nova tarefa: ligar, mandar WhatsApp..." required aria-label="Nova tarefa">
+  <input type="date" name="data" value="{{ hoje|date:'Y-m-d' }}" required aria-label="Data">
+  <select name="tipo" aria-label="Tipo">{% for k, n in tipos_tarefa %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+  <button class="btn claro pequeno">Adicionar</button>
+</form>

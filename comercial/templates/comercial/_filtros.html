@@ -1,0 +1,9 @@
+<div class="filtros">
+  <div class="chips-filtro">{% for k, rot in rotulos_filtro.items %}<a href="?{% if filtros.filtro != k %}filtro={{ k }}{% endif %}{% if filtros.q %}&q={{ filtros.q|urlencode }}{% endif %}{% if filtros.responsavel %}&responsavel={{ filtros.responsavel }}{% endif %}{% if extra %}&{{ extra }}{% endif %}" class="{% if filtros.filtro == k %}on{% endif %}">{{ rot }}</a>{% endfor %}</div>
+  <form class="filtros" style="margin:0">{% if filtros.filtro %}<input type="hidden" name="filtro" value="{{ filtros.filtro }}">{% endif %}{% for k, v in ocultos %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input name="q" value="{{ filtros.q }}" placeholder="Buscar negócio ou cliente" class="input-inline" style="width:220px" aria-label="Buscar">
+    <select name="responsavel" aria-label="Responsável"><option value="">Todos os responsáveis</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == filtros.responsavel %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select>
+    {% if etiquetas %}<select name="etiqueta" aria-label="Etiqueta"><option value="">Todas as etiquetas</option>{% for e in etiquetas %}<option value="{{ e.id }}"{% if e.id == filtros.etiqueta %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select>{% endif %}
+    <button class="btn claro pequeno">Filtrar</button>
+  </form>
+</div>

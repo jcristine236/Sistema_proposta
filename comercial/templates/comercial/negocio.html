@@ -1,0 +1,90 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo">
+  <div>
+    <a href="/admin/comercial/funis/{{ n.funil_id }}" class="muted">← {{ n.funil.nome }}</a>
+    <h1 style="margin-top:6px">{{ n.titulo }}</h1>
+    <p>{% if n.contato %}<a href="/admin/contatos/empresas/{{ n.contato.id }}">{{ n.contato.organizacao }}</a>{% endif %}{% if n.contato and n.pessoa %} · {% endif %}{% if n.pessoa %}<a href="/admin/contatos/pessoas/{{ n.pessoa.id }}">{{ n.pessoa.nome }}</a>{% endif %}{% if n.contato or n.pessoa %} · {% endif %}{{ n.responsavel.nome }} · criado em {{ n.criado_em|data_br }}</p>
+    {% include "contatos/_etqs.html" with lista=n.etiquetas.all %}
+  </div>
+  <div class="acoes-linha">
+    {% if n.status == "ganho" %}<span class="selo ganho" style="font-size:13px;padding:6px 14px">Ganho em {{ n.fechado_em|data_br }}</span>{% elif n.status == "perdido" %}<span class="selo perdido" style="font-size:13px;padding:6px 14px">Perdido: {{ n.motivo_perda }}</span>{% endif %}
+    {% if pode_proposta %}<a class="btn claro" href="{{ url }}/proposta">Gerar proposta</a>{% endif %}
+    {% if pode_editar %}{% if n.status == "aberto" %}
+      {% for e in etapas %}{% if e.tipo == "ganho" %}<form method="post" action="{{ url }}/etapa">{% csrf_token %}<input type="hidden" name="etapa" value="{{ e.id }}"><button class="btn" style="background:#16a34a;border-color:#16a34a">Ganho</button></form>{% endif %}{% endfor %}
+      <details style="position:relative"><summary class="btn claro">Perdido</summary>
+        <form method="post" action="{{ url }}/etapa" class="card" style="position:absolute;right:0;z-index:5;width:300px;margin-top:6px;box-shadow:0 12px 30px rgba(15,23,42,.15)">{% csrf_token %}
+          {% for e in etapas %}{% if e.tipo == "perdido" %}<input type="hidden" name="etapa" value="{{ e.id }}">{% endif %}{% endfor %}
+          <div class="campo"><label>Motivo</label><select name="motivo" required>{% for m in motivos %}<option>{{ m.nome }}</option>{% endfor %}</select></div>
+          <div class="campo"><label>Detalhe</label><input name="detalhe"></div>
+          <button class="btn pequeno">Marcar como perdido</button></form></details>
+    {% else %}<form method="post" action="{{ url }}/reabrir">{% csrf_token %}<button class="btn claro">Reabrir</button></form>{% endif %}{% endif %}
+    {% if pode_excluir %}<form method="post" action="{{ url }}/excluir">{% csrf_token %}<button class="btn claro" data-confirmar="Excluir este negócio?">Excluir</button></form>{% endif %}
+  </div>
+</div>
+<div class="etapas-barra">{% for e in etapas %}{% if e.tipo == "aberta" %}<form method="post" action="{{ url }}/etapa" style="--cor:{{ e.cor }}">{% csrf_token %}<input type="hidden" name="etapa" value="{{ e.id }}"><button title="{{ e.nome }} · {{ e.probabilidade }}%" class="{% if e.id == n.etapa_id %}atual{% elif e.ordem < n.etapa.ordem %}feita{% endif %}"{% if not pode_editar or e.id == n.etapa_id %} disabled{% endif %}>{{ e.nome }}</button></form>{% endif %}{% endfor %}</div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}{% if aviso %}<div class="alerta erro">{{ aviso }}</div>{% endif %}
+{% if esfriando %}<div class="alerta aviso">Este negócio está esfriando: sem atividade há mais de {{ n.etapa.dias_esfriar }} dia(s) nesta etapa.</div>{% endif %}
+{% if sem_acao %}<div class="alerta aviso">Sem próxima ação. Agende uma tarefa para não perder o fio.</div>{% endif %}
+<div class="perfil">
+  <div>
+    <div class="card"><h2>Dados do negócio</h2>
+      <form method="post">{% csrf_token %}<fieldset style="border:0;padding:0;margin:0"{% if not pode_editar %} disabled{% endif %}>
+        <div class="campo"><label>Título</label><input name="titulo" value="{{ n.titulo }}" required></div>
+        <div class="linha2"><div class="campo"><label>Empresa cliente</label><select name="contato_id"><option value="">—</option>{% for c in contatos %}<option value="{{ c.id }}"{% if c.id == n.contato_id %} selected{% endif %}>{{ c.organizacao }}</option>{% endfor %}</select></div>
+          <div class="campo"><label>Pessoa de contato</label><select name="pessoa_id"><option value="">—</option>{% for p in pessoas %}<option value="{{ p.id }}"{% if p.id == n.pessoa_id %} selected{% endif %}>{{ p.nome }}{% if p.organizacao %} ({{ p.organizacao.organizacao }}){% endif %}</option>{% endfor %}</select></div></div>
+        <div class="linha2"><div class="campo"><label>Valor mensal (R$)</label><input name="valor_mensal" value="{{ n.valor_mensal|numero_br }}" inputmode="decimal"{% if itens %} readonly title="Soma dos itens"{% endif %}></div><div class="campo"><label>Valor único (R$)</label><input name="valor_unico" value="{{ n.valor_unico|numero_br }}" inputmode="decimal"{% if itens %} readonly title="Soma dos itens"{% endif %}></div></div>
+        <div class="linha3"><div class="campo"><label>Responsável</label><select name="responsavel">{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == n.responsavel_id %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}{% if n.responsavel.super_admin %}<option value="{{ n.responsavel_id }}" selected>{{ n.responsavel.nome }}</option>{% endif %}</select></div>
+          <div class="campo"><label>Previsão de fechamento</label><input type="date" name="previsao_fechamento" value="{{ n.previsao_fechamento|date:'Y-m-d' }}"></div>
+          <div class="campo"><label>Origem</label><input name="origem" value="{{ n.origem|default_if_none:'' }}" list="origens"><datalist id="origens"><option>Indicação</option><option>Site</option><option>Instagram</option><option>Google</option><option>WhatsApp</option><option>Evento</option><option>Prospecção</option></datalist></div></div>
+        {% if campos_extras %}<div class="secao-form">Campos deste funil</div>{% for x in campos_extras %}{% include "contatos/_campo_extra.html" %}{% endfor %}{% endif %}
+        {% if etiquetas %}<div class="campo"><label>Etiquetas</label><div class="etq-escolha">{% for e in etiquetas %}<label><input type="checkbox" name="etiquetas" value="{{ e.id }}"{% if e.id in marcadas %} checked{% endif %}><span class="etq" style="background:{{ e.cor }};color:#fff">{{ e.nome }}</span></label>{% endfor %}</div></div>{% endif %}
+        {% if pode_editar %}<button class="btn destaque">Salvar</button>{% endif %}
+      </fieldset></form>
+    </div>
+    <div class="card" id="itens"><h2>Produtos e serviços</h2>
+      {% if itens %}<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Item</th><th>Qtd.</th><th>Preço</th><th>Desc.</th><th>Total</th><th></th></tr></thead><tbody>
+      {% for i in itens %}<tr><td><b>{{ i.nome }}</b><div class="muted" style="font-size:12px">{{ i.get_recorrencia_display }}</div></td><td>{{ i.quantidade|numero_br }}</td><td>{{ i.preco|brl }}</td><td>{% if i.desconto_pct %}{{ i.desconto_pct|numero_br }}%{% else %}—{% endif %}</td><td><b>{{ i.total|brl }}</b></td>
+        <td>{% if pode_editar %}<form method="post" action="{{ url }}/item/{{ i.id }}/excluir">{% csrf_token %}<button class="btn claro pequeno" aria-label="Remover {{ i.nome }}">×</button></form>{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>{% else %}<p class="muted" style="font-size:13px">Adicione itens para o valor do negócio ser calculado sozinho.</p>{% endif %}
+      {% if pode_editar %}<form method="post" action="{{ url }}/item" class="form-itens">{% csrf_token %}
+        <div class="linha-nome">{% if produtos %}<select name="produto_id" aria-label="Produto do catálogo"><option value="">Item avulso…</option>{% for p in produtos %}<option value="{{ p.id }}">{{ p.nome }} ({{ p.preco|brl }})</option>{% endfor %}</select>{% endif %}
+        <input name="nome" placeholder="{% if produtos %}ou nome do item avulso{% else %}Nome do item{% endif %}" aria-label="Nome do item"></div>
+        <div class="linha-valores"><input name="quantidade" value="1" inputmode="decimal" aria-label="Quantidade" title="Quantidade">
+        <input name="preco" placeholder="Preço" inputmode="decimal" aria-label="Preço">
+        <input name="desconto" placeholder="Desc. %" inputmode="decimal" aria-label="Desconto %">
+        <select name="recorrencia" aria-label="Recorrência"><option value="">Do catálogo</option><option value="MENSAL">Mensal</option><option value="UNICO">Único</option></select>
+        <button class="btn claro pequeno">Adicionar</button></div></form>{% endif %}
+    </div>
+    <div class="card"><h2>Histórico de etapas</h2>
+      <div class="linha-tempo"><div><span class="muted">{{ n.criado_em|data_hora_br }}</span><span>Criado</span></div>{% for m in mudancas %}<div><span class="muted">{{ m.em|data_hora_br }}</span><span>{{ m.de_nome }} → <b>{{ m.para_nome }}</b>{% if m.segundos_na_anterior %} <span class="muted">({{ m.segundos_na_anterior|duracao }} na anterior)</span>{% endif %}{% if m.usuario %} · {{ m.usuario.nome }}{% endif %}</span></div>{% endfor %}</div>
+    </div>
+  </div>
+  <div>
+    <div class="card" id="tarefas"><h2>Próximas ações</h2>
+      {% include "agenda/_tarefas.html" with tarefas=tarefas_abertas voltar=url vinculo=vinculo %}
+      {% if tarefas_feitas %}<details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:13px">Concluídas ({{ tarefas_feitas|length }})</summary>{% for t in tarefas_feitas %}<div class="tarefa"><div><s>{{ t.titulo }}</s><div class="quando">{{ t.concluida_em|data_hora_br }}{% if t.resultado %} · {{ t.resultado }}{% endif %}</div></div></div>{% endfor %}</details>{% endif %}
+    </div>
+    <div class="card"><h2>Compromissos</h2>
+      {% for c in compromissos %}<div class="tarefa"><div><b>{{ c.titulo }}</b><div class="quando">{{ c.get_tipo_display }} · {{ c.inicio|data_hora_br }} · {{ c.duracao_min }} min{% if c.local %} · {{ c.local }}{% endif %}</div>{% if c.link %}<a href="{{ c.link }}" target="_blank" rel="noopener noreferrer" style="font-size:12.5px">Entrar na reunião</a>{% endif %}</div>
+        <form method="post" action="/admin/agenda/compromissos/{{ c.id }}/cancelar" style="margin-left:auto">{% csrf_token %}<input type="hidden" name="voltar" value="{{ url }}"><button class="btn claro pequeno" data-confirmar="Cancelar este compromisso?">Cancelar</button></form></div>
+      {% empty %}<div class="muted" style="font-size:13px">Nenhum compromisso marcado.</div>{% endfor %}
+      <details style="margin-top:10px"><summary class="btn claro pequeno">+ Agendar</summary>
+        <form method="post" action="/admin/agenda/compromissos" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="voltar" value="{{ url }}">{% for k, v in vinculo.items %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+          <div class="campo"><label>Assunto</label><input name="titulo" value="Reunião: {{ n.titulo }}" required></div>
+          <div class="linha3"><div class="campo"><label>Data</label><input type="date" name="data" value="{{ amanha|date:'Y-m-d' }}" required></div><div class="campo"><label>Hora</label><input type="time" name="hora" value="10:00" required></div><div class="campo"><label>Duração (min)</label><input name="duracao" value="60" inputmode="numeric"></div></div>
+          <div class="linha2"><div class="campo"><label>Tipo</label><select name="tipo">{% for k, nome in tipos_compromisso %}<option value="{{ k }}">{{ nome }}</option>{% endfor %}</select></div><div class="campo"><label>Local ou link</label><input name="local" placeholder="Endereço"><input name="link" placeholder="Link da reunião online" style="margin-top:6px"></div></div>
+          <button class="btn pequeno">Agendar</button></form></details>
+    </div>
+    <div class="card" id="linha-do-tempo"><h2>Linha do tempo</h2>
+      <form method="post" action="{{ url }}/nota" class="nota-form" style="margin-bottom:14px">{% csrf_token %}<textarea name="texto" placeholder="Nota sobre o negócio..." required></textarea><div style="text-align:right;margin-top:6px"><button class="btn pequeno">Salvar nota</button></div></form>
+      {% if atividades %}<ul class="tl">{% for a in atividades %}<li class="{{ a.tipo }}"><div class="quando">{{ a.criado_em|data_hora_br }}{% if a.autor %} · {{ a.autor.nome }}{% endif %}</div><div><b>{{ a.titulo }}</b></div>{% if a.texto %}<div class="texto">{{ a.texto }}</div>{% endif %}</li>{% endfor %}</ul>{% else %}<div class="vazio">Nada ainda.</div>{% endif %}
+    </div>
+    <div class="card" id="anexos"><h2>Anexos</h2>
+      {% for a in anexos %}<div class="anexo"><span><a href="/admin/contatos/anexos/{{ a.id }}">{{ a.nome }}</a> <span class="muted" style="font-size:12px">· {{ a.tamanho|filesizeformat }}</span></span></div>{% empty %}<div class="muted" style="font-size:13px">Nenhum anexo.</div>{% endfor %}
+      {% if pode_editar %}<form method="post" action="{{ url }}/anexo" enctype="multipart/form-data" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap" data-enviando="Enviando...">{% csrf_token %}<input type="file" name="arquivo" required aria-label="Arquivo"><button class="btn claro pequeno">Anexar</button></form>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

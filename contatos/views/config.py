@@ -27,7 +27,7 @@ def _tela(request, **msg):
         "grupos": [{"entidade": e, "nome": n, "campos": [c for c in campos if c.entidade == e]} for e, n in ENTIDADES],
         "tipos": TipoCampo.choices,
         "etiquetas": Etiqueta.objects.filter(empresa=empresa).annotate(
-            n=Count("contatos", distinct=True) + Count("pessoas", distinct=True)),
+            n=Count("contatos", distinct=True) + Count("pessoas", distinct=True)).order_by("nome"),
         "cores": CORES,
         **msg,
     })

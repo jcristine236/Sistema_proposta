@@ -17,14 +17,15 @@ class CascaTest(Base):
         self.login(email="vend@x.com")
         menu = rotulos_menu(self.client.get("/admin").content.decode())
         self.assertEqual(
-            menu, ["Painel", "Propostas", "Nova proposta", "Modelos", "Produtos e planos", "Contatos", "Minha conta"]
+            menu, ["Meu dia", "Painel", "Funis", "Negócios", "Relatórios", "Propostas", "Nova proposta", "Modelos",
+                   "Produtos e planos", "Contatos", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):
         self.login()
         html = self.client.get("/admin").content.decode()
         self.assertIn("Empresas", rotulos_menu(html))
-        self.assertEqual(re.findall(r'<div class="grupo">([^<]+)</div>', html), ["Propostas", "Cadastros", "Configurações"])
+        self.assertEqual(re.findall(r'<div class="grupo">([^<]+)</div>', html), ["Comercial", "Propostas", "Cadastros", "Configurações"])
 
     def test_menu_com_troca_de_senha_so_mostra_conta(self):
         Usuario.objects.filter(pk=self.admin.pk).update(trocar_senha=True)

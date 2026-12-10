@@ -1,0 +1,19 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Negócios</h1><p>{{ totais.n }} negócio(s) · {{ totais.mensal|default:0|brl }}/mês · {{ totais.unico|default:0|brl }} único</p></div>
+  <a class="btn claro pequeno" href="?{{ query }}{% if query %}&{% endif %}formato=csv">Exportar (Excel/CSV)</a></div>
+<form class="filtros"><select name="funil" aria-label="Funil"><option value="">Todos os funis</option>{% for f in funis %}<option value="{{ f.id }}"{% if f.id == fid %} selected{% endif %}>{{ f.nome }}</option>{% endfor %}</select>
+  <select name="status" aria-label="Situação">{% for k, n in status_opcoes %}<option value="{{ k }}"{% if k == status %} selected{% endif %}>{{ n }}</option>{% endfor %}<option value="todos"{% if status == "todos" %} selected{% endif %}>Todos</option></select>
+  <select name="ordem" aria-label="Ordenar"><option value="atividade"{% if ordem == "atividade" %} selected{% endif %}>Última atividade</option><option value="valor"{% if ordem == "valor" %} selected{% endif %}>Maior valor</option><option value="criado"{% if ordem == "criado" %} selected{% endif %}>Mais recentes</option><option value="previsao"{% if ordem == "previsao" %} selected{% endif %}>Previsão de fechamento</option><option value="titulo"{% if ordem == "titulo" %} selected{% endif %}>Título</option></select>
+  <input name="q" value="{{ filtros.q }}" placeholder="Buscar" class="input-inline" aria-label="Buscar">
+  <select name="responsavel" aria-label="Responsável"><option value="">Todos os responsáveis</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == filtros.responsavel %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select>
+  <select name="filtro" aria-label="Filtro rápido"><option value="">Sem filtro rápido</option>{% for k, n in rotulos_filtro.items %}<option value="{{ k }}"{% if k == filtros.filtro %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+  <button class="btn claro pequeno">Filtrar</button></form>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Negócio</th><th>Funil · etapa</th><th>Valor</th><th>Responsável</th><th>Previsão</th><th>Última atividade</th></tr></thead><tbody>
+{% for n in negocios %}<tr><td><a href="/admin/comercial/negocios/{{ n.id }}">{{ n.titulo }}</a><div class="muted" style="font-size:12.5px">{% if n.contato %}{{ n.contato.organizacao }}{% endif %}{% if n.contato and n.pessoa %} · {% endif %}{% if n.pessoa %}{{ n.pessoa.nome }}{% endif %}</div></td>
+  <td><span class="etq" style="background:{{ n.etapa.cor }}">{{ n.etapa.nome }}</span><div class="muted" style="font-size:12px">{{ n.funil.nome }}</div></td>
+  <td style="font-size:13px">{% if n.valor_mensal %}{{ n.valor_mensal|brl }}/mês{% endif %}{% if n.valor_unico %}<div>{{ n.valor_unico|brl }} único</div>{% endif %}{% if not n.valor_mensal and not n.valor_unico %}<span class="muted">—</span>{% endif %}</td>
+  <td>{{ n.responsavel.nome }}</td><td class="muted">{{ n.previsao_fechamento|date:"d/m/Y"|default:"—" }}</td><td class="muted">{{ n.ultima_atividade_em|data_br }}</td></tr>
+{% empty %}<tr><td colspan="6" class="vazio">Nenhum negócio encontrado.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

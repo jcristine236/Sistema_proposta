@@ -9,3 +9,4 @@ class PropostasConfig(AppConfig):
         from nucleo.modulos import registrar_de
 
         registrar_de(self.name)
+        from propostas import ouvintes  # noqa: F401

@@ -17,16 +17,21 @@ DIAS_LIXEIRA = 30
 
 
 def registrar_atividade(empresa, *, titulo: str, contato_id=None, pessoa_id=None, texto: str = "",
-                        tipo: str = "nota", modulo: str = "contatos", link: str | None = None, autor=None):
-    """Acrescenta um item à linha do tempo. Ignora silenciosamente ids que não são da empresa."""
+                        tipo: str = "nota", modulo: str = "contatos", link: str | None = None, autor=None,
+                        registro_id: str | None = None):
+    """Acrescenta um item à linha do tempo do contato (e do registro do módulo, se houver).
+
+    Ignora silenciosamente ids que não são da empresa.
+    """
     contato = Contato.objects.filter(id=contato_id, empresa=empresa).first() if contato_id else None
     pessoa = Pessoa.objects.filter(id=pessoa_id, empresa=empresa).first() if pessoa_id else None
-    if contato is None and pessoa is None:
+    if contato is None and pessoa is None and not registro_id:
         return None
-    if contato is None and pessoa.organizacao_id:
+    if contato is None and pessoa is not None and pessoa.organizacao_id:
         contato = pessoa.organizacao
     return Atividade.objects.create(empresa=empresa, contato=contato, pessoa=pessoa, titulo=titulo[:200],
-                                    texto=texto, tipo=tipo, modulo=modulo, link=link, autor=autor)
+                                    texto=texto, tipo=tipo, modulo=modulo, link=link, autor=autor,
+                                    registro_id=registro_id)
 
 
 def celular_digitos():
@@ -110,8 +115,9 @@ def mesclar(principal, outros: list) -> None:
     principal.save()
     ids = [o.id for o in outros]
     tipo = "pessoa" if pessoa else "contato"
-    type(principal).objects.filter(id__in=ids).delete()
+    # Avisa antes de apagar: os outros módulos ainda encontram os ids antigos
     publicar("contatos.mesclado", principal.empresa, tipo=tipo, principal_id=principal.id, mesclados=ids)
+    type(principal).objects.filter(id__in=ids).delete()
 
 
 def mover_para_lixeira(registro) -> None:
@@ -161,3 +167,25 @@ def exportar(registro) -> dict:
                             for a in registro.atividades.all()]
     base["anexos"] = [a.nome for a in registro.anexos.all()]
     return base
+
+
+MAX_ANEXO = 15 * 1024 * 1024
+
+
+def salvar_anexo(empresa, arq, autor, **alvo):
+    """Grava o arquivo na pasta privada de anexos. `alvo`: contato, pessoa ou modulo + registro_id."""
+    import re as _re
+    import secrets
+
+    from django.conf import settings
+
+    pasta = settings.UPLOAD_DIR / "anexos"
+    pasta.mkdir(parents=True, exist_ok=True)
+    nome_arquivo = secrets.token_hex(16)
+    with open(pasta / nome_arquivo, "xb") as saida:
+        for pedaco in arq.chunks():
+            saida.write(pedaco)
+    nome = _re.sub(r"[\x00-\x1f/\\]", "_", arq.name or "arquivo")[:200]
+    return Anexo.objects.create(empresa=empresa, arquivo=nome_arquivo, nome=nome,
+                                mime=(arq.content_type or "application/octet-stream")[:100], tamanho=arq.size,
+                                autor=autor, **alvo)

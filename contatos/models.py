@@ -162,6 +162,8 @@ class Atividade(models.Model):
     pessoa = models.ForeignKey(Pessoa, null=True, blank=True, on_delete=models.CASCADE, related_name="atividades")
     tipo = models.CharField(max_length=30, default="nota")  # nota, proposta, negocio, tarefa, whatsapp...
     modulo = models.CharField(max_length=30, default="contatos")
+    # Registro do módulo a que o item pertence (ex.: id do negócio no Comercial)
+    registro_id = _ref()
     titulo = models.CharField(max_length=200)
     texto = models.TextField(blank=True, default="")
     link = models.CharField(max_length=200, null=True, blank=True)
@@ -170,7 +172,7 @@ class Atividade(models.Model):
 
     class Meta:
         ordering = ["-criado_em"]
-        constraints = [models.CheckConstraint(condition=Q(contato__isnull=False) | Q(pessoa__isnull=False),
+        constraints = [models.CheckConstraint(condition=Q(contato__isnull=False) | Q(pessoa__isnull=False) | Q(registro_id__isnull=False),
                                               name="atividade_tem_alvo")]
 
 

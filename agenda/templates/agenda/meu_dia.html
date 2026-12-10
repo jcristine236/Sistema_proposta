@@ -1,0 +1,31 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Meu dia</h1><p>{{ hoje|date:"l, d \d\e F" }} · {{ feitas_hoje }} tarefa(s) concluída(s) hoje</p></div>
+  <div style="min-width:220px"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span class="muted">Progresso de hoje</span><b>{{ progresso }}%</b></div><div class="barra" style="margin-top:4px"><i style="width:{{ progresso }}%"></i></div></div></div>
+{% if request.GET.aviso %}<div class="alerta erro">{{ request.GET.aviso|truncatechars:200 }}</div>{% endif %}
+<div class="perfil">
+  <div>
+    <div class="card"><h2>Tarefas de hoje{% if atrasadas %} <span class="selo atraso" style="vertical-align:middle">{{ atrasadas|length }} atrasada(s)</span>{% endif %}</h2>
+      {% include "agenda/_meu_dia_tarefas.html" with tarefas=atrasadas %}
+      {% include "agenda/_meu_dia_tarefas.html" with tarefas=de_hoje %}
+      {% if not atrasadas and not de_hoje %}<div class="vazio" style="padding:18px">Nada pendente para hoje. 🎯</div>{% endif %}
+      <form method="post" action="/admin/agenda/tarefas" class="form-linha" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}">
+        <input name="titulo" placeholder="Nova tarefa para mim" required aria-label="Nova tarefa">
+        <input type="date" name="data" value="{{ hoje|date:'Y-m-d' }}" required aria-label="Data">
+        <select name="tipo" aria-label="Tipo">{% for k, n in tipos_tarefa %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+        <button class="btn claro pequeno">Adicionar</button></form>
+    </div>
+    {% if proximas %}<div class="card"><h2>Próximos 7 dias</h2>{% for t in proximas %}<div class="tarefa"><div><b>{{ t.titulo }}</b><div class="quando">{{ t.get_tipo_display }} · {% if t.dia_todo %}{{ t.prazo|data_br }}{% else %}{{ t.prazo|data_hora_br }}{% endif %}{% if t.reg.titulo %} · <a href="{{ t.reg.link }}">{{ t.reg.titulo }}</a>{% elif t.contato %} · {{ t.contato.organizacao }}{% endif %}</div></div></div>{% endfor %}</div>{% endif %}
+  </div>
+  <div>
+    <div class="card"><h2>Agenda de hoje</h2>
+      {% for c in compromissos %}<div class="tarefa"><div class="mono" style="min-width:48px;font-weight:700">{{ c.inicio|time:"H:i" }}</div><div><b>{{ c.titulo }}</b><div class="quando">{{ c.get_tipo_display }} · {{ c.duracao_min }} min{% if c.local %} · {{ c.local }}{% endif %}{% if c.reg.titulo %} · <a href="{{ c.reg.link }}">{{ c.reg.titulo }}</a>{% endif %}</div>{% if c.link %}<a href="{{ c.link }}" target="_blank" rel="noopener noreferrer" style="font-size:12.5px">Entrar na reunião</a>{% endif %}</div></div>
+      {% empty %}<div class="muted" style="font-size:13px">Nenhum compromisso hoje.</div>{% endfor %}
+    </div>
+    {% if sinais %}<div class="card"><h2>Sinais quentes</h2><div class="mini-lista">{% for s in sinais %}<a href="{{ s.link }}"><span><b>{{ s.texto }}</b> <span class="mono muted">{{ s.codigo }}</span></span><span class="muted" style="font-size:12px">{{ s.quando|data_hora_br }}</span></a>{% endfor %}</div></div>{% endif %}
+    {% if esfriando %}<div class="card"><h2>Esfriando</h2><div class="mini-lista">{% for n in esfriando %}<a href="/admin/comercial/negocios/{{ n.id }}"><span><b>{{ n.titulo }}</b>{% if n.contato %} <span class="muted">· {{ n.contato.organizacao }}</span>{% endif %}</span><span class="etq" style="background:{{ n.etapa.cor }}">{{ n.etapa.nome }}</span></a>{% endfor %}</div></div>{% endif %}
+    {% if sem_acao %}<div class="card"><h2>Sem próxima ação</h2><div class="mini-lista">{% for n in sem_acao %}<a href="/admin/comercial/negocios/{{ n.id }}#tarefas"><span><b>{{ n.titulo }}</b>{% if n.contato %} <span class="muted">· {{ n.contato.organizacao }}</span>{% endif %}</span><span class="muted" style="font-size:12px">desde {{ n.ultima_atividade_em|data_br }}</span></a>{% endfor %}</div></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

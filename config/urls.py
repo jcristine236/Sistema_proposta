@@ -4,5 +4,7 @@ urlpatterns = [
     path("", include("publico.urls")),
     path("", include("painel.urls")),
     path("", include("contatos.urls")),
+    path("", include("agenda.urls")),
+    path("", include("comercial.urls")),
     path("", include("propostas.urls")),
 ]

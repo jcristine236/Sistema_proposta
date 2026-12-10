@@ -1,0 +1,14 @@
+{% for t in tarefas %}<div class="tarefa">
+  <div><b>{{ t.titulo }}</b><div class="quando{% if t.prazo < agora %} atrasada{% endif %}">{{ t.get_tipo_display }} · {% if t.dia_todo %}{{ t.prazo|data_br }}{% else %}{{ t.prazo|data_hora_br }}{% endif %}{% if t.reg.titulo %} · <a href="{{ t.reg.link }}">{{ t.reg.titulo }}</a>{% elif t.pessoa %} · <a href="/admin/contatos/pessoas/{{ t.pessoa.id }}">{{ t.pessoa.nome }}</a>{% elif t.contato %} · <a href="/admin/contatos/empresas/{{ t.contato.id }}">{{ t.contato.organizacao }}</a>{% endif %}</div></div>
+  <details><summary class="btn claro pequeno">Concluir</summary>
+    <form method="post" action="/admin/agenda/tarefas/{{ t.id }}/concluir" class="card" style="position:absolute;right:30px;z-index:5;width:340px;margin-top:6px;box-shadow:0 12px 30px rgba(15,23,42,.15)">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}">
+      {% if t.modulo %}<input type="hidden" name="modulo" value="{{ t.modulo }}"><input type="hidden" name="registro_id" value="{{ t.registro_id }}">{% endif %}{% if t.contato_id %}<input type="hidden" name="contato_id" value="{{ t.contato_id }}">{% endif %}{% if t.pessoa_id %}<input type="hidden" name="pessoa_id" value="{{ t.pessoa_id }}">{% endif %}
+      <div class="campo"><label>Como foi?</label><input name="resultado" placeholder="Ex.: pediu retorno na sexta"></div>
+      <div class="secao-form" style="margin-top:4px">Qual a próxima ação?</div>
+      <div class="campo"><input name="titulo_prox" placeholder="Ex.: Enviar proposta" aria-label="Próxima ação"></div>
+      <div class="linha2"><div class="campo"><input type="date" name="data_prox" value="{{ amanha|date:'Y-m-d' }}" aria-label="Data"></div><div class="campo"><input type="time" name="hora_prox" aria-label="Hora"></div></div>
+      <input type="hidden" name="tipo_prox" value="{{ t.tipo }}">
+      <div class="acoes-linha"><button class="btn pequeno">Concluir</button><button class="btn claro pequeno" name="sem_proxima" value="1">Concluir sem próxima</button></div>
+    </form></details>
+  <form method="post" action="/admin/agenda/tarefas/{{ t.id }}/adiar">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}"><button class="btn claro pequeno" title="Adiar para amanhã">+1 dia</button></form>
+</div>{% endfor %}

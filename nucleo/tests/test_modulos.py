@@ -18,11 +18,14 @@ class RegistroTest(Base):
         self.assertIn("propostas", REGISTRO)
         self.assertFalse(REGISTRO["plataforma"].contratavel)
         self.assertIn("propostas", [m.chave for m in contrataveis()])
-        self.assertEqual(list(MODULOS)[:4], ["painel", "propostas", "modelos", "catalogo"])
+        chaves = list(MODULOS)
+        i = chaves.index("painel")
+        self.assertEqual(chaves[i:i + 4], ["painel", "propostas", "modelos", "catalogo"])
+        self.assertLess(chaves.index("negocios"), i)
         self.assertTrue(MODULOS["propostas"]["escopo"])
 
     def test_empresa_nova_ja_tem_propostas(self):
-        self.assertEqual(self.caddi.modulos, ["propostas"])
+        self.assertEqual(self.caddi.modulos, ["propostas", "comercial"])
         self.assertTrue(ligado(self.caddi, "propostas"))
         self.assertTrue(ligado(self.caddi, "plataforma"))
         self.assertFalse(ligado(self.caddi, "nao-existe"))
@@ -38,11 +41,12 @@ class ModuloDesligadoTest(Base):
 
     def test_menu_esconde_o_modulo(self):
         menu = rotulos_menu(self.client.get("/admin/contatos").content.decode())
-        self.assertEqual(menu, ["Contatos", "Minha conta"])
+        self.assertEqual(menu, ["Meu dia", "Contatos", "Minha conta"])
 
     def test_rotas_do_modulo_bloqueadas(self):
         self.assertRedirects(self.client.get("/admin/propostas"), "/admin/sem-permissao", fetch_redirect_response=False)
-        self.assertRedirects(self.client.get("/admin"), "/admin/contatos", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/admin"), "/admin/meu-dia", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/admin/comercial"), "/admin/sem-permissao", fetch_redirect_response=False)
 
     def test_dados_continuam_la(self):
         criar_proposta()

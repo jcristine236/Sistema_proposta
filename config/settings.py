@@ -75,6 +75,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "nucleo",
     "contatos",
+    "agenda",
+    "comercial",
     "propostas",
     "painel",
     "publico",

@@ -1,0 +1,47 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div>{% if atual %}<a href="/admin/comercial/funis/{{ atual.id }}" class="muted">← Voltar ao funil</a>{% endif %}<h1 style="margin-top:6px">Configurar funis</h1><p>Cada empresa tem os seus funis. Defina as etapas, a cor de cada uma, a chance de fechamento e quando o negócio começa a esfriar.</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+<div class="grade" style="grid-template-columns:280px 1fr;align-items:start">
+  <div>
+    <div class="card"><h2>Funis</h2>
+      {% for f in funis %}<div class="anexo"><a href="?funil={{ f.id }}" style="{% if atual and f.id == atual.id %}font-weight:700{% else %}font-weight:500{% endif %};{% if not f.ativo %}opacity:.5{% endif %}">{{ f.nome }}</a><span class="acoes-linha"><span class="muted" style="font-size:12px">{{ f.n }}</span>
+        <form method="post" action="/admin/comercial/configurar/funis/{{ f.id }}/mover">{% csrf_token %}<input type="hidden" name="direcao" value="cima"><button class="btn claro pequeno" style="height:26px;padding:0 8px" aria-label="Subir {{ f.nome }}">↑</button></form></span></div>{% endfor %}
+      <form method="post" action="/admin/comercial/configurar/funil" style="margin-top:14px">{% csrf_token %}
+        <div class="campo"><label>Novo funil</label><input name="nome" placeholder="Ex.: Servidor em nuvem" required></div>
+        <div class="campo"><label>Começar com as etapas de</label><select name="modelo"><option value="">Em branco</option>{% for m in modelos %}<option>{{ m }}</option>{% endfor %}</select></div>
+        <button class="btn claro pequeno">Criar funil</button></form>
+    </div>
+    <div class="card" id="motivos"><h2>Motivos de perda</h2>
+      {% for m in motivos %}<div class="anexo"><span style="{% if not m.ativo %}opacity:.5;text-decoration:line-through{% endif %}">{{ m.nome }}</span><form method="post" action="/admin/comercial/configurar/motivo">{% csrf_token %}<input type="hidden" name="id" value="{{ m.id }}"><button class="btn claro pequeno" style="height:26px;padding:0 8px">{% if m.ativo %}Desativar{% else %}Ativar{% endif %}</button></form></div>{% endfor %}
+      <form method="post" action="/admin/comercial/configurar/motivo" style="display:flex;gap:6px;margin-top:10px">{% csrf_token %}<input class="input-inline" name="nome" placeholder="Novo motivo" required aria-label="Novo motivo" style="flex:1"><button class="btn claro pequeno">Adicionar</button></form>
+    </div>
+  </div>
+  {% if atual %}<div>
+    <div class="card"><form method="post" action="/admin/comercial/configurar/funis/{{ atual.id }}" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">{% csrf_token %}
+      <div class="campo" style="margin:0;flex:1;min-width:200px"><label>Nome do funil</label><input name="nome" value="{{ atual.nome }}" required></div>
+      <label class="check-inline" style="margin:0 0 10px"><input type="checkbox" name="ativo" value="1"{% if atual.ativo %} checked{% endif %}> Ativo</label>
+      <button class="btn claro pequeno" style="margin-bottom:4px">Salvar</button></form>
+      {% if not atual.n %}<form method="post" action="/admin/comercial/configurar/funis/{{ atual.id }}/excluir" style="margin-top:8px">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Excluir o funil &quot;{{ atual.nome }}&quot;?">Excluir funil</button></form>{% endif %}
+    </div>
+    <div class="card"><h2>Etapas</h2>
+      {% for e in etapas %}<details class="grupo-dup" style="border-left:5px solid {{ e.cor }}"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center"><span><b>{{ e.nome }}</b> <span class="muted" style="font-size:12.5px">· {{ e.get_tipo_display }}{% if e.tipo == "aberta" %} · {{ e.probabilidade }}%{% if e.dias_esfriar %} · esfria em {{ e.dias_esfriar }}d{% endif %}{% endif %}{% if e.exige %} · exige {{ e.exige|length }} campo(s){% endif %} · {{ e.n }} negócio(s)</span></span>
+        <span class="acoes-linha"><form method="post" action="/admin/comercial/configurar/funis/{{ atual.id }}/etapas/{{ e.id }}/mover">{% csrf_token %}<input type="hidden" name="direcao" value="cima"><button class="btn claro pequeno" style="height:26px;padding:0 8px" aria-label="Subir {{ e.nome }}">↑</button></form><form method="post" action="/admin/comercial/configurar/funis/{{ atual.id }}/etapas/{{ e.id }}/mover">{% csrf_token %}<input type="hidden" name="direcao" value="baixo"><button class="btn claro pequeno" style="height:26px;padding:0 8px" aria-label="Descer {{ e.nome }}">↓</button></form></span></summary>
+        {% include "comercial/_form_etapa.html" with e=e %}
+        {% if not e.n %}<form method="post" action="/admin/comercial/configurar/funis/{{ atual.id }}/etapas/{{ e.id }}/excluir" style="margin-top:6px">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Excluir a etapa &quot;{{ e.nome }}&quot;?">Excluir etapa</button></form>{% endif %}
+      </details>{% endfor %}
+      <details class="grupo-dup"><summary style="cursor:pointer;font-weight:600">+ Nova etapa</summary>{% include "comercial/_form_etapa.html" with e=None %}</details>
+    </div>
+    <div class="card" id="campos"><h2>Campos deste funil</h2>
+      <p class="muted" style="font-size:13px;margin-top:-6px">Aparecem só nos negócios deste funil, além dos <a href="/admin/contatos/configurar">campos gerais de negócio</a>.</p>
+      {% for c in campos_funil %}<div class="anexo"><span style="{% if not c.ativo %}opacity:.5{% endif %}"><b>{{ c.rotulo }}</b> <span class="muted" style="font-size:12.5px">· {{ c.get_tipo_display }}{% if c.obrigatorio %} · obrigatório{% endif %}</span></span><form method="post" action="/admin/contatos/configurar/campo/{{ c.id }}/alternar">{% csrf_token %}<input type="hidden" name="voltar" value="/admin/comercial/configurar?funil={{ atual.id }}"><button class="btn claro pequeno" style="height:26px;padding:0 8px">{% if c.ativo %}Desativar{% else %}Ativar{% endif %}</button></form></div>{% empty %}<div class="muted" style="font-size:13px">Nenhum campo próprio.</div>{% endfor %}
+      <form method="post" action="/admin/comercial/configurar/funis/{{ atual.id }}/campo" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="entidade" value="negocio">
+        <div class="linha2"><div class="campo"><label>Nome do campo</label><input name="rotulo" placeholder="Ex.: Nº de usuários" required></div><div class="campo"><label>Tipo</label><select name="tipo">{% for k, nome in tipos_campo %}<option value="{{ k }}">{{ nome }}</option>{% endfor %}</select></div></div>
+        <div class="campo"><label>Opções (só para listas, uma por linha)</label><textarea name="opcoes" style="min-height:60px"></textarea></div>
+        <label class="check-inline"><input type="checkbox" name="obrigatorio" value="1"> Obrigatório</label>
+        <button class="btn claro pequeno">Criar campo</button></form>
+    </div>
+  </div>{% endif %}
+</div>
+{% endblock %}

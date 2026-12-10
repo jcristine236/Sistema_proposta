@@ -2,7 +2,6 @@
 
 import json
 import re
-import secrets
 from datetime import date
 
 from django.conf import settings
@@ -24,7 +23,7 @@ from painel.views.cadastros import com_query, txt
 from propostas.regras.documentos import cnpj_valido, email_valido, formatar_cnpj
 
 PERM = "clientes"
-MAX_ANEXO = 15 * 1024 * 1024
+MAX_ANEXO = servicos.MAX_ANEXO
 BASES_LEGAIS = [
     ("", "Não informada"),
     ("consentimento", "Consentimento"),
@@ -361,12 +360,6 @@ def excluir_nota(request, aid):
 
 # ---- Anexos -----------------------------------------------------------------------
 
-def _pasta_anexos():
-    pasta = settings.UPLOAD_DIR / "anexos"
-    pasta.mkdir(parents=True, exist_ok=True)
-    return pasta
-
-
 @require_POST
 @exige_sessao(PERM)
 def anexar(request, tipo, rid):
@@ -380,15 +373,8 @@ def anexar(request, tipo, rid):
         return _tela_perfil(request, r, erro="Escolha um arquivo.")
     if arq.size > MAX_ANEXO:
         return _tela_perfil(request, r, erro="Arquivo maior que 15 MB.")
-    nome_arquivo = secrets.token_hex(16)
-    with open(_pasta_anexos() / nome_arquivo, "xb") as saida:
-        for pedaco in arq.chunks():
-            saida.write(pedaco)
     alvo = {"pessoa": r} if isinstance(r, Pessoa) else {"contato": r}
-    nome = re.sub(r"[\x00-\x1f/\\]", "_", arq.name or "arquivo")[:200]
-    Anexo.objects.create(empresa=request.empresa, arquivo=nome_arquivo, nome=nome,
-                         mime=(arq.content_type or "application/octet-stream")[:100], tamanho=arq.size,
-                         autor=request.usuario, **alvo)
+    nome = servicos.salvar_anexo(request.empresa, arq, request.usuario, **alvo).nome
     servicos.registrar_atividade(request.empresa, titulo=f"Anexo: {nome}", tipo="anexo", autor=request.usuario,
                                  **({"pessoa_id": r.id} if isinstance(r, Pessoa) else {"contato_id": r.id}))
     return redirect(_url(r) + "#anexos")

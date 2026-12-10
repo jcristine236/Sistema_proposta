@@ -1,0 +1,53 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="kanban-topo">
+  <div><h1>Funis</h1><p class="muted" style="margin:2px 0 0">{{ total_abertos }} negócio(s) em andamento · previsão ponderada {{ previsao|brl }}</p></div>
+  <div class="acoes-linha">
+    <button type="button" class="btn claro pequeno" data-alternar-cartao>{% if compacto %}Cartão detalhado{% else %}Cartão compacto{% endif %}</button>
+    <a class="btn claro pequeno" href="/admin/comercial/lista?funil={{ funil.id }}">Ver em lista</a>
+    {% if pode_configurar %}<a class="btn claro pequeno" href="/admin/comercial/configurar?funil={{ funil.id }}">Configurar funis</a>{% endif %}
+  </div>
+</div>
+<nav class="funis-abas" aria-label="Funis">{% for f in funis %}<a href="/admin/comercial/funis/{{ f.id }}" class="{% if f.id == funil.id %}on{% endif %}">{{ f.nome }}</a>{% endfor %}</nav>
+{% include "comercial/_filtros.html" %}
+{% if request.GET.aviso %}<div class="alerta erro">{{ request.GET.aviso|truncatechars:200 }}</div>{% endif %}
+<div class="alerta erro" data-erro-kanban hidden></div><form hidden>{% csrf_token %}</form>
+<div class="quadro{% if compacto %} compacto{% endif %}" data-kanban data-pode-mover="{{ pode_editar|yesno:'1,0' }}">
+{% for c in colunas %}
+  <section class="coluna" style="--cor:{{ c.etapa.cor }}" aria-label="{{ c.etapa.nome }}">
+    <div class="coluna-topo">
+      <b>{{ c.etapa.nome }} <span>{{ c.cards|length }}</span></b>
+      <small>{% if c.mensal %}{{ c.mensal|brl }}/mês{% endif %}{% if c.mensal and c.unico %} · {% endif %}{% if c.unico %}{{ c.unico|brl }} único{% endif %}{% if not c.mensal and not c.unico %}—{% endif %}{% if c.etapa.tipo == "aberta" %} · {{ c.etapa.probabilidade }}%{% endif %}</small>
+    </div>
+    <div class="cartoes" data-etapa="{{ c.etapa.id }}" data-tipo="{{ c.etapa.tipo }}">
+    {% for n in c.cards %}
+      <article class="cartao{% if n.esfriando %} esfriando{% endif %}" data-id="{{ n.id }}">
+        <a class="titulo" href="/admin/comercial/negocios/{{ n.id }}">{{ n.titulo }}</a>
+        {% if n.contato or n.pessoa %}<div class="sub">{% if n.contato %}{{ n.contato.organizacao }}{% endif %}{% if n.contato and n.pessoa %} · {% endif %}{% if n.pessoa %}{{ n.pessoa.nome }}{% endif %}</div>{% endif %}
+        {% include "contatos/_etqs.html" with lista=n.etiquetas.all %}
+        <div>{% if n.status == "ganho" %}<span class="selo ganho">Ganho</span>{% elif n.status == "perdido" %}<span class="selo perdido">Perdido</span>{% endif %}{% if n.atrasada %}<span class="selo atraso">Tarefa atrasada</span>{% endif %}{% if n.esfriando %}<span class="selo frio">Esfriando</span>{% endif %}{% if n.sem_acao %}<span class="selo sem">Sem próxima ação</span>{% endif %}</div>
+        <div class="rodape"><span class="valor">{% if n.valor_mensal %}{{ n.valor_mensal|brl }}/mês{% endif %}{% if n.valor_mensal and n.valor_unico %} + {% endif %}{% if n.valor_unico %}{{ n.valor_unico|brl }}{% endif %}</span><span class="ini" title="{{ n.responsavel.nome }}">{{ n.responsavel.nome|slice:":1"|upper }}</span></div>
+      </article>
+    {% endfor %}
+    </div>
+    {% if pode_criar and c.etapa.tipo == "aberta" %}<details class="novo-cartao"><summary>+ Negócio</summary>
+      <form method="post" action="/admin/comercial/negocios/novo">{% csrf_token %}<input type="hidden" name="etapa" value="{{ c.etapa.id }}">
+        <input name="titulo" placeholder="Título (ou deixe o nome do cliente)" aria-label="Título">
+        <input name="novo_contato" placeholder="Empresa cliente" aria-label="Empresa cliente">
+        <input name="nova_pessoa" placeholder="Pessoa de contato" aria-label="Pessoa de contato">
+        <input name="valor_mensal" placeholder="Valor mensal (R$)" inputmode="decimal" aria-label="Valor mensal">
+        <button class="btn pequeno">Criar</button>
+      </form></details>{% endif %}
+  </section>
+{% endfor %}
+</div>
+<dialog class="caixa" data-dialogo-perda>
+  <form method="dialog"><h2 style="font-size:17px;margin-bottom:10px">Por que perdemos?</h2>
+    <div class="campo"><label>Motivo</label><select name="motivo" required>{% for m in motivos %}<option>{{ m.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Detalhe (opcional)</label><input name="detalhe"></div>
+    <div class="acoes-linha"><button class="btn destaque" value="ok">Marcar como perdido</button><button class="btn claro" value="cancelar" formnovalidate>Cancelar</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}" src="{% static 'js/vendor/sortable-1.15.6.min.js' %}" defer></script><script nonce="{{ request.csp_nonce }}" src="{% static 'js/kanban.js' %}" defer></script>{% endblock %}
