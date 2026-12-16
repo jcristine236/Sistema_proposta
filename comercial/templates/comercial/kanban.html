@@ -31,9 +31,9 @@
       </article>
     {% endfor %}
     </div>
-    {% if pode_criar and c.etapa.tipo == "aberta" %}<details class="novo-cartao"><summary>+ Negócio</summary>
+    {% if pode_criar and c.etapa.tipo == "aberta" %}<details class="novo-cartao"{% if request.GET.novo and forloop.first %} open{% endif %}><summary>+ Negócio</summary>
       <form method="post" action="/admin/comercial/negocios/novo">{% csrf_token %}<input type="hidden" name="etapa" value="{{ c.etapa.id }}">
-        <input name="titulo" placeholder="Título (ou deixe o nome do cliente)" aria-label="Título">
+        <input name="titulo" placeholder="Título (ou deixe o nome do cliente)" aria-label="Título"{% if request.GET.novo and forloop.first %} autofocus{% endif %}>
         <input name="novo_contato" placeholder="Empresa cliente" aria-label="Empresa cliente">
         <input name="nova_pessoa" placeholder="Pessoa de contato" aria-label="Pessoa de contato">
         <input name="valor_mensal" placeholder="Valor mensal (R$)" inputmode="decimal" aria-label="Valor mensal">

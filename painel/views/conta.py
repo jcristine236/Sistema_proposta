@@ -3,7 +3,9 @@
 import re
 
 from django.db.models import F
+from django.http import JsonResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
 
 from nucleo.auditoria import auditar
 from nucleo.auth import entrar, exige_sessao
@@ -63,3 +65,21 @@ def conta(request):
     # Como no Next, a tela recarrega com o estado novo: sem o aviso de troca
     # obrigatória (e, por isso, sem o link "Ir para o painel").
     return _tela(request, ok="Dados e senha atualizados." if trocou else "Dados atualizados.")
+
+
+@require_POST
+@exige_sessao()
+def favorito(request):
+    """Liga/desliga um atalho nos Favoritos do menu. Só aceita itens que o usuário vê."""
+    from painel.context_processors import montar_menu
+
+    href = (request.POST.get("href") or "")[:200]
+    menu = montar_menu(request.usuario, "", request.empresa)
+    visiveis = [i["href"] for d in menu["departamentos"] if d["chave"] != "favoritos" for i in d["itens"]]
+    if href not in visiveis:
+        return JsonResponse({"erro": "Item não encontrado."}, status=404)
+    atuais = [i["href"] for i in menu["favoritos"]]
+    marcado = href not in atuais
+    novos = atuais + [href] if marcado else [h for h in atuais if h != href]
+    Usuario.objects.filter(pk=request.usuario.pk).update(favoritos=novos[:30])
+    return JsonResponse({"ok": True, "marcado": marcado})

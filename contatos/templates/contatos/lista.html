@@ -33,9 +33,9 @@
       <td class="muted" style="font-size:13px">{{ c.dono.nome|default:"—" }}</td>
     </tr>{% empty %}<tr><td colspan="5" class="vazio">Nenhuma empresa encontrada.</td></tr>{% endfor %}</tbody>
   </table></div>
-  {% if pode_criar %}<div class="card"><h2>Nova empresa</h2>
+  {% if pode_criar %}<div class="card" id="nova-empresa"><h2>Nova empresa</h2>
     <form method="post" data-enviando="Salvando..." data-autopreencher>{% csrf_token %}<input type="hidden" name="tipo" value="empresa">
-      <div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ v.cnpj|default:'' }}" placeholder="Digite e os dados são buscados" data-cnpj></div>
+      <div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ v.cnpj|default:'' }}" placeholder="Digite e os dados são buscados" data-cnpj{% if request.GET.novo %} autofocus{% endif %}></div>
       <div class="campo"><label>Nome da empresa</label><input name="organizacao" value="{{ v.organizacao|default:'' }}" required></div>
       <div class="campo"><label>Contato principal</label><input name="responsavel" value="{{ v.responsavel|default:'' }}"></div>
       <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ v.email|default:'' }}"></div><div class="campo"><label>Celular</label><input name="celular" value="{{ v.celular|default:'' }}"></div></div>

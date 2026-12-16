@@ -1,1 +1,28 @@
-<aside class="lateral"><div class="marca">{% if tema.logoClaro %}<img src="{{ tema.logoClaro }}" alt="{{ empresa.nome }}" data-logo data-altura="34" data-largura-max="180" style="height:34px;width:auto;max-width:100%;opacity:0;transition:opacity .25s;display:block">{% else %}<b>{{ empresa.nome }}</b>{% endif %}</div><nav>{% for m in menu %}<div style="display:contents">{% if m.cabecalho %}<div class="grupo">{{ m.cabecalho }}</div>{% endif %}<a href="{{ m.href }}" class="{% if m.on %}on{% endif %}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ m.icone|safe }}</svg>{{ m.rotulo }}</a></div>{% endfor %}</nav><div class="base"><form method="post" action="/admin/empresa-ativa" data-empresa-ativa>{% csrf_token %}<label><small>Empresa</small><select name="slug">{% for e in empresas %}<option value="{{ e.slug }}"{% if e.slug == empresa.slug %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select></label></form><small>{{ usuario.nome }}</small><form method="post" action="/admin/sair">{% csrf_token %}<button class="sair">Sair</button></form></div></aside>
+{% comment %}Menu: trilho com os departamentos; cada um abre ao lado um painel com as seções (Cadastro, Ações, Relatórios) que expandem para baixo.{% endcomment %}
+<aside class="lateral" data-menu>
+  <div class="marca">{% if tema.logoClaro %}<img src="{{ tema.logoClaro }}" alt="{{ empresa.nome }}" data-logo data-altura="26" data-largura-max="64" style="height:26px;width:auto;max-width:100%;opacity:0;transition:opacity .25s;display:block">{% else %}<b>{{ empresa.nome|slice:":5" }}</b>{% endif %}</div>
+  <nav class="trilho" aria-label="Departamentos">{% for d in menu.departamentos %}
+    <button type="button" class="depto{% if d.on %} on{% endif %}" data-depto="{{ d.chave }}" aria-expanded="false" aria-controls="painel-{{ d.chave }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ d.icone|safe }}</svg><span>{{ d.rotulo }}</span></button>{% endfor %}
+  </nav>
+  <div class="base"><button type="button" class="depto conta-btn" data-depto="conta" aria-expanded="false" aria-controls="painel-conta" title="{{ usuario.nome }} · {{ empresa.nome }}"><span class="ini">{{ usuario.nome|slice:":1"|upper }}</span><span>{{ empresa.nome }}</span></button></div>
+</aside>
+<div class="paineis-menu" data-paineis>
+  {% for d in menu.departamentos %}<section class="painel-menu" id="painel-{{ d.chave }}" data-painel="{{ d.chave }}" hidden>
+    <h2>{{ d.rotulo }}</h2>
+    {% if d.chave == "favoritos" %}
+      <div class="lista-fav" data-lista-fav>{% for i in d.itens %}<a href="{{ i.href }}" class="item{% if i.on %} on{% endif %}" data-fav="{{ i.href }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ i.icone|safe }}</svg>{{ i.rotulo }}</a>{% endfor %}</div>
+      <p class="dica">Use a estrela <b>☆</b> ao lado de qualquer item dos outros departamentos para fixar aqui os atalhos que você mais usa.</p>
+    {% else %}
+      {% for s in d.secoes %}<details class="secao-menu" data-secao="{{ d.chave }}-{{ s.chave }}"{% if s.aberta %} open data-ativa{% endif %}><summary>{{ s.rotulo }}<span class="n">{{ s.itens|length }}</span></summary>
+        {% for i in s.itens %}<div class="linha-item"><a href="{{ i.href }}" class="item{% if i.on %} on{% endif %}" data-item><svg viewBox="0 0 24 24" aria-hidden="true">{{ i.icone|safe }}</svg>{{ i.rotulo }}</a><button type="button" class="estrela{% if i.fav %} on{% endif %}" data-favoritar="{{ i.href }}" data-rotulo="{{ i.rotulo }}" aria-pressed="{% if i.fav %}true{% else %}false{% endif %}" title="{% if i.fav %}Tirar dos favoritos{% else %}Fixar nos favoritos{% endif %}" aria-label="Favorito: {{ i.rotulo }}">{% if i.fav %}★{% else %}☆{% endif %}</button></div>{% endfor %}
+      </details>{% endfor %}
+      {% if d.em_breve %}<div class="em-breve"><small>Em breve</small>{% for x in d.em_breve %}<span>{{ x }}</span>{% endfor %}</div>{% endif %}
+    {% endif %}
+  </section>{% endfor %}
+  <section class="painel-menu" id="painel-conta" data-painel="conta" hidden>
+    <h2>{{ usuario.nome }}</h2>
+    <form method="post" action="/admin/empresa-ativa" data-empresa-ativa>{% csrf_token %}<label class="campo"><small>Empresa</small><select name="slug">{% for e in empresas %}<option value="{{ e.slug }}"{% if e.slug == empresa.slug %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select></label></form>
+    <a href="/admin/conta" class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.5 18.5c1.5-2 3.4-3 5.5-3s4 1 5.5 3"></path></svg>Minha conta</a>
+    <form method="post" action="/admin/sair">{% csrf_token %}<button class="item sair-item"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"></path></svg>Sair</button></form>
+  </section>
+</div>

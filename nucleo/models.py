@@ -77,6 +77,8 @@ class Usuario(AbstractBaseUser):
     todas_empresas = models.BooleanField(default=False)
     # Permissões por módulo e ação. Ver nucleo/permissoes.py
     permissoes = models.JSONField(default=dict)
+    # Atalhos do menu escolhidos pelo usuário (lista de endereços); None = ainda não escolheu
+    favoritos = models.JSONField(null=True, blank=True, default=None)
     ativo = models.BooleanField(default=True)
     trocar_senha = models.BooleanField(default=False)
     # Incrementado ao sair/trocar senha/desativar: invalida sessões abertas

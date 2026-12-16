@@ -19,11 +19,11 @@ MODULO = Modulo(
         "auditoria": Permissao("Auditoria", ["ver"]),
     },
     menu=[
-        ItemMenu("/admin/empresa", "Empresa e marca", ICONE_EMPRESA, "empresa", grupo="Configurações", ordem=90),
-        ItemMenu("/admin/usuarios", "Usuários", ICONE_USUARIOS, "usuarios", grupo="Configurações", ordem=91),
-        ItemMenu("/admin/empresas", "Empresas", ICONE_EMPRESAS, "super", grupo="Configurações", ordem=92),
-        ItemMenu("/admin/auditoria", "Auditoria", ICONE_AUDITORIA, "auditoria", grupo="Configurações", ordem=93),
-        ItemMenu("/admin/conta", "Minha conta", ICONE_CONTA, None, grupo="Configurações", ordem=99),
+        ItemMenu("/admin/empresa", "Empresa e marca", ICONE_EMPRESA, "empresa", departamento="config", secao="Empresa", ordem=90),
+        ItemMenu("/admin/usuarios", "Usuários", ICONE_USUARIOS, "usuarios", departamento="config", secao="Acesso", ordem=91),
+        ItemMenu("/admin/empresas", "Empresas", ICONE_EMPRESAS, "super", departamento="config", secao="Empresa", ordem=92),
+        ItemMenu("/admin/auditoria", "Auditoria", ICONE_AUDITORIA, "auditoria", departamento="config", secao="Acesso", ordem=93),
+        ItemMenu("/admin/conta", "Minha conta", ICONE_CONTA, None, departamento="config", secao="Pessoal", ordem=99),
     ],
     perfis={
         "administrador": {"empresa": "*", "usuarios": "*", "auditoria": "*"},

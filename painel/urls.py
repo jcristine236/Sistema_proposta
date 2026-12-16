@@ -8,6 +8,7 @@ urlpatterns = [
     path("admin/sair", auth.sair),
     path("admin/empresa-ativa", auth.empresa_ativa),
     path("admin/conta", conta.conta),
+    path("admin/favoritos", conta.favorito),
     path("admin/sem-permissao", inicio.sem_permissao),
     # Cadastros (clientes, catálogo, empresa, empresas, usuários, auditoria, uploads)
     path("", include("painel.urls_cadastros")),

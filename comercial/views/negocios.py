@@ -110,7 +110,8 @@ def inicio(request):
     funis = _funis(request)
     if not funis:
         return redirect("/admin/comercial/configurar")
-    return redirect(f"/admin/comercial/funis/{funis[0].id}")
+    novo = "?novo=1" if request.GET.get("novo") else ""
+    return redirect(f"/admin/comercial/funis/{funis[0].id}{novo}")
 
 
 @exige_sessao(PERM)

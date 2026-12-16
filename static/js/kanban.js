@@ -96,4 +96,14 @@
     document.cookie = "crm_cartao=" + (compacto ? "compacto" : "detalhado") + ";path=/;max-age=31536000;samesite=lax";
     botao.textContent = compacto ? "Cartão detalhado" : "Cartão compacto";
   });
+
+  // O quadro vai até o fim da janela: a barra de rolagem horizontal fica sempre no rodapé
+  function ajustarAltura() {
+    var q = document.querySelector("[data-kanban]");
+    if (!q || window.innerWidth <= 900) { if (q) q.style.height = ""; return; }
+    var topo = q.getBoundingClientRect().top + window.scrollY;
+    q.style.height = Math.max(360, window.innerHeight - topo - 16) + "px";
+  }
+  document.addEventListener("DOMContentLoaded", ajustarAltura);
+  window.addEventListener("resize", ajustarAltura);
 })();

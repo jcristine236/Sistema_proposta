@@ -88,4 +88,80 @@
         btn.parentNode.appendChild(msg);
       });
   });
+
+  // ------------------------------------------------------------------ menu por departamentos
+  // Trilho: cada botão abre ao lado o painel do departamento; Esc, clique fora ou o mesmo botão fecham.
+  var CHAVE_SECOES = "menu-secoes";
+  function lerSecoes() {
+    try { return JSON.parse(localStorage.getItem(CHAVE_SECOES) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function fecharPaineis() {
+    document.querySelectorAll("[data-painel]").forEach(function (p) { p.hidden = true; });
+    document.querySelectorAll("[data-depto]").forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+  }
+  function abrirPainel(chave) {
+    var painel = document.querySelector('[data-painel="' + chave + '"]');
+    var aberto = painel && !painel.hidden;
+    fecharPaineis();
+    if (!painel || aberto) return;
+    painel.hidden = false;
+    var btn = document.querySelector('[data-depto="' + chave + '"]');
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    var foco = painel.querySelector("a.item, summary, select");
+    if (foco) foco.focus({ preventScroll: true });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    // Seções: abrem como o usuário deixou (a da página atual sempre aberta)
+    var salvas = lerSecoes();
+    document.querySelectorAll("details[data-secao]").forEach(function (d) {
+      var k = d.dataset.secao;
+      if (!d.hasAttribute("data-ativa") && k in salvas) d.open = !!salvas[k];
+      d.addEventListener("toggle", function () {
+        var atual = lerSecoes();
+        atual[k] = d.open;
+        try { localStorage.setItem(CHAVE_SECOES, JSON.stringify(atual)); } catch (e) { /* sem espaço */ }
+      });
+    });
+  });
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-depto]");
+    if (btn) { abrirPainel(btn.dataset.depto); return; }
+    if (!e.target.closest("[data-painel]")) fecharPaineis();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") fecharPaineis();
+  });
+
+  // Estrela: fixa/tira o item dos Favoritos sem recarregar
+  document.addEventListener("click", function (e) {
+    var est = e.target.closest("[data-favoritar]");
+    if (!est) return;
+    e.preventDefault();
+    var href = est.dataset.favoritar;
+    var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    var corpo = new URLSearchParams({ href: href });
+    fetch("/admin/favoritos", {
+      method: "POST", credentials: "same-origin", body: corpo,
+      headers: { "X-CSRFToken": m ? decodeURIComponent(m[1]) : "" },
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || !j.ok) return;
+      document.querySelectorAll('[data-favoritar="' + CSS.escape(href) + '"]').forEach(function (b) {
+        b.classList.toggle("on", j.marcado);
+        b.textContent = j.marcado ? "★" : "☆";
+        b.setAttribute("aria-pressed", j.marcado ? "true" : "false");
+        b.title = j.marcado ? "Tirar dos favoritos" : "Fixar nos favoritos";
+      });
+      var lista = document.querySelector("[data-lista-fav]");
+      if (!lista) return;
+      var existente = lista.querySelector('[data-fav="' + CSS.escape(href) + '"]');
+      if (!j.marcado) { if (existente) existente.remove(); return; }
+      if (existente) return;
+      var a = document.createElement("a");
+      a.href = href; a.className = "item"; a.dataset.fav = href;
+      var icone = est.parentNode.querySelector("a svg");
+      if (icone) a.appendChild(icone.cloneNode(true));
+      a.appendChild(document.createTextNode(est.dataset.rotulo || ""));
+      lista.appendChild(a);
+    }).catch(function () {});
+  });
 })();

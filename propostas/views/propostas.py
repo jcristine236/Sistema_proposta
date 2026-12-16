@@ -35,10 +35,11 @@ def _js_round(x: float) -> int:
 def inicio(request):
     u = request.usuario
     if not pode_na_empresa(u, request.empresa, "painel", "ver"):
-        from painel.context_processors import montar_menu
+        from painel.context_processors import itens_visiveis
 
-        primeiro = next((i["href"] for i in montar_menu(u, "", request.empresa)
-                         if i["href"] not in ("/admin", "/admin/empresas")), "/admin/conta")
+        hrefs = [i["href"] for i in itens_visiveis(u, "", request.empresa)
+                 if i["href"] not in ("/admin", "/admin/empresas") and "?" not in i["href"]]
+        primeiro = "/admin/meu-dia" if "/admin/meu-dia" in hrefs else next(iter(hrefs), "/admin/conta")
         return redirect(primeiro)
 
     filtro = filtro_propostas(request)

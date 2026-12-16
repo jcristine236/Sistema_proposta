@@ -7,8 +7,12 @@ from painel.tests.test_login import SENHA, Base
 
 
 def rotulos_menu(html: str) -> list[str]:
-    nav = re.search(r"<nav>(.*?)</nav>", html, re.S).group(1)
-    return re.findall(r"</svg>([^<]+)</a>", nav)
+    """Itens dos departamentos (sem Favoritos), na ordem em que aparecem."""
+    return re.findall(r'data-item><svg[^>]*>.*?</svg>([^<]+)</a>', html, re.S)
+
+
+def departamentos(html: str) -> list[str]:
+    return re.findall(r'data-depto="[a-z]+"[^>]*><svg[^>]*>.*?</svg><span>([^<]+)</span>', html, re.S)
 
 
 class CascaTest(Base):
@@ -17,15 +21,17 @@ class CascaTest(Base):
         self.login(email="vend@x.com")
         menu = rotulos_menu(self.client.get("/admin").content.decode())
         self.assertEqual(
-            menu, ["Meu dia", "Painel", "Funis", "Negócios", "Relatórios", "Propostas", "Nova proposta", "Modelos",
-                   "Produtos e planos", "Contatos", "Minha conta"]
+            menu, ["Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
+                   "Contatos duplicados", "Relatórios do comercial", "Modelos de proposta", "Produtos e planos",
+                   "Criar proposta", "Consultar propostas", "Painel de propostas", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):
         self.login()
         html = self.client.get("/admin").content.decode()
         self.assertIn("Empresas", rotulos_menu(html))
-        self.assertEqual(re.findall(r'<div class="grupo">([^<]+)</div>', html), ["Comercial", "Propostas", "Cadastros", "Configurações"])
+        self.assertEqual(departamentos(html), ["Favoritos", "Comercial", "Propostas", "Marketing", "Configurações"])
+        self.assertEqual(re.findall(r'<summary>([^<]+)<span', html)[:3], ["Cadastro", "Ações", "Relatórios"])
 
     def test_menu_com_troca_de_senha_so_mostra_conta(self):
         Usuario.objects.filter(pk=self.admin.pk).update(trocar_senha=True)
@@ -43,10 +49,11 @@ class CascaTest(Base):
         from publico.tests.fabrica import criar_proposta
         p = criar_proposta()
         html = self.client.get(f"/admin/propostas/{p.pk}").content.decode()
-        self.assertIn('href="/admin/propostas" class="on"', html)
+        self.assertIn('href="/admin/propostas" class="item on" data-item', html)
+        self.assertIn('class="depto on" data-depto="propostas"', html)
         html = self.client.get("/admin/propostas/nova").content.decode()
-        self.assertIn('href="/admin/propostas" class=""', html)
-        self.assertIn('href="/admin/propostas/nova" class="on"', html)
+        self.assertIn('href="/admin/propostas" class="item" data-item', html)
+        self.assertIn('href="/admin/propostas/nova" class="item on" data-item', html)
 
     def test_tema_no_app(self):
         self.login()
@@ -96,5 +103,32 @@ class MenuAtivoTest(Base):
     def test_conta_nao_acende_em_contatos(self):
         from painel.context_processors import montar_menu
 
-        ativos = [i["rotulo"] for i in montar_menu(self.admin, "/admin/contatos/empresas/x", self.caddi) if i["on"]]
+        from painel.context_processors import itens_visiveis
+
+        ativos = [i["rotulo"] for i in itens_visiveis(self.admin, "/admin/contatos/empresas/x", self.caddi) if i["on"]]
         self.assertEqual(ativos, ["Contatos"])
+        # o mais específico vence: duplicados não acende "Contatos" junto
+        ativos = [i["rotulo"] for i in itens_visiveis(self.admin, "/admin/contatos/duplicados", self.caddi) if i["on"]]
+        self.assertEqual(ativos, ["Contatos duplicados"])
+        menu = montar_menu(self.admin, "/admin/contatos/duplicados", self.caddi)
+        self.assertEqual([d["chave"] for d in menu["departamentos"] if d["on"]], ["comercial"])
+
+
+class FavoritosTest(Base):
+    def test_padrao_marcar_e_desmarcar(self):
+        from painel.context_processors import montar_menu
+
+        self.login()
+        fav = lambda: [i["href"] for i in montar_menu(Usuario.objects.get(pk=self.admin.pk), "", self.caddi)["favoritos"]]
+        self.assertEqual(fav(), ["/admin/meu-dia", "/admin/comercial", "/admin/propostas/nova", "/admin/propostas"])
+        r = self.client.post("/admin/favoritos", {"href": "/admin/catalogo"})
+        self.assertEqual(r.json(), {"ok": True, "marcado": True})
+        self.client.post("/admin/favoritos", {"href": "/admin/meu-dia"})
+        self.assertEqual(fav(), ["/admin/comercial", "/admin/propostas/nova", "/admin/propostas", "/admin/catalogo"])
+        # só itens do menu do próprio usuário
+        self.assertEqual(self.client.post("/admin/favoritos", {"href": "https://exemplo.com"}).status_code, 404)
+
+    def test_vendedor_nao_fixa_o_que_nao_ve(self):
+        self.vendedor()
+        self.login(email="vend@x.com")
+        self.assertEqual(self.client.post("/admin/favoritos", {"href": "/admin/usuarios"}).status_code, 404)

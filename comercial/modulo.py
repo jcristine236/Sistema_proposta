@@ -3,6 +3,8 @@
 from nucleo.modulos import ItemMenu, Modulo, Permissao
 
 ICONE_FUNIL = '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"></path>'
+ICONE_NOVO = '<circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path>'
+ICONE_ETAPAS = '<rect x="3" y="4" width="5" height="16" rx="1"></rect><rect x="10" y="4" width="5" height="11" rx="1"></rect><rect x="17" y="4" width="4" height="7" rx="1"></rect>'
 ICONE_LISTA = '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path>'
 ICONE_RELATORIO = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>'
 
@@ -16,10 +18,15 @@ MODULO = Modulo(
         "funis": Permissao("Configurar funis", ["ver", "editar"]),
     },
     menu=[
-        ItemMenu("/admin/comercial", "Funis", ICONE_FUNIL, "negocios", grupo="Comercial", ordem=11,
-                 ativo_prefixo="/admin/comercial/funis"),
-        ItemMenu("/admin/comercial/lista", "Negócios", ICONE_LISTA, "negocios", grupo="Comercial", ordem=12),
-        ItemMenu("/admin/comercial/relatorios", "Relatórios", ICONE_RELATORIO, "negocios", grupo="Comercial", ordem=13),
+        ItemMenu("/admin/comercial?novo=1", "Nova oportunidade", ICONE_NOVO, "negocios", acao="criar",
+                 departamento="comercial", secao="cadastro", ordem=3),
+        ItemMenu("/admin/comercial/configurar", "Funis e etapas", ICONE_ETAPAS, "funis", acao="editar",
+                 departamento="comercial", secao="cadastro", ordem=4),
+        ItemMenu("/admin/comercial", "Funil de vendas", ICONE_FUNIL, "negocios", departamento="comercial", ordem=11,
+                 ativo_prefixo="/admin/comercial/funis", favorito_padrao=True),
+        ItemMenu("/admin/comercial/lista", "Negócios", ICONE_LISTA, "negocios", departamento="comercial", ordem=12),
+        ItemMenu("/admin/comercial/relatorios", "Relatórios do comercial", ICONE_RELATORIO, "negocios",
+                 departamento="comercial", secao="relatorios", ordem=13),
     ],
     perfis={
         "administrador": {"negocios": "*", "funis": "*"},

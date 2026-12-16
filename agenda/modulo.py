@@ -10,7 +10,8 @@ MODULO = Modulo(
     contratavel=False,
     ordem=5,
     permissoes={"agenda": Permissao("Tarefas e compromissos", ["ver", "criar", "editar", "excluir"], escopo=True)},
-    menu=[ItemMenu("/admin/meu-dia", "Meu dia", ICONE_DIA, "agenda", ordem=5)],
+    menu=[ItemMenu("/admin/meu-dia", "Meu dia", ICONE_DIA, "agenda", departamento="comercial", ordem=5,
+                   favorito_padrao=True)],
     perfis={
         "administrador": {"agenda": "*"},
         "gerente": {"agenda": "*"},

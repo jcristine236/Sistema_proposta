@@ -23,29 +23,63 @@ h1, h2, h3 { line-height: 1.2; margin: 0; }
 button, input, select, textarea { font: inherit; }
 
 /* Estrutura */
-.app { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
-.lateral { background: var(--primary); color: #fff; display: flex; flex-direction: column; padding: 18px 14px; position: sticky; top: 0; height: 100vh; }
-.lateral .marca { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
-.lateral .marca img { height: 34px; max-width: 150px; object-fit: contain; }
-.lateral .marca b { font-size: 18px; letter-spacing: .04em; }
-.lateral nav { display: grid; gap: 2px; overflow-y: auto; min-height: 0; flex: 1 1 auto; align-content: start; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; }
-.lateral nav .grupo { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.5); margin: 16px 10px 6px; }
-.lateral nav a { display: flex; align-items: center; gap: 10px; text-decoration: none; padding: 9px 10px; border-radius: 9px; color: rgba(255,255,255,.82); font-weight: 500; }
-.lateral nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
-.lateral nav a.on { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 3px 0 0 var(--accent); }
-.lateral nav a svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.lateral .base { margin-top: auto; display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.12); }
-.lateral .base small { color: rgba(255,255,255,.6); }
-.lateral select { width: 100%; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.2); border-radius: 9px; height: 38px; padding: 0 10px; }
-.lateral select option { color: var(--text); }
-.lateral .sair { background: none; border: 0; color: rgba(255,255,255,.7); text-align: left; padding: 0; cursor: pointer; text-decoration: underline; }
+.app { display: grid; grid-template-columns: 100px 1fr; min-height: 100vh; }
+/* Menu: trilho de departamentos + painel que abre ao lado */
+.lateral { background: var(--primary); color: #fff; display: flex; flex-direction: column; align-items: stretch; padding: 14px 8px; position: sticky; top: 0; height: 100vh; z-index: 40; }
+.lateral .marca { display: flex; justify-content: center; padding: 2px 0 14px; min-height: 40px; }
+.lateral .marca img { object-fit: contain; }
+.lateral .marca b { font-size: 13px; letter-spacing: .06em; }
+.lateral .trilho { display: grid; gap: 4px; align-content: start; overflow-y: auto; flex: 1 1 auto; min-height: 0; scrollbar-width: none; }
+.lateral .depto { display: grid; justify-items: center; gap: 5px; width: 100%; padding: 10px 2px 9px; border: 0; border-radius: 12px; background: none; color: rgba(255,255,255,.72); font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; line-height: 1.15; letter-spacing: -.01em; text-align: center; }
+.lateral .depto span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lateral .depto svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lateral .depto:hover { background: rgba(255,255,255,.08); color: #fff; }
+.lateral .depto.on { color: #fff; box-shadow: inset 3px 0 0 var(--accent); background: rgba(255,255,255,.08); }
+.lateral .depto[aria-expanded="true"] { background: rgba(255,255,255,.16); color: #fff; }
+.lateral .base { margin-top: auto; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.12); }
+.lateral .conta-btn .ini { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--primary); font-size: 13px; font-weight: 700; }
+.paineis-menu { position: fixed; left: 100px; top: 0; bottom: 0; z-index: 39; pointer-events: none; }
+.painel-menu { pointer-events: auto; width: 290px; height: 100%; overflow-y: auto; background: #fff; border-right: 1px solid var(--line); box-shadow: 12px 0 32px rgba(15,23,42,.14); padding: 20px 14px 24px; animation: painel-entra .16s ease-out; }
+@keyframes painel-entra { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
+.painel-menu h2 { font-size: 17px; margin: 2px 6px 14px; }
+.painel-menu .secao-menu { border-top: 1px solid var(--line); }
+.painel-menu .secao-menu summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 11px 6px; cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border-radius: 8px; }
+.painel-menu .secao-menu summary::-webkit-details-marker { display: none; }
+.painel-menu .secao-menu summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); transition: transform .15s; }
+.painel-menu .secao-menu[open] summary::after { transform: rotate(-135deg); }
+.painel-menu .secao-menu summary:hover { color: var(--text); background: var(--tint); }
+.painel-menu .secao-menu summary .n { font-size: 11px; letter-spacing: 0; background: var(--tint); color: var(--muted); border-radius: 99px; padding: 1px 7px; }
+.painel-menu .secao-menu[open] { padding-bottom: 8px; }
+.painel-menu .linha-item { display: flex; align-items: center; gap: 2px; }
+.painel-menu .item { flex: 1; display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; color: var(--text); text-decoration: none; font-weight: 500; font-size: 14px; background: none; border: 0; font-family: inherit; cursor: pointer; width: 100%; text-align: left; }
+.painel-menu .item svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; color: var(--muted); }
+.painel-menu .item:hover { background: var(--tint); }
+.painel-menu .item.on { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 3px 0 0 var(--accent); }
+.painel-menu .item.on svg { color: var(--accent-ink); }
+.painel-menu .estrela { flex: none; width: 32px; height: 32px; border: 0; background: none; border-radius: 8px; color: #b8bfca; font-size: 17px; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.painel-menu .linha-item:hover .estrela, .painel-menu .estrela:focus-visible, .painel-menu .estrela.on { opacity: 1; }
+.painel-menu .estrela.on { color: var(--accent); }
+.painel-menu .estrela:hover { background: var(--tint); color: var(--accent); }
+.painel-menu .dica { font-size: 12.5px; color: var(--muted); margin: 14px 6px 0; line-height: 1.5; }
+.painel-menu .lista-fav:empty::before { content: "Nenhum favorito ainda."; display: block; padding: 6px; color: var(--muted); font-size: 13px; }
+.painel-menu .em-breve { border-top: 1px solid var(--line); margin-top: 6px; padding: 12px 6px 0; display: grid; gap: 6px; }
+.painel-menu .em-breve small { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.painel-menu .em-breve span { font-size: 14px; color: var(--muted); padding: 6px 4px; border-radius: 8px; background: repeating-linear-gradient(-45deg, transparent 0 6px, rgba(0,0,0,.02) 6px 12px); }
+.painel-menu .campo { margin: 0 6px 12px; }
+.painel-menu .sair-item { color: var(--danger); }
 .conteudo { padding: 28px 32px 60px; min-width: 0; }
 .topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
 .topo h1 { font-size: 26px; }
 .topo p { color: var(--muted); margin: 4px 0 0; }
 @media (max-width: 900px) {
   .app { grid-template-columns: 1fr; }
-  .lateral { position: static; height: auto; }
+  .lateral { position: sticky; top: 0; height: auto; flex-direction: row; align-items: center; padding: 6px 8px; gap: 6px; }
+  .lateral .marca { padding: 0 6px; min-height: 0; }
+  .lateral .trilho { display: flex; overflow-x: auto; flex: 1; }
+  .lateral .depto { width: auto; min-width: 64px; padding: 6px 4px; }
+  .lateral .base { margin: 0; padding: 0; border: 0; }
+  .paineis-menu { left: 0; right: 0; top: 64px; }
+  .painel-menu { width: 100%; height: auto; max-height: calc(100vh - 64px); }
   .conteudo { padding: 20px 16px 48px; }
 }
 
