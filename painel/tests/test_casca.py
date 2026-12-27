@@ -38,7 +38,7 @@ class CascaTest(Base):
         self.login()
         html = self.client.get("/admin/conta?trocar=1").content.decode()
         # Igual ao Next: "Empresas" depende só de superAdmin (Lateral.tsx), por isso continua
-        self.assertEqual(rotulos_menu(html), ["Empresas", "Minha conta"])
+        self.assertEqual(rotulos_menu(html), ["Empresas", "Tarefas em segundo plano", "Minha conta"])
         Usuario.objects.filter(pk=self.admin.pk).update(super_admin=False)
         self.login()
         self.assertEqual(rotulos_menu(self.client.get("/admin/conta").content.decode()), ["Minha conta"])

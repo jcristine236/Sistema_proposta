@@ -159,6 +159,33 @@ nssm start propostas
 
 Confira: `Invoke-WebRequest http://127.0.0.1:8000/login -UseBasicParsing` deve responder 200.
 
+### Trabalhador (tarefas em segundo plano)
+
+Envios de e-mail, cadências e avisos de integrações rodam num segundo serviço, o
+`trabalhador`. Antes, defina `CHAVE_COFRE` no `.env` (ver `.env.example`): ela cifra as
+senhas e tokens das integrações. **Guarde uma cópia da chave**: sem ela as credenciais
+salvas não abrem e precisam ser cadastradas de novo.
+
+```powershell
+nssm install propostas-trabalhador C:\propostas\.venv\Scripts\python.exe C:\propostas\manage.py trabalhador
+nssm set propostas-trabalhador AppDirectory C:\propostas
+nssm set propostas-trabalhador AppStdout C:\propostas\logs\trabalhador.log
+nssm set propostas-trabalhador AppStderr C:\propostas\logs\trabalhador.log
+nssm set propostas-trabalhador AppRotateFiles 1
+nssm set propostas-trabalhador AppRotateBytes 10485760
+nssm set propostas-trabalhador DependOnService postgresql-x64-16
+nssm start propostas-trabalhador
+```
+
+A fila aparece em **Configurações → Sistema → Tarefas em segundo plano** (super administrador).
+Se tarefas ficarem esperando mais de 5 minutos, a tela avisa: confira se o serviço está rodando.
+Depois de atualizar o sistema (`git pull`), reinicie os dois serviços:
+`nssm restart propostas` e `nssm restart propostas-trabalhador`.
+
+Os webhooks das integrações chegam em `https://<painel>/webhooks/<provedor>`. Se o painel
+estiver restrito ao IP do escritório, use o domínio das propostas
+(`https://propostas.caddi.com.br/webhooks/<provedor>`): o Caddy já libera esse caminho lá.
+
 ## 6. Caddy (HTTPS) como serviço
 
 O `deploy/Caddyfile` usa duas variáveis: `ACME_EMAIL` (avisos dos certificados) e

@@ -1,0 +1,17 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Tarefas em segundo plano</h1><p>Envios de e-mail, cadências, avisos de integrações. O trabalhador processa esta fila continuamente.</p></div></div>
+{% if atrasados %}<div class="alerta aviso">{{ atrasados }} tarefa(s) esperando há mais de 5 minutos. Confira se o serviço do trabalhador (<span class="mono">manage.py trabalhador</span>) está rodando.</div>{% endif %}
+<nav class="chips-periodo" style="margin-bottom:14px"><a href="?" class="{% if not estado %}on{% endif %}">Todas</a>{% for k, r, n in estados %}<a href="?estado={{ k }}" class="{% if estado == k %}on{% endif %}">{{ r }} · {{ n }}</a>{% endfor %}</nav>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Criada</th><th>Tarefa</th><th>Empresa</th><th>Situação</th><th>Tentativas</th><th>Próxima / concluída</th><th></th></tr></thead><tbody>
+{% for t in trabalhos %}<tr>
+<td class="muted" style="white-space:nowrap">{{ t.criado_em|data_hora_br }}</td>
+<td><span class="mono" style="font-size:13px">{{ t.nome }}</span>{% if t.erro %}<details><summary class="muted" style="font-size:12px;cursor:pointer">ver erro</summary><pre style="white-space:pre-wrap;font-size:11px;max-width:560px">{{ t.erro }}</pre></details>{% endif %}</td>
+<td>{{ t.empresa.nome|default:"—" }}</td>
+<td><span class="status {{ t.classe }}">{{ t.rotulo }}</span></td>
+<td>{{ t.tentativas }}/{{ t.max_tentativas }}</td>
+<td class="muted" style="white-space:nowrap">{% if t.concluido_em %}{{ t.concluido_em|data_hora_br }}{% else %}{{ t.executar_em|data_hora_br }}{% endif %}</td>
+<td>{% if t.estado == "falhou" or t.estado == "cancelado" %}<form method="post" action="/admin/sistema/fila/{{ t.id }}/tentar">{% csrf_token %}<button class="btn claro pequeno">Tentar de novo</button></form>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="7" class="vazio">Nenhuma tarefa.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -43,6 +43,8 @@ D4SIGN_AMBIENTE = env("D4SIGN_AMBIENTE", default="sandbox").lower()
 D4SIGN_TOKEN_API = env("D4SIGN_TOKEN_API", default="")
 D4SIGN_CRYPT_KEY = env("D4SIGN_CRYPT_KEY", default="")
 D4SIGN_WEBHOOK_TOKEN = env("D4SIGN_WEBHOOK_TOKEN", default="")
+# Chave(s) do cofre de credenciais das integrações (integracoes/cofre.py)
+CHAVE_COFRE = env("CHAVE_COFRE", default="")
 D4SIGN_BASE_URL = env("D4SIGN_BASE_URL", default="")
 
 # Avisos por e-mail (sem SMTP_HOST, o aviso só vai para o log) — src/lib/email.ts
@@ -74,6 +76,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.staticfiles",
     "nucleo",
+    "fila",
+    "integracoes",
     "contatos",
     "agenda",
     "comercial",
