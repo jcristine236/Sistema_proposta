@@ -1,0 +1,6 @@
+<div class="kpis">{% for k in kpis %}<{% if k.link %}a href="{{ k.link }}"{% else %}div{% endif %} class="card kpi2">
+  <small>{{ k.rotulo }}</small>
+  <div class="kpi2-linha"><b>{{ k.valor }}</b>{% if k.spark %}<svg class="spark" viewBox="0 0 96 28" aria-hidden="true"><polyline points="{{ k.spark }}"></polyline></svg>{% endif %}</div>
+  {% if k.variacao %}<span class="var{% if k.variacao.bom is True %} bom{% elif k.variacao.bom is False %} ruim{% endif %}">{% if k.variacao.pct %}{% if k.variacao.pct > 0 %}▲{% else %}▼{% endif %} {% endif %}{{ k.variacao.texto }}</span>{% endif %}
+  <span class="sub">{{ k.sub }}</span>
+</{% if k.link %}a{% else %}div{% endif %}>{% endfor %}</div>

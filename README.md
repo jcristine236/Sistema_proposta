@@ -68,6 +68,12 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
 - **Proposta congelada**: ao gerar o link, a proposta guarda uma cópia do modelo e
   dos preços, então mudanças futuras não alteram o que já foi enviado.
 - **Tema**: cores e logos de cada empresa viram variáveis CSS (`nucleo/tema.py`).
+- **Dashboards**: o Início (`/admin`) resume cada departamento e cada um tem seu painel completo
+  (`/admin/<departamento>/painel`). Os números vêm do módulo dono, por um fornecedor
+  `indicadores.<departamento>` (ex.: `comercial/indicadores.py`), montado com as peças de
+  `nucleo/indicadores.py` (período, comparação com o período anterior, minigráficos, colunas,
+  barras e tabelas). Para dar painel a um setor novo: escreva o fornecedor, importe-o no
+  `apps.py` do módulo e acrescente o departamento em `COM_PAINEL` (`painel/views/inicio.py`).
 - **Multiempresa**: todo dado pertence a uma empresa; usuários podem atuar em mais de
   uma; o campo `super_admin` prepara o uso futuro como produto.
 

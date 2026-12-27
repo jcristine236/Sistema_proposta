@@ -312,3 +312,40 @@ class AgendaMeuDiaTest(Comum):
         r = self.client.get("/admin/meu-dia")
         self.assertEqual(r.status_code, 200)
         self.assertNotContains(r, "Invisível")
+
+
+class PainelComercialTest(Comum):
+    def kpi(self, html, rotulo):
+        import re
+        m = re.search(r"<small>" + re.escape(rotulo) + r'</small>\s*<div class="kpi2-linha"><b>([^<]*)</b>', html)
+        return m and m.group(1)
+
+    def test_indicadores(self):
+        agora = timezone.now()
+        g = self.negocio(valor_mensal=Decimal("1000"), etapa=self.etapas["Negociação"])
+        Negocio.objects.filter(pk=g.pk).update(status=Status.GANHO, fechado_em=agora,
+                                                criado_em=agora - timedelta(days=10))
+        p = self.negocio(titulo="Perdido")
+        Negocio.objects.filter(pk=p.pk).update(status=Status.PERDIDO, fechado_em=agora, motivo_perda="Preço")
+        self.negocio(titulo="Aberto", valor_mensal=Decimal("500"))
+        html = self.client.get("/admin/comercial/painel").content.decode()
+        self.assertEqual(self.kpi(html, "Negócios novos"), "3")
+        self.assertEqual(self.kpi(html, "Taxa de ganho"), "50%")
+        self.assertIn("1.000,00", self.kpi(html, "Receita ganha (mensal)"))
+        self.assertIn("500,00", self.kpi(html, "Pipeline em aberto"))
+        self.assertEqual(self.kpi(html, "Ciclo de venda"), "10 dias")
+        self.assertIn("Pipeline por etapa · Vendas<", html)
+        self.assertIn("Preço", html)  # motivos de perda
+
+    def test_so_ve_os_proprios_negocios(self):
+        outro = Usuario.objects.create_user("o@x.com", SENHA, nome="Outro", permissoes=PERFIS["vendedor"]["permissoes"])
+        Membro.objects.create(usuario=outro, empresa=self.caddi)
+        self.negocio(responsavel=outro)
+        self.negocio()
+        html = self.client.get("/admin/comercial/painel").content.decode()
+        self.assertEqual(self.kpi(html, "Negócios novos"), "1")
+
+    def test_modulo_desligado_some_do_inicio(self):
+        self.caddi.modulos = ["contatos", "agenda", "propostas"]
+        self.caddi.save()
+        self.assertEqual(self.client.get("/admin/comercial/painel").status_code, 302)

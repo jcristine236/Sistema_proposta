@@ -1,4 +1,5 @@
-
+import re
+from datetime import timedelta
 
 from django.utils import timezone
 
@@ -10,6 +11,11 @@ from publico.tests.fabrica import criar_proposta
 
 
 class PainelTest(Base):
+    def kpi(self, html, rotulo):
+        """Valor (texto do <b>) do cartão de indicador com esse rótulo."""
+        m = re.search(r"<small>" + re.escape(rotulo) + r"</small>\s*<div class=\"kpi2-linha\"><b>([^<]*)</b>", html)
+        return m and m.group(1)
+
     def test_kpis(self):
         self.login()
         a = criar_proposta(status="ACEITA")
@@ -19,21 +25,52 @@ class PainelTest(Base):
         Visualizacao.objects.create(proposta=b, viewer_id="y", tempo_total_seg=60)
         Evento.objects.create(proposta=a, tipo="ACEITA")
         Evento.objects.create(proposta=a, tipo="CRIADA")
-        html = self.client.get("/admin").content.decode()
-        self.assertIn("<small>Propostas enviadas</small><b>3</b>", html)
-        self.assertIn("<small>Taxa de abertura</small><b>33%</b><span>1 abertas</span>", html)
-        self.assertIn("<small>Conversão</small><b>33%</b><span>1 aceitas</span>", html)
-        self.assertIn("<small>Tempo médio de leitura</small><b>1min 30s</b>", html)
-        self.assertIn("<small>Aguardando abertura</small><b>2</b>", html)
-        self.assertIn("Proposta aceita · <a", html)
+        html = self.client.get("/admin/propostas/painel").content.decode()
+        self.assertEqual(self.kpi(html, "Propostas enviadas"), "3")
+        self.assertEqual(self.kpi(html, "Taxa de abertura"), "33%")
+        self.assertEqual(self.kpi(html, "Conversão"), "33%")
+        self.assertEqual(self.kpi(html, "Tempo médio de leitura"), "1min 30s")
+        self.assertEqual(self.kpi(html, "Aguardando abertura"), "2")
+        self.assertIn("Proposta aceita · ", html)
         self.assertNotIn("Proposta criada", html)
+        self.assertIn("Do envio ao aceite", html)
+
+    def test_comparacao_com_periodo_anterior(self):
+        self.login()
+        criar_proposta()
+        velha = criar_proposta()
+        Proposta.objects.filter(pk=velha.pk).update(publicada_em=timezone.now() - timedelta(days=40))
+        html = self.client.get("/admin/propostas/painel?periodo=30").content.decode()
+        self.assertEqual(self.kpi(html, "Propostas enviadas"), "1")
+        self.assertIn("igual ao período anterior", html)
 
     def test_vazio(self):
         self.login()
-        html = self.client.get("/admin").content.decode()
-        self.assertIn("<small>Taxa de abertura</small><b>-</b>", html)
+        html = self.client.get("/admin/propostas/painel").content.decode()
+        self.assertEqual(self.kpi(html, "Taxa de abertura"), "—")
         self.assertIn("Nenhuma atividade ainda.", html)
         self.assertIn("Tudo em dia.", html)
+
+    def test_inicio_resume_os_departamentos(self):
+        self.login()
+        criar_proposta()
+        html = self.client.get("/admin").content.decode()
+        self.assertIn('href="/admin/comercial/painel">Ver painel completo', html)
+        self.assertIn('href="/admin/propostas/painel">Ver painel completo', html)
+        self.assertEqual(self.kpi(html, "Propostas enviadas"), "1")
+        self.assertIn("Abrir Meu dia", html)
+
+    def test_periodo_invalido_usa_30_dias(self):
+        self.login()
+        html = self.client.get("/admin/propostas/painel?periodo=abc").content.decode()
+        self.assertIn('href="?periodo=30" class="on"', html)
+
+    def test_painel_sem_permissao(self):
+        u = Usuario.objects.create_user("c@x.com", SENHA, nome="C", permissoes={"modulos": {"catalogo": {"ver": True}}})
+        Membro.objects.create(usuario=u, empresa=self.caddi)
+        self.login(email="c@x.com")
+        self.assertRedirects(self.client.get("/admin/propostas/painel"), "/admin/sem-permissao",
+                             fetch_redirect_response=False)
 
     def test_sem_painel_vai_para_primeiro_modulo(self):
         u = Usuario.objects.create_user("c@x.com", SENHA, nome="C", permissoes={"modulos": {"catalogo": {"ver": True}}})

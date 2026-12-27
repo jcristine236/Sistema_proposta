@@ -1,2 +1,16 @@
 {% extends "painel/app.html" %}
-{% block conteudo %}<div class="topo"><div><h1>Painel · {{ empresa.nome }}</h1><p>Acompanhe abertura, leitura e fechamento das propostas.</p></div></div>{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>{{ saudacao }}, {{ primeiro_nome }}</h1><p>{{ hoje|date:"l, d \d\e F" }} · {{ empresa.nome }}</p></div>{% if blocos %}{% include "painel/indicadores/_periodo.html" %}{% endif %}</div>
+{% if dia %}<a class="card faixa-dia" href="/admin/meu-dia">
+  <div><small>Para hoje</small><b>{{ dia.hoje }}</b></div>
+  <div{% if dia.atrasadas %} class="ruim"{% endif %}><small>Atrasadas</small><b>{{ dia.atrasadas }}</b></div>
+  <div><small>Feitas hoje</small><b>{{ dia.feitas }}</b></div>
+  <div class="agenda-dia"><small>Próximos compromissos</small>{% for c in dia.compromissos %}<span><b class="mono">{{ c.inicio|time:"H:i" }}</b> {{ c.titulo }}</span>{% empty %}<span class="muted">Nenhum hoje</span>{% endfor %}</div>
+  <span class="ir">Abrir Meu dia →</span>
+</a>{% endif %}
+{% for b in blocos %}<section class="bloco-depto">
+  <div class="bloco-topo"><h2>{{ b.titulo }}</h2><a href="{{ b.link }}">Ver painel completo →</a></div>
+  {% include "painel/indicadores/_kpis.html" with kpis=b.kpis|slice:":4" %}
+  {% if b.destaque %}<div class="graficos">{% include "painel/indicadores/_grafico.html" with g=b.destaque %}</div>{% endif %}
+</section>{% empty %}{% if not dia %}<div class="card vazio">Nenhum painel disponível para o seu usuário. Use o menu ao lado.</div>{% endif %}{% endfor %}
+{% endblock %}

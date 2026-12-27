@@ -22,7 +22,7 @@ class CascaTest(Base):
         menu = rotulos_menu(self.client.get("/admin").content.decode())
         self.assertEqual(
             menu, ["Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
-                   "Contatos duplicados", "Relatórios do comercial", "Modelos de proposta", "Produtos e planos",
+                   "Contatos duplicados", "Painel do comercial", "Relatórios do comercial", "Modelos de proposta", "Produtos e planos",
                    "Criar proposta", "Consultar propostas", "Painel de propostas", "Minha conta"]
         )
 
@@ -61,7 +61,7 @@ class CascaTest(Base):
         html = self.client.get("/admin").content.decode()
         self.assertIn('<div class="app" style="--primary:#5C026E;', html)
         self.assertIn('src="/empresas/kolp/logo-claro.png"', html)
-        self.assertIn("Painel · KOLP", html)
+        self.assertIn("· KOLP</p>", html)
 
     def test_conta_troca_senha(self):
         Usuario.objects.filter(pk=self.admin.pk).update(trocar_senha=True)

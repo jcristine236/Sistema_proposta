@@ -5,7 +5,6 @@ from django.urls import path
 from propostas.views import modelos, proposta_detalhe, proposta_form, propostas
 
 urlpatterns = [
-    path("admin", propostas.inicio),
     path("admin/propostas", propostas.lista),
     path("admin/propostas/nova", propostas.nova),
     path("admin/propostas/nova/<str:modelo_id>", proposta_form.nova),

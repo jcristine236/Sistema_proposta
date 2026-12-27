@@ -1,7 +1,8 @@
 {% comment %}Menu: trilho com os departamentos; cada um abre ao lado um painel com as seções (Cadastro, Ações, Relatórios) que expandem para baixo.{% endcomment %}
 <aside class="lateral" data-menu>
   <div class="marca">{% if tema.logoClaro %}<img src="{{ tema.logoClaro }}" alt="{{ empresa.nome }}" data-logo data-altura="26" data-largura-max="64" style="height:26px;width:auto;max-width:100%;opacity:0;transition:opacity .25s;display:block">{% else %}<b>{{ empresa.nome|slice:":5" }}</b>{% endif %}</div>
-  <nav class="trilho" aria-label="Departamentos">{% for d in menu.departamentos %}
+  <nav class="trilho" aria-label="Departamentos">
+    <a href="/admin" class="depto{% if menu.inicio_on %} on{% endif %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg><span>Início</span></a>{% for d in menu.departamentos %}
     <button type="button" class="depto{% if d.on %} on{% endif %}" data-depto="{{ d.chave }}" aria-expanded="false" aria-controls="painel-{{ d.chave }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ d.icone|safe }}</svg><span>{{ d.rotulo }}</span></button>{% endfor %}
   </nav>
   <div class="base"><button type="button" class="depto conta-btn" data-depto="conta" aria-expanded="false" aria-controls="painel-conta" title="{{ usuario.nome }} · {{ empresa.nome }}"><span class="ini">{{ usuario.nome|slice:":1"|upper }}</span><span>{{ empresa.nome }}</span></button></div>

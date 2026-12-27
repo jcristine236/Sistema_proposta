@@ -6,7 +6,7 @@ from nucleo.modulos import DEPARTAMENTOS, SECOES, itens_menu, ligado
 from nucleo.permissoes import pode
 from nucleo.tema import tema_de, variaveis_css
 
-_PROPOSTA_INTERNA = re.compile(r"^/admin/propostas/(?!nova)")
+_PROPOSTA_INTERNA = re.compile(r"^/admin/propostas/(?!nova|painel)")
 
 
 def _casa(item, path: str) -> int:
@@ -75,7 +75,7 @@ def montar_menu(usuario, path: str, empresa=None) -> dict:
             s["aberta"] = any(i["on"] for i in s["itens"])
         departamentos.append({"chave": d.chave, "rotulo": d.rotulo, "icone": d.icone, "on": any(i["on"] for i in doxs),
                               "secoes": secoes, "itens": doxs, "em_breve": d.em_breve})
-    return {"departamentos": departamentos, "favoritos": favoritos}
+    return {"departamentos": departamentos, "favoritos": favoritos, "inicio_on": path == "/admin"}
 
 
 def painel(request):

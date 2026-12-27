@@ -262,3 +262,55 @@ fieldset:disabled .btn { opacity: .5; }
 .eco-editor .eco-add-row{padding:2px 0 11px 52px;display:flex;flex-wrap:wrap;gap:16px;border-bottom:1px solid #e3e6eb}
 .eco-editor .eco-add{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#5b6478;cursor:pointer;user-select:none}
 .eco-editor .eco-add.on{color:#1c2438;font-weight:600}
+
+/* Dashboards (Início e painéis por departamento) */
+.lateral a.depto { text-decoration: none; }
+.chips-periodo { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips-periodo a { font-size: 12.5px; padding: 6px 12px; border-radius: 99px; border: 1.5px solid var(--line); background: #fff; color: var(--muted); text-decoration: none; font-weight: 600; }
+.chips-periodo a.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .kpis { grid-template-columns: 1fr; } }
+.kpi2 { display: grid; gap: 4px; align-content: start; margin: 0 !important; text-decoration: none; color: inherit; padding: 16px 18px; }
+a.kpi2:hover { border-color: var(--accent); }
+.kpi2 small { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.kpi2-linha { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; min-height: 34px; }
+.kpi2 b { font-family: var(--font-num); font-size: 24px; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; }
+.kpi2 .spark { width: 84px; height: 28px; flex: none; }
+.kpi2 .spark polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.kpi2 .var { font-size: 12px; font-weight: 600; color: var(--muted); }
+.kpi2 .var.bom { color: var(--ok); }
+.kpi2 .var.ruim { color: var(--danger); }
+.kpi2 .sub { font-size: 12px; color: var(--muted); }
+.graficos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.graficos .card { margin: 0 !important; }
+.grafico.largo { grid-column: 1 / -1; }
+.grafico-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.grafico-topo h2 { margin: 0; }
+.legenda { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.colunas-g { display: flex; gap: 0; padding-top: 18px; }
+.grupo-g { flex: 1; min-width: 0; }
+.barras-g { height: 190px; display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 0 3px; border-bottom: 1px solid var(--line); }
+.barras-g .col { position: relative; flex: 1; max-width: 34px; border-radius: 4px 4px 0 0; }
+.barras-g .col em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 11px; color: var(--muted); padding-bottom: 2px; white-space: nowrap; }
+.grupo-g small { display: block; text-align: center; font-size: 11px; color: var(--muted); padding-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hbarras { display: grid; gap: 12px; }
+.hb-rotulo { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; margin-bottom: 4px; }
+.hb-rotulo b { font-family: var(--font-num); font-size: 13px; white-space: nowrap; }
+.hb-trilho { height: 9px; background: #eef1f5; border-radius: 99px; overflow: hidden; }
+.hb-trilho i { display: block; height: 100%; border-radius: 99px; }
+.hbarra small { font-size: 12px; color: var(--muted); }
+.grafico .nota { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+.bloco-depto { margin-top: 26px; }
+.bloco-topo { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.bloco-topo h2 { font-size: 19px; }
+.bloco-topo a { font-weight: 600; font-size: 14px; }
+.faixa-dia { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; text-decoration: none; color: inherit; margin-top: 0 !important; }
+.faixa-dia:hover { border-color: var(--accent); }
+.faixa-dia small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.faixa-dia b { font-family: var(--font-num); font-size: 26px; }
+.faixa-dia .ruim b { color: var(--danger); }
+.faixa-dia .agenda-dia { display: grid; gap: 2px; font-size: 13.5px; flex: 1; min-width: 200px; }
+.faixa-dia .ir { font-weight: 600; color: var(--accent-ink); }
+@media (max-width: 900px) { .graficos { grid-template-columns: 1fr; } }

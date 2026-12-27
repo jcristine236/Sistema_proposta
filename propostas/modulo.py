@@ -21,8 +21,8 @@ MODULO = Modulo(
         "catalogo": Permissao("Produtos e planos", ["ver", "criar", "editar", "excluir"]),
     },
     menu=[
-        ItemMenu("/admin", "Painel de propostas", ICONE_PAINEL, "painel", departamento="propostas", secao="relatorios",
-                 ordem=30, ativo_exato=True),
+        ItemMenu("/admin/propostas/painel", "Painel de propostas", ICONE_PAINEL, "painel", departamento="propostas",
+                 secao="relatorios", ordem=30),
         ItemMenu("/admin/propostas", "Consultar propostas", ICONE_PROPOSTAS, "propostas", departamento="propostas",
                  ordem=21, favorito_padrao=True),
         ItemMenu("/admin/propostas/nova", "Criar proposta", ICONE_NOVA, "propostas", acao="criar", departamento="propostas",

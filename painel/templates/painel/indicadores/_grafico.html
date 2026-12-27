@@ -1,0 +1,16 @@
+<div class="card grafico{% if g.largura == 2 %} largo{% endif %}">
+  <div class="grafico-topo"><h2>{{ g.titulo }}</h2>{% if g.legenda and g.legenda|length > 1 %}<div class="legenda">{% for nome, cor in g.legenda %}<span><i style="background:{{ cor }}"></i>{{ nome }}</span>{% endfor %}</div>{% endif %}</div>
+  {% if g.vazio %}<div class="vazio">{{ g.texto_vazio|default:"Sem dados no período." }}</div>
+  {% elif g.tipo == "colunas" %}
+    <div class="colunas-g{% if g.poucos %} poucos{% endif %}" role="img" aria-label="{{ g.titulo }}">{% for gr in g.grupos %}<div class="grupo-g">
+      <div class="barras-g">{% for b in gr.barras %}<span class="col" style="height:{{ b.pct }}%;background:{{ b.cor }}" title="{{ b.serie }} · {{ gr.rotulo }}: {{ b.fmt }}">{% if g.poucos and b.v %}<em>{{ b.fmt }}</em>{% endif %}</span>{% endfor %}</div>
+      <small>{{ gr.rotulo }}</small></div>{% endfor %}</div>
+  {% elif g.tipo == "barras" %}
+    <div class="hbarras">{% for i in g.itens %}<div class="hbarra"><div class="hb-rotulo"><span>{{ i.rotulo }}</span><b>{{ i.fmt }}</b></div><div class="hb-trilho"><i style="width:{{ i.pct }}%;background:{{ i.cor }}"></i></div>{% if i.sub %}<small>{{ i.sub }}</small>{% endif %}</div>{% endfor %}</div>
+  {% elif g.tipo == "tabela" %}
+    <div class="tabela-wrap"><table class="tabela"><thead><tr>{% for c in g.colunas %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for l in g.linhas %}<tr>{% for c in l %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  {% elif g.tipo == "lista" %}
+    <div class="linha-tempo">{% for i in g.itens %}<div><span class="muted">{% if i.quando %}{{ i.quando|data_hora_br }}{% endif %}</span><span>{% if i.link %}<a href="{{ i.link }}">{{ i.texto }}</a>{% else %}{{ i.texto }}{% endif %}{% if i.extra %} <span class="mono muted">{{ i.extra }}</span>{% endif %}</span></div>{% endfor %}</div>
+  {% endif %}
+  {% if g.nota %}<p class="nota">{{ g.nota }}</p>{% endif %}
+</div>
