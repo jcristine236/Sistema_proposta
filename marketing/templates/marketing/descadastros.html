@@ -1,0 +1,7 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Descadastros</h1><p>E-mails que não recebem mais campanhas nem cadências da {{ empresa.nome }}. Quem pede para sair também perde o "aceita marketing" no cadastro.</p></div></div>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>E-mail</th><th>Motivo</th><th>Quando</th></tr></thead><tbody>
+{% for s in lista %}<tr><td>{{ s.email }}</td><td>{{ s.get_motivo_display }}</td><td class="muted">{{ s.criado_em|data_hora_br }}</td></tr>{% empty %}<tr><td colspan="3" class="vazio">Ninguém pediu para sair.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

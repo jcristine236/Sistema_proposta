@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     "contatos",
     "agenda",
     "comercial",
+    "marketing",
     "propostas",
     "painel",
     "publico",

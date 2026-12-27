@@ -1,0 +1,177 @@
+"""Campanhas de e-mail: criar, escolher público, enviar/agendar e acompanhar resultados."""
+
+from datetime import datetime
+
+from django.db.models import Count, Q
+from django.http import Http404, JsonResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from contatos.models import Etiqueta
+from fila.tarefas import enfileirar
+from marketing import envio as sv
+from marketing.models import Campanha, Envio, EstadoEnvio, ModeloEmail, StatusCampanha, Supressao
+from marketing.views import registrar
+from nucleo.auth import exige_acao, exige_sessao, pode_agir
+from painel.views.cadastros import txt
+
+CLASSE = {"rascunho": "RASCUNHO", "agendada": "PUBLICADA", "enviando": "ABERTA", "enviada": "ACEITA", "cancelada": "EXPIRADA"}
+QUEM = [("todos", "Pessoas e empresas"), ("pessoas", "Só pessoas"), ("empresas", "Só empresas (e-mail geral)")]
+
+
+def _campanha(request, cid) -> Campanha:
+    c = Campanha.objects.filter(id=cid, empresa=request.empresa).select_related("modelo").first()
+    if c is None:
+        raise Http404
+    return c
+
+
+def _publico(dados) -> dict:
+    etiquetas = [e for e in dados.getlist("etiquetas") if e][:30] if hasattr(dados, "getlist") else []
+    quem = dados.get("quem") if dados.get("quem") in dict(QUEM) else "todos"
+    uf = txt(dados, "uf", 2).upper()
+    return {"quem": quem, "etiquetas": etiquetas, "uf": uf if len(uf) == 2 else "", "cidade": txt(dados, "cidade", 80),
+            "segmento": txt(dados, "segmento", 80), "origem": txt(dados, "origem", 60)}
+
+
+def resultados(qs) -> dict:
+    r = qs.aggregate(total=Count("id"), enviados=Count("id", filter=Q(estado=EstadoEnvio.ENVIADO)),
+                     abertos=Count("id", filter=Q(aberto_em__isnull=False)),
+                     clicados=Count("id", filter=Q(clicado_em__isnull=False)),
+                     falhas=Count("id", filter=Q(estado__in=[EstadoEnvio.FALHOU, EstadoEnvio.DEVOLVIDO])),
+                     fila=Count("id", filter=Q(estado=EstadoEnvio.FILA)))
+    base = r["enviados"] or 0
+    r["taxa_abertura"] = round(100 * r["abertos"] / base) if base else 0
+    r["taxa_clique"] = round(100 * r["clicados"] / base) if base else 0
+    return r
+
+
+@exige_sessao("emails")
+def lista(request):
+    campanhas = list(Campanha.objects.filter(empresa=request.empresa).order_by("-criado_em")[:200])
+    contas = {r["campanha_id"]: r for r in Envio.objects.filter(campanha__in=campanhas).values("campanha_id").annotate(
+        enviados=Count("id", filter=Q(estado=EstadoEnvio.ENVIADO)), abertos=Count("id", filter=Q(aberto_em__isnull=False)),
+        clicados=Count("id", filter=Q(clicado_em__isnull=False))).order_by()}
+    for c in campanhas:
+        r = contas.get(c.id, {})
+        c.enviados, c.abertos, c.clicados = r.get("enviados", 0), r.get("abertos", 0), r.get("clicados", 0)
+        c.taxa = round(100 * c.abertos / c.enviados) if c.enviados else None
+        c.classe = CLASSE[c.status]
+    return render(request, "marketing/campanhas.html", {"campanhas": campanhas, "pode_criar": pode_agir(request, "emails", "criar")})
+
+
+def _form(request, c=None, acao_url="/admin/marketing/campanhas/nova", **extra):
+    empresa = request.empresa
+    publico = (c.publico if c else None) or {"quem": "todos"}
+    return render(request, "marketing/campanha_form.html", {
+        "c": c, "publico": publico, "quem": QUEM, "acao_url": acao_url,
+        "modelos": ModeloEmail.objects.filter(empresa=empresa, ativo=True),
+        "etiquetas": Etiqueta.objects.filter(empresa=empresa).order_by("nome"),
+        "configurado": sv.config_de(empresa) is not None, **extra})
+
+
+@exige_sessao("emails", "criar")
+def nova(request):
+    if request.method != "POST":
+        return _form(request)
+    return _salvar(request, None)
+
+
+@exige_sessao("emails", "editar")
+def editar(request, cid):
+    c = _campanha(request, cid)
+    if c.status not in (StatusCampanha.RASCUNHO, StatusCampanha.AGENDADA):
+        return redirect(f"/admin/marketing/campanhas/{c.id}")
+    if request.method != "POST":
+        return _form(request, c, acao_url=f"/admin/marketing/campanhas/{c.id}/editar")
+    return _salvar(request, c)
+
+
+def _salvar(request, c):
+    f, empresa = request.POST, request.empresa
+    nome = txt(f, "nome", 120)
+    modelo = ModeloEmail.objects.filter(id=f.get("modelo"), empresa=empresa, ativo=True).first()
+    novo = c is None
+    url = "/admin/marketing/campanhas/nova" if novo else f"/admin/marketing/campanhas/{c.id}/editar"
+    c = c or Campanha(empresa=empresa, criado_por=request.usuario)
+    c.nome, c.modelo, c.publico = nome, modelo, _publico(f)
+    if not nome or modelo is None:
+        return _form(request, c, acao_url=url, erro="Dê um nome à campanha e escolha o modelo de e-mail.")
+    c.assunto, c.pre_cabecalho, c.blocos = modelo.assunto, modelo.pre_cabecalho, modelo.blocos
+    acao = f.get("acao") or "rascunho"
+    if acao in ("enviar", "agendar"):
+        if sv.config_de(empresa) is None:
+            return _form(request, c, acao_url=url, erro="Configure o envio de e-mail antes de enviar.")
+        if not sv.destinatarios(empresa, c.publico):
+            return _form(request, c, acao_url=url, erro="Ninguém neste público pode receber (precisa ter e-mail e ter aceitado marketing).")
+    if acao == "agendar":
+        try:
+            quando = timezone.make_aware(datetime.strptime(f.get("agendada_para") or "", "%Y-%m-%dT%H:%M"))
+        except ValueError:
+            return _form(request, c, acao_url=url, erro="Informe data e hora do envio.")
+        if quando < timezone.now():
+            return _form(request, c, acao_url=url, erro="A data do envio já passou.")
+        c.status, c.agendada_para = StatusCampanha.AGENDADA, quando
+    elif acao == "enviar":
+        c.status, c.agendada_para = StatusCampanha.AGENDADA, timezone.now()
+    else:
+        c.status, c.agendada_para = StatusCampanha.RASCUNHO, None
+    c.save()
+    registrar(request, "CRIAR" if novo else "EDITAR", "Campanha", f"{c.nome} ({c.get_status_display()})")
+    if acao == "enviar":
+        enfileirar("marketing.disparar_campanha", empresa=empresa, chave=f"campanha:{c.id}", campanha_id=c.id)
+    return redirect(f"/admin/marketing/campanhas/{c.id}")
+
+
+@exige_acao("emails", "ver")
+def contar_publico(request):
+    n = len(sv.destinatarios(request.empresa, _publico(request.GET)))
+    return JsonResponse({"total": n})
+
+
+@exige_sessao("emails")
+def detalhe(request, cid):
+    c = _campanha(request, cid)
+    envios = Envio.objects.filter(campanha=c)
+    filtro = request.GET.get("filtro") or ""
+    qs = envios.select_related("pessoa", "contato")
+    if filtro == "abertos":
+        qs = qs.filter(aberto_em__isnull=False)
+    elif filtro == "clicados":
+        qs = qs.filter(clicado_em__isnull=False)
+    elif filtro == "falhas":
+        qs = qs.filter(estado__in=[EstadoEnvio.FALHOU, EstadoEnvio.DEVOLVIDO, EstadoEnvio.SUPRIMIDO])
+    saidas = Supressao.objects.filter(envio__campanha=c).count()
+    return render(request, "marketing/campanha.html", {
+        "c": c, "classe": CLASSE[c.status], "r": resultados(envios), "descadastros": saidas, "filtro": filtro,
+        "envios": qs.order_by("-aberto_em", "email")[:500], "pode_editar": pode_agir(request, "emails", "editar"),
+        "publico_previsto": len(sv.destinatarios(request.empresa, c.publico or {})) if c.status in ("rascunho", "agendada") else None})
+
+
+@require_POST
+@exige_sessao("emails", "editar")
+def cancelar(request, cid):
+    c = _campanha(request, cid)
+    if c.status in (StatusCampanha.AGENDADA, StatusCampanha.ENVIANDO):
+        c.status = StatusCampanha.CANCELADA
+        c.save(update_fields=["status"])
+        Envio.objects.filter(campanha=c, estado=EstadoEnvio.FILA).delete()
+        registrar(request, "EDITAR", "Campanha", f"{c.nome}: cancelada")
+    return redirect(f"/admin/marketing/campanhas/{c.id}")
+
+
+@require_POST
+@exige_sessao("emails", "excluir")
+def excluir(request, cid):
+    c = _campanha(request, cid)
+    if c.status == StatusCampanha.RASCUNHO:
+        registrar(request, "EXCLUIR", "Campanha", c.nome)
+        c.delete()
+    return redirect("/admin/marketing/campanhas")
+
+
+@exige_sessao("emails")
+def descadastros(request):
+    lista = Supressao.objects.filter(empresa=request.empresa).order_by("-criado_em")[:500]
+    return render(request, "marketing/descadastros.html", {"lista": lista})

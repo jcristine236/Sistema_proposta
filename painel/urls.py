@@ -13,6 +13,7 @@ urlpatterns = [
     path("admin", inicio.inicio),
     path("admin/comercial/painel", inicio.departamento, {"chave": "comercial"}),
     path("admin/propostas/painel", inicio.departamento, {"chave": "propostas"}),
+    path("admin/marketing/painel", inicio.departamento, {"chave": "marketing"}),
     # Cadastros (clientes, catálogo, empresa, empresas, usuários, auditoria, uploads)
     path("", include("painel.urls_cadastros")),
 ]

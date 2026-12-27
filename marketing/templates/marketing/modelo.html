@@ -1,0 +1,28 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/marketing/modelos" class="muted">← Modelos de e-mail</a><h1 style="margin-top:6px">{{ m.nome }}</h1></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">{% if pode_editar %}<form method="post" action="/admin/marketing/modelos/{{ m.id }}/alternar">{% csrf_token %}<button class="btn claro pequeno">{% if m.ativo %}Desativar{% else %}Ativar{% endif %}</button></form><form method="post" action="/admin/marketing/modelos/{{ m.id }}/excluir">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Excluir o modelo &quot;{{ m.nome }}&quot;? (Se já foi usado em campanhas, ele só será desativado.)">Excluir</button></form>{% endif %}</div></div>
+<div class="editor-email" data-editor-email data-id="{{ m.id }}" data-pode="{% if pode_editar %}1{% endif %}">
+  <div class="ee-lado">
+    <div class="card">
+      <div class="campo"><label>Nome do modelo</label><input data-campo="nome" value="{{ m.nome }}" maxlength="120"></div>
+      <div class="campo"><label>Assunto</label><input data-campo="assunto" value="{{ m.assunto }}" maxlength="200"></div>
+      <div class="campo"><label>Texto de prévia <span class="muted">(aparece ao lado do assunto na caixa de entrada)</span></label><input data-campo="pre_cabecalho" value="{{ m.pre_cabecalho }}" maxlength="200"></div>
+      <div class="variaveis"><small>Variáveis (clique para copiar):</small>{% for k, r in variaveis %}<button type="button" class="chip" data-var="{{ k }}" title="{{ r }}">{{ r }}</button>{% endfor %}
+        <p class="muted" style="font-size:12px;margin:6px 0 0">Valor padrão se estiver vazio: <span class="mono">{% templatetag openvariable %}contato.primeiro_nome|tudo bem{% templatetag closevariable %}</span></p></div>
+    </div>
+    <div data-blocos></div>
+    <div class="card ee-adicionar"><small>Adicionar bloco:</small>{% for k, r in tipos.items %}<button type="button" class="btn claro pequeno" data-add="{{ k }}">+ {{ r }}</button>{% endfor %}</div>
+  </div>
+  <div class="ee-previa">
+    <div class="ee-barra"><div class="chips-periodo"><a href="#" class="on" data-largura="640">Computador</a><a href="#" data-largura="380">Celular</a></div>
+      <div style="display:flex;gap:8px">{% if pode_editar %}<button type="button" class="btn claro pequeno" data-testar>Enviar teste para mim</button><button type="button" class="btn pequeno" data-salvar>Salvar</button>{% endif %}</div></div>
+    <div class="alerta" data-msg hidden></div>
+    <div class="ee-assunto"><small>Assunto:</small> <b data-assunto-previa></b></div>
+    <div class="ee-moldura"><iframe data-iframe sandbox title="Prévia do e-mail"></iframe></div>
+  </div>
+</div>
+{{ m.blocos|json_script:"blocos-iniciais" }}
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}" src="{% static 'js/editor-email.js' %}" defer></script>{% endblock %}

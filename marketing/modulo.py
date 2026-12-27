@@ -1,0 +1,46 @@
+"""Módulo Marketing: modelos de e-mail, campanhas e cadências."""
+
+from nucleo.modulos import ItemMenu, Modulo, Permissao
+
+ICONE_MODELO = '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>'
+ICONE_CADENCIA = '<path d="M4 6h4v4H4zM10 14h4v4h-4zM16 6h4v4h-4z"></path><path d="M8 8h8M12 10v4"></path>'
+ICONE_NOVA = '<path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4z"></path>'
+ICONE_CAMPANHAS = '<path d="M3 11v2a1 1 0 001 1h3l5 4V6L7 10H4a1 1 0 00-1 1z"></path><path d="M16 8.5a5 5 0 010 7"></path>'
+ICONE_PAINEL = '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z"></path>'
+ICONE_ENVIO = '<path d="M4 4h16v12H5.2L4 17.2z"></path><path d="M8 9h8M8 12h5"></path>'
+ICONE_SUPRESSAO = '<circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path>'
+
+MODULO = Modulo(
+    chave="marketing",
+    nome="Marketing",
+    descricao="Modelos de e-mail, campanhas com rastreio de aberturas e cliques, e cadências de prospecção.",
+    ordem=20,
+    permissoes={
+        "emails": Permissao("Modelos de e-mail e campanhas", ["ver", "criar", "editar", "excluir"]),
+        "cadencias": Permissao("Cadências", ["ver", "criar", "editar", "excluir"], escopo=True),
+        "envio_email": Permissao("Configurar envio de e-mail", ["ver", "editar"]),
+    },
+    menu=[
+        ItemMenu("/admin/marketing/modelos", "Modelos de e-mail", ICONE_MODELO, "emails", departamento="marketing",
+                 secao="cadastro", ordem=1),
+        ItemMenu("/admin/marketing/cadencias", "Cadências", ICONE_CADENCIA, "cadencias", departamento="marketing",
+                 secao="cadastro", ordem=2),
+        ItemMenu("/admin/marketing/campanhas/nova", "Nova campanha", ICONE_NOVA, "emails", acao="criar",
+                 departamento="marketing", ordem=10),
+        ItemMenu("/admin/marketing/campanhas", "Campanhas de e-mail", ICONE_CAMPANHAS, "emails", departamento="marketing",
+                 ordem=11),
+        ItemMenu("/admin/marketing/descadastros", "Descadastros", ICONE_SUPRESSAO, "emails", departamento="marketing",
+                 ordem=12),
+        ItemMenu("/admin/marketing/painel", "Painel de marketing", ICONE_PAINEL, "emails", departamento="marketing",
+                 secao="relatorios", ordem=20),
+        ItemMenu("/admin/marketing/envio", "Envio de e-mail", ICONE_ENVIO, "envio_email", acao="editar",
+                 departamento="config", secao="Integrações", ordem=95),
+    ],
+    perfis={
+        "administrador": {"emails": "*", "cadencias": "*", "envio_email": "*"},
+        "gerente": {"emails": "*", "cadencias": "*", "envio_email": ["ver"]},
+        "vendedor": {"emails": ["ver"], "cadencias": ["ver", "criar", "editar"]},
+        "leitura": {"emails": ["ver"], "cadencias": ["ver"]},
+    },
+    escopo_perfis={"administrador": "todos", "gerente": "todos", "leitura": "todos"},
+)

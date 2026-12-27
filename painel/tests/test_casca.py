@@ -23,7 +23,8 @@ class CascaTest(Base):
         self.assertEqual(
             menu, ["Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
                    "Contatos duplicados", "Painel do comercial", "Relatórios do comercial", "Modelos de proposta", "Produtos e planos",
-                   "Criar proposta", "Consultar propostas", "Painel de propostas", "Minha conta"]
+                   "Criar proposta", "Consultar propostas", "Painel de propostas", "Modelos de e-mail", "Cadências",
+                   "Campanhas de e-mail", "Descadastros", "Painel de marketing", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):

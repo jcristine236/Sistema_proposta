@@ -182,6 +182,12 @@ Se tarefas ficarem esperando mais de 5 minutos, a tela avisa: confira se o servi
 Depois de atualizar o sistema (`git pull`), reinicie os dois serviços:
 `nssm restart propostas` e `nssm restart propostas-trabalhador`.
 
+**E-mail marketing.** Em **Configurações → Integrações → Envio de e-mail** informe o servidor
+SMTP do provedor contratado (Amazon SES, Brevo, SendGrid, Mailgun...) e o remetente. Antes do
+primeiro envio, cadastre no DNS do domínio do remetente os registros **SPF**, **DKIM** e
+**DMARC** que o provedor indicar; sem eles os e-mails caem no spam. Os links de abertura, clique
+e descadastro usam o domínio das propostas da empresa (`/e/...`), que o Caddy já deixa público.
+
 Os webhooks das integrações chegam em `https://<painel>/webhooks/<provedor>`. Se o painel
 estiver restrito ao IP do escritório, use o domínio das propostas
 (`https://propostas.caddi.com.br/webhooks/<provedor>`): o Caddy já libera esse caminho lá.

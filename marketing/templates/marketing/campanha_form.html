@@ -1,0 +1,48 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/marketing/campanhas" class="muted">← Campanhas</a><h1 style="margin-top:6px">{% if c.nome %}{{ c.nome }}{% else %}Nova campanha{% endif %}</h1></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+{% if not configurado %}<div class="alerta aviso">O envio de e-mail ainda não foi configurado. Dá para montar a campanha e salvar como rascunho; para enviar, configure em <a href="/admin/marketing/envio">Configurações → Envio de e-mail</a>.</div>{% endif %}
+<form method="post" action="{{ acao_url }}" data-form-campanha>{% csrf_token %}
+<div class="grade" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">
+  <div class="card"><h2>1. O quê</h2>
+    <div class="campo"><label>Nome da campanha (interno)</label><input name="nome" value="{{ c.nome|default:'' }}" placeholder="Ex.: Novidades de janeiro" required maxlength="120"></div>
+    <div class="campo"><label>Modelo de e-mail</label><select name="modelo" required><option value="">Escolha...</option>{% for m in modelos %}<option value="{{ m.id }}"{% if c.modelo_id == m.id %} selected{% endif %}>{{ m.nome }} — {{ m.assunto }}</option>{% endfor %}</select>
+      <div class="ajuda">{% if not modelos %}Nenhum modelo ativo. <a href="/admin/marketing/modelos">Crie um modelo</a> primeiro.{% else %}O e-mail é copiado na hora do envio: mudar o modelo depois não altera o que foi enviado.{% endif %}</div></div>
+  </div>
+  <div class="card"><h2>2. Para quem</h2>
+    <div class="campo"><label>Enviar para</label><select name="quem" data-publico>{% for k, r in quem %}<option value="{{ k }}"{% if publico.quem == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    {% if etiquetas %}<div class="campo"><label>Com alguma destas etiquetas <span class="muted">(nenhuma marcada = todos)</span></label><div class="check-grade">{% for e in etiquetas %}<label class="check-inline"><input type="checkbox" name="etiquetas" value="{{ e.id }}" data-publico{% if e.id in publico.etiquetas %} checked{% endif %}> <span style="color:{{ e.cor }}">●</span> {{ e.nome }}</label>{% endfor %}</div></div>{% endif %}
+    <div class="linha2"><div class="campo"><label>Cidade</label><input name="cidade" value="{{ publico.cidade|default:'' }}" data-publico></div><div class="campo"><label>UF</label><input name="uf" value="{{ publico.uf|default:'' }}" maxlength="2" data-publico></div></div>
+    <div class="linha2"><div class="campo"><label>Segmento</label><input name="segmento" value="{{ publico.segmento|default:'' }}" data-publico></div><div class="campo"><label>Origem</label><input name="origem" value="{{ publico.origem|default:'' }}" data-publico></div></div>
+    <div class="alerta ok" style="margin:0"><b data-total>…</b> pessoa(s) vão receber. <span class="muted">Só entram contatos com e-mail que aceitaram receber marketing e não pediram para sair.</span></div>
+  </div>
+</div>
+<div class="card" style="margin-top:16px"><h2>3. Quando</h2>
+  <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+    <button class="btn claro" name="acao" value="rascunho">Salvar rascunho</button>
+    <div class="campo" style="margin:0"><label>Agendar para</label><input type="datetime-local" name="agendada_para" value="{% if c.agendada_para %}{{ c.agendada_para|date:'Y-m-d\TH:i' }}{% endif %}"></div>
+    <button class="btn claro" name="acao" value="agendar">Agendar</button>
+    <button class="btn destaque" name="acao" value="enviar" data-confirmar="Enviar a campanha agora?">Enviar agora</button>
+  </div>
+</div>
+</form>
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var form = document.querySelector("[data-form-campanha]"), total = document.querySelector("[data-total]"), t;
+  function contar() {
+    clearTimeout(t);
+    t = setTimeout(function () {
+      var p = new URLSearchParams();
+      form.querySelectorAll("[data-publico]").forEach(function (c) {
+        if (c.type === "checkbox") { if (c.checked) p.append(c.name, c.value); } else p.append(c.name, c.value);
+      });
+      fetch("/admin/marketing/campanhas/publico?" + p.toString(), { credentials: "same-origin" })
+        .then(function (r) { return r.json(); }).then(function (j) { total.textContent = j.total; });
+    }, 300);
+  }
+  form.addEventListener("input", contar); form.addEventListener("change", contar); contar();
+})();
+</script>{% endblock %}

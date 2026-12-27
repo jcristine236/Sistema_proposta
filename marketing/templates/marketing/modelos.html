@@ -1,0 +1,10 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Modelos de e-mail</h1><p>Monte os e-mails uma vez e use nas campanhas e nas cadências. As cores e o logo vêm da marca da {{ empresa.nome }}.</p></div>
+{% if pode_criar %}<form method="post" action="/admin/marketing/modelos/novo">{% csrf_token %}<button class="btn destaque">+ Novo modelo</button></form>{% endif %}</div>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Modelo</th><th>Assunto</th><th>Atualizado</th><th></th></tr></thead><tbody>
+{% for m in modelos %}<tr{% if not m.ativo %} style="opacity:.55"{% endif %}><td><a href="/admin/marketing/modelos/{{ m.id }}"><b>{{ m.nome }}</b></a>{% if not m.ativo %} <span class="status EXPIRADA">Inativo</span>{% endif %}</td><td>{{ m.assunto }}</td><td class="muted">{{ m.atualizado_em|data_hora_br }}</td>
+<td style="text-align:right;white-space:nowrap">{% if pode_criar %}<form method="post" action="/admin/marketing/modelos/novo" style="display:inline">{% csrf_token %}<input type="hidden" name="copiar" value="{{ m.id }}"><button class="btn claro pequeno">Duplicar</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="vazio">Nenhum modelo ainda. Crie o primeiro para começar.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -6,9 +6,11 @@ from django.test import TestCase
 from django.urls import URLPattern, URLResolver, get_resolver
 
 # Abertas de propósito: a proposta do cliente (link sem login), as imagens dela, o rastreio e o
-# aceite/recusa feitos pelo cliente, o webhook do D4Sign (protegido por token) e a tela de login.
+# aceite/recusa feitos pelo cliente, o webhook do D4Sign (protegido por token), os links dos e-mails
+# de marketing (abertura, clique e descadastro, pelo token do envio) e a tela de login.
 PUBLICAS = {
     "p/x", "uploads/x", "api/rastreio", "api/propostas/x/decisao", "api/d4sign/webhook", "login", "",
+    "e/a/x.gif", "e/c/x/x", "e/sair/x",
 }
 
 

@@ -1,0 +1,9 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Cadências</h1><p>Sequências de contato com intervalos: e-mail, espera, tarefa de ligação, novo e-mail... Param sozinhas quando o contato responde, fecha negócio ou pede para sair.</p></div>
+{% if pode_criar %}<form method="post" action="/admin/marketing/cadencias/nova" style="display:flex;gap:6px">{% csrf_token %}<input class="input-inline" name="nome" placeholder="Nome da nova cadência" required aria-label="Nome da nova cadência"><button class="btn destaque">+ Criar</button></form>{% endif %}</div>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Cadência</th><th>Passos</th><th>Em andamento</th><th>Situação</th></tr></thead><tbody>
+{% for c in cadencias %}<tr><td><a href="/admin/marketing/cadencias/{{ c.id }}"><b>{{ c.nome }}</b></a>{% if c.descricao %}<div class="muted" style="font-size:12.5px">{{ c.descricao }}</div>{% endif %}</td><td>{{ c.n_passos }}</td><td>{{ c.ativas }}</td><td>{% if c.ativa %}<span class="status ACEITA">Ativa</span>{% else %}<span class="status EXPIRADA">Pausada</span>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="4" class="vazio">Nenhuma cadência ainda.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

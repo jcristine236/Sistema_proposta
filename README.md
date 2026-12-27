@@ -74,6 +74,15 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   `nucleo/indicadores.py` (período, comparação com o período anterior, minigráficos, colunas,
   barras e tabelas). Para dar painel a um setor novo: escreva o fornecedor, importe-o no
   `apps.py` do módulo e acrescente o departamento em `COM_PAINEL` (`painel/views/inicio.py`).
+- **Marketing** (`marketing/`): modelos de e-mail montados por blocos (sem HTML livre;
+  `marketing/render.py` gera HTML compatível com programas de e-mail, com as cores e o logo da
+  empresa), campanhas para quem aceitou receber marketing (filtros por etiqueta, cidade, UF,
+  segmento e origem), cadências (e-mail → espera → tarefa no Meu dia...) com horário comercial e
+  saída automática quando o contato responde, ganha/perde o negócio ou aceita a proposta.
+  Aberturas, cliques e descadastro (inclusive "um clique", RFC 8058) passam por `/e/...` com o
+  token de cada envio; quem sai entra em `Supressao` e perde o "aceita marketing". O envio usa
+  SMTP de um provedor (Amazon SES, Brevo, SendGrid, Mailgun...) cuja senha fica no cofre; o modo
+  teste não envia nada. Tudo sai pelo trabalhador (fila).
 - **Multiempresa**: todo dado pertence a uma empresa; usuários podem atuar em mais de
   uma; o campo `super_admin` prepara o uso futuro como produto.
 
@@ -86,7 +95,9 @@ Sistema_proposta/
   propostas/                 modelos, propostas, cálculo, validação, blocos e templates da proposta
   painel/                    telas do painel (/admin)
   publico/                   proposta pública (/p/<link>), rastreio, aceite, webhook D4Sign
-  integracoes/               D4Sign
+  marketing/                 modelos de e-mail, campanhas, cadências, descadastros
+  fila/                      tarefas em segundo plano (comando trabalhador)
+  integracoes/               D4Sign, cofre de credenciais, webhooks
   seed/                      empresas e modelos iniciais (comando semear)
   static/                    CSS e JS (painel, editor, proposta)
   publico_raiz/empresas/     logos de cada empresa

@@ -1,0 +1,208 @@
+"""Marketing: modelos de e-mail, campanhas, envios rastreados, descadastros e cadências.
+
+Contatos e pessoas vêm de `contatos` (plataforma). Negócios e propostas só por eventos."""
+
+from django.db import models
+from django.db.models import Q
+
+from contatos.models import Contato, Pessoa
+from nucleo.models import Empresa, Usuario, novo_id
+
+
+def _id():
+    return models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
+
+
+class ConfigEnvio(models.Model):
+    """Remetente da empresa. Servidor e senha ficam no cofre (provedor "email.smtp")."""
+
+    empresa = models.OneToOneField(Empresa, primary_key=True, on_delete=models.CASCADE, related_name="config_envio")
+    nome_remetente = models.CharField(max_length=80)
+    email_remetente = models.CharField(max_length=160)
+    responder_para = models.CharField(max_length=160, blank=True, default="")
+    # Endereço físico no rodapé (exigido por boas práticas e pelos provedores)
+    endereco = models.CharField(max_length=250, blank=True, default="")
+    provedor = models.CharField(max_length=20, default="smtp")  # smtp | teste
+    limite_por_hora = models.PositiveIntegerField(default=300)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+
+class ModeloEmail(models.Model):
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="modelos_email")
+    nome = models.CharField(max_length=120)
+    assunto = models.CharField(max_length=200)
+    pre_cabecalho = models.CharField(max_length=200, blank=True, default="")  # texto ao lado do assunto
+    blocos = models.JSONField(default=list)
+    ativo = models.BooleanField(default=True)
+    criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class StatusCampanha(models.TextChoices):
+    RASCUNHO = "rascunho", "Rascunho"
+    AGENDADA = "agendada", "Agendada"
+    ENVIANDO = "enviando", "Enviando"
+    ENVIADA = "enviada", "Enviada"
+    CANCELADA = "cancelada", "Cancelada"
+
+
+class Campanha(models.Model):
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="campanhas")
+    nome = models.CharField(max_length=120)
+    modelo = models.ForeignKey(ModeloEmail, null=True, blank=True, on_delete=models.SET_NULL, related_name="campanhas")
+    # Cópia do modelo no envio (mudar o modelo depois não muda o que foi enviado)
+    assunto = models.CharField(max_length=200, blank=True, default="")
+    pre_cabecalho = models.CharField(max_length=200, blank=True, default="")
+    blocos = models.JSONField(default=list, blank=True)
+    # Quem recebe: {"etiquetas": [...], "uf": "", "cidade": "", "segmento": "", "origem": "", "quem": "pessoas|empresas|todos"}
+    publico = models.JSONField(default=dict, blank=True)
+    status = models.CharField(max_length=12, choices=StatusCampanha.choices, default=StatusCampanha.RASCUNHO)
+    agendada_para = models.DateTimeField(null=True, blank=True)
+    iniciada_em = models.DateTimeField(null=True, blank=True)
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
+
+
+class EstadoEnvio(models.TextChoices):
+    FILA = "fila", "Na fila"
+    ENVIADO = "enviado", "Enviado"
+    FALHOU = "falhou", "Falhou"
+    SUPRIMIDO = "suprimido", "Não enviado (descadastrado)"
+    DEVOLVIDO = "devolvido", "Devolvido"
+
+
+class Envio(models.Model):
+    """Um e-mail para uma pessoa. O `token` identifica o envio no rastreio e no descadastro."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    campanha = models.ForeignKey(Campanha, null=True, blank=True, on_delete=models.CASCADE, related_name="envios")
+    inscricao = models.ForeignKey("Inscricao", null=True, blank=True, on_delete=models.SET_NULL, related_name="envios")
+    contato = models.ForeignKey(Contato, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    pessoa = models.ForeignKey(Pessoa, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    email = models.CharField(max_length=160)
+    nome = models.CharField(max_length=200, blank=True, default="")
+    assunto = models.CharField(max_length=250, blank=True, default="")
+    # Para cadências e envios avulsos (campanha usa os blocos dela)
+    blocos = models.JSONField(null=True, blank=True)
+    remetente = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    token = models.CharField(max_length=40, unique=True)
+    estado = models.CharField(max_length=12, choices=EstadoEnvio.choices, default=EstadoEnvio.FILA)
+    enviar_em = models.DateTimeField(null=True, blank=True)
+    enviado_em = models.DateTimeField(null=True, blank=True)
+    aberto_em = models.DateTimeField(null=True, blank=True)
+    aberturas = models.PositiveIntegerField(default=0)
+    clicado_em = models.DateTimeField(null=True, blank=True)
+    cliques = models.PositiveIntegerField(default=0)
+    erro = models.TextField(blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
+        indexes = [models.Index(fields=["empresa", "estado"]), models.Index(fields=["empresa", "enviado_em"])]
+        constraints = [models.UniqueConstraint(fields=["campanha", "email"], condition=Q(campanha__isnull=False),
+                                               name="envio_unico_por_campanha")]
+
+
+class Supressao(models.Model):
+    """E-mails que não recebem mais marketing da empresa (descadastro, devolução, reclamação)."""
+
+    class Motivo(models.TextChoices):
+        DESCADASTRO = "descadastro", "Pediu para sair"
+        DEVOLUCAO = "devolucao", "E-mail devolvido"
+        RECLAMACAO = "reclamacao", "Marcou como spam"
+        MANUAL = "manual", "Incluído manualmente"
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    email = models.CharField(max_length=160)
+    motivo = models.CharField(max_length=12, choices=Motivo.choices)
+    envio = models.ForeignKey(Envio, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["empresa", "email"], name="supressao_unica")]
+
+
+class Cadencia(models.Model):
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="cadencias")
+    nome = models.CharField(max_length=120)
+    descricao = models.CharField(max_length=250, blank=True, default="")
+    ativa = models.BooleanField(default=True)
+    # Só em dias úteis, entre estas horas (horário de Brasília)
+    dias_uteis = models.BooleanField(default=True)
+    hora_inicio = models.PositiveSmallIntegerField(default=8)
+    hora_fim = models.PositiveSmallIntegerField(default=18)
+    # Sai sozinho quando: {"proposta_aceita": true, "negocio_ganho": true, "negocio_perdido": true, "respondeu": true}
+    sair_quando = models.JSONField(default=dict, blank=True)
+    criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["nome"]
+
+
+class TipoPasso(models.TextChoices):
+    EMAIL = "email", "Enviar e-mail"
+    TAREFA = "tarefa", "Criar tarefa"
+
+
+class Passo(models.Model):
+    id = _id()
+    cadencia = models.ForeignKey(Cadencia, on_delete=models.CASCADE, related_name="passos")
+    ordem = models.PositiveSmallIntegerField(default=0)
+    tipo = models.CharField(max_length=10, choices=TipoPasso.choices, default=TipoPasso.EMAIL)
+    espera_dias = models.PositiveSmallIntegerField(default=0)  # depois do passo anterior
+    modelo = models.ForeignKey(ModeloEmail, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    tarefa_tipo = models.CharField(max_length=20, blank=True, default="ligacao")
+    tarefa_titulo = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        ordering = ["ordem"]
+
+
+class EstadoInscricao(models.TextChoices):
+    ATIVA = "ativa", "Em andamento"
+    PAUSADA = "pausada", "Pausada"
+    CONCLUIDA = "concluida", "Concluída"
+    SAIU = "saiu", "Saiu"
+
+
+class Inscricao(models.Model):
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    cadencia = models.ForeignKey(Cadencia, on_delete=models.CASCADE, related_name="inscricoes")
+    contato = models.ForeignKey(Contato, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    pessoa = models.ForeignKey(Pessoa, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    email = models.CharField(max_length=160, blank=True, default="")
+    nome = models.CharField(max_length=200, blank=True, default="")
+    responsavel = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    passo_atual = models.PositiveSmallIntegerField(default=0)  # índice do próximo passo a executar
+    proximo_em = models.DateTimeField(null=True, blank=True, db_index=True)
+    estado = models.CharField(max_length=10, choices=EstadoInscricao.choices, default=EstadoInscricao.ATIVA)
+    motivo_saida = models.CharField(max_length=120, blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
+        constraints = [
+            models.UniqueConstraint(fields=["cadencia", "pessoa"], condition=Q(estado__in=["ativa", "pausada"], pessoa__isnull=False),
+                                    name="inscricao_ativa_pessoa"),
+            models.UniqueConstraint(fields=["cadencia", "contato"], condition=Q(estado__in=["ativa", "pausada"], pessoa__isnull=True),
+                                    name="inscricao_ativa_contato"),
+        ]

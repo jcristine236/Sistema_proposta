@@ -1,0 +1,27 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/marketing/campanhas" class="muted">← Campanhas</a><h1 style="margin-top:6px">{{ c.nome }} <span class="status {{ classe }}" style="vertical-align:middle">{{ c.get_status_display }}</span></h1>
+<p>{{ c.assunto }}{% if c.agendada_para and c.status == "agendada" %} · agendada para {{ c.agendada_para|data_hora_br }}{% endif %}{% if c.concluida_em %} · concluída em {{ c.concluida_em|data_hora_br }}{% endif %}</p></div>
+{% if pode_editar %}<div style="display:flex;gap:8px">
+{% if c.status == "rascunho" or c.status == "agendada" %}<a class="btn claro pequeno" href="/admin/marketing/campanhas/{{ c.id }}/editar">Editar</a>{% endif %}
+{% if c.status == "agendada" or c.status == "enviando" %}<form method="post" action="/admin/marketing/campanhas/{{ c.id }}/cancelar">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Cancelar o envio? Quem ainda não recebeu não vai receber.">Cancelar envio</button></form>{% endif %}
+{% if c.status == "rascunho" %}<form method="post" action="/admin/marketing/campanhas/{{ c.id }}/excluir">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Excluir o rascunho?">Excluir</button></form>{% endif %}
+</div>{% endif %}</div>
+{% if publico_previsto is not None %}<div class="alerta aviso">Público previsto agora: <b>{{ publico_previsto }}</b> pessoa(s). A lista final é montada na hora do envio.</div>{% endif %}
+<div class="numeros">
+  <div class="card"><small>Enviados</small><b>{{ r.enviados }}</b>{% if r.fila %}<span> · {{ r.fila }} na fila</span>{% endif %}</div>
+  <div class="card"><small>Abertos</small><b>{{ r.taxa_abertura }}%</b><span> · {{ r.abertos }}</span></div>
+  <div class="card"><small>Cliques</small><b>{{ r.taxa_clique }}%</b><span> · {{ r.clicados }}</span></div>
+  <div class="card"><small>Descadastros</small><b>{{ descadastros }}</b></div>
+  <div class="card"><small>Falhas</small><b>{{ r.falhas }}</b></div>
+</div>
+<p class="muted" style="font-size:12.5px;margin-top:-6px">Aberturas são aproximadas: alguns programas de e-mail bloqueiam imagens e outros (como o Apple Mail) abrem tudo automaticamente. Cliques são o número mais confiável.</p>
+<nav class="chips-periodo" style="margin:10px 0 12px"><a href="?" class="{% if not filtro %}on{% endif %}">Todos</a><a href="?filtro=abertos" class="{% if filtro == 'abertos' %}on{% endif %}">Abriram</a><a href="?filtro=clicados" class="{% if filtro == 'clicados' %}on{% endif %}">Clicaram</a><a href="?filtro=falhas" class="{% if filtro == 'falhas' %}on{% endif %}">Não entregues</a></nav>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Para</th><th>Situação</th><th>Enviado</th><th>Abriu</th><th>Clicou</th></tr></thead><tbody>
+{% for e in envios %}<tr><td>{% if e.pessoa %}<a href="/admin/contatos/pessoas/{{ e.pessoa_id }}">{{ e.nome }}</a>{% elif e.contato %}<a href="/admin/contatos/empresas/{{ e.contato_id }}">{{ e.nome }}</a>{% else %}{{ e.nome }}{% endif %}<div class="muted" style="font-size:12.5px">{{ e.email }}</div></td>
+<td>{{ e.get_estado_display }}{% if e.erro %}<div class="muted" style="font-size:12px">{{ e.erro|truncatechars:80 }}</div>{% endif %}</td>
+<td class="muted">{% if e.enviado_em %}{{ e.enviado_em|data_hora_br }}{% endif %}</td><td>{% if e.aberto_em %}{{ e.aberto_em|data_hora_br }}{% if e.aberturas > 1 %} <span class="muted">({{ e.aberturas }}×)</span>{% endif %}{% endif %}</td><td>{% if e.clicado_em %}{{ e.clicado_em|data_hora_br }}{% if e.cliques > 1 %} <span class="muted">({{ e.cliques }}×)</span>{% endif %}{% endif %}</td></tr>
+{% empty %}<tr><td colspan="5" class="vazio">{% if c.status == "rascunho" or c.status == "agendada" %}A lista aparece quando o envio começar.{% else %}Ninguém aqui.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "painel/base.html" %}
+{% block corpo %}<main class="login" style="{{ estilo_tema }}"><div class="card" style="max-width:440px;margin:10vh auto;text-align:center">
+<h1 style="font-size:22px">{{ empresa.nome }}</h1>
+{% if feito %}<p>Pronto. <b>{{ email }}</b> não vai mais receber nossos e-mails de marketing.</p>
+<p class="muted" style="font-size:13px">Se foi engano, responda a qualquer e-mail nosso pedindo para voltar.</p>
+{% else %}<p>Não quer mais receber nossos e-mails em <b>{{ email }}</b>?</p>
+<form method="post">{% csrf_token %}<button class="btn destaque">Sim, parar de receber</button></form>{% endif %}
+</div></main>{% endblock %}

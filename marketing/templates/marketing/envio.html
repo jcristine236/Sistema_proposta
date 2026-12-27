@@ -1,0 +1,45 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Envio de e-mail</h1><p>De onde saem as campanhas e cadências da {{ empresa.nome }}. A senha fica criptografada no cofre do sistema.</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+{% if ok %}<div class="alerta ok">Configuração salva.</div>{% endif %}
+{% if ok_teste %}<div class="alerta ok">{{ ok_teste }}</div>{% endif %}
+<div class="grade" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start">
+<form method="post" class="card">{% csrf_token %}
+  <h2>Remetente</h2>
+  <div class="linha2"><div class="campo"><label>Nome que aparece</label><input name="nome_remetente" value="{{ c.nome_remetente|default:empresa.nome }}" required></div>
+  <div class="campo"><label>E-mail do remetente</label><input name="email_remetente" type="email" value="{{ c.email_remetente }}" placeholder="contato@{{ dominio }}" required></div></div>
+  <div class="linha2"><div class="campo"><label>Respostas vão para</label><input name="responder_para" type="email" value="{{ c.responder_para }}" placeholder="Igual ao remetente"><div class="ajuda">Nas cadências, a resposta vai para o vendedor responsável.</div></div>
+  <div class="campo"><label>Máximo de e-mails por hora</label><input name="limite_por_hora" type="number" min="10" max="20000" value="{{ c.limite_por_hora|default:300 }}"><div class="ajuda">Domínio novo: comece baixo (100–300) e aumente aos poucos.</div></div></div>
+  <div class="campo"><label>Endereço no rodapé</label><input name="endereco" value="{{ c.endereco }}" placeholder="Rua, número, cidade/UF"><div class="ajuda">Provedores e boas práticas pedem o endereço físico de quem envia.</div></div>
+  <h2 style="margin-top:8px">Servidor de envio</h2>
+  <label class="check-inline" style="margin-bottom:12px"><input type="checkbox" name="modo_teste" value="1"{% if c.provedor == "teste" %} checked{% endif %} data-alternar="#smtp"> Modo teste (registra tudo, mas não envia de verdade)</label>
+  <div id="smtp">
+  <div class="campo"><label>Provedor</label><select data-preset>{% for k, p in presets.items %}<option value="{{ k }}" data-host="{{ p.1 }}" data-porta="{{ p.2 }}"{% if smtp.host == p.1 and p.1 %} selected{% endif %}>{{ p.0 }}</option>{% endfor %}</select></div>
+  <div class="linha2"><div class="campo"><label>Servidor SMTP</label><input name="host" value="{{ smtp.host }}" placeholder="smtp.provedor.com"></div>
+  <div class="campo"><label>Porta</label><select name="porta"><option value="587"{% if smtp.porta == 587 or not smtp.porta %} selected{% endif %}>587 (STARTTLS)</option><option value="465"{% if smtp.porta == 465 %} selected{% endif %}>465 (SSL)</option><option value="2525"{% if smtp.porta == 2525 %} selected{% endif %}>2525</option><option value="25"{% if smtp.porta == 25 %} selected{% endif %}>25</option></select></div></div>
+  <div class="linha2"><div class="campo"><label>Usuário</label><input name="usuario" value="{{ smtp.usuario }}" autocomplete="off"></div>
+  <div class="campo"><label>Senha / chave</label><input name="senha" type="password" autocomplete="new-password" placeholder="{% if tem_senha %}•••••• (deixe em branco para manter){% endif %}"></div></div>
+  </div>
+  {% if pode_editar %}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Salvar</button>{% if c %}<button class="btn claro" name="acao" value="testar" formnovalidate>Enviar teste para {{ usuario.email }}</button>{% endif %}</div>{% endif %}
+</form>
+<div class="card"><h2>Antes de enviar campanhas</h2>
+  <p style="font-size:14px">Para os e-mails não caírem no spam, o domínio <b>{{ dominio }}</b> precisa destes registros no DNS (onde o domínio está hospedado). O provedor de envio mostra os valores exatos.</p>
+  <ul style="font-size:14px;line-height:1.7;padding-left:18px">
+    <li><b>SPF</b> (TXT): autoriza o provedor a enviar pelo domínio.</li>
+    <li><b>DKIM</b> (CNAME ou TXT): assinatura que prova que o e-mail é seu.</li>
+    <li><b>DMARC</b> (TXT em <span class="mono">_dmarc.{{ dominio }}</span>): comece com <span class="mono">v=DMARC1; p=none; rua=mailto:dmarc@{{ dominio }}</span>.</li>
+  </ul>
+  <p style="font-size:14px">O sistema já cumpre as regras do Gmail e do Yahoo para envio em volume: descadastro em um clique, link de saída em todo e-mail e envio só para quem aceitou receber marketing (LGPD).</p>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var sel = document.querySelector("[data-preset]"), host = document.querySelector("[name=host]"), porta = document.querySelector("[name=porta]");
+  if (sel) sel.addEventListener("change", function () { var o = sel.selectedOptions[0]; if (o.dataset.host) host.value = o.dataset.host; porta.value = o.dataset.porta; });
+  var teste = document.querySelector("[data-alternar]"), bloco = document.querySelector("#smtp");
+  function ver() { bloco.style.display = teste.checked ? "none" : ""; }
+  if (teste) { teste.addEventListener("change", ver); ver(); }
+})();
+</script>{% endblock %}

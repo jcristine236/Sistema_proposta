@@ -1,0 +1,31 @@
+/* Marketing: editor de e-mail, campanhas e cadências */
+.editor-email { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }
+.editor-email .card { margin: 0 0 14px !important; }
+.ee-previa { position: sticky; top: 16px; }
+.ee-barra { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.ee-assunto { font-size: 13.5px; margin-bottom: 8px; color: var(--muted); }
+.ee-assunto b { color: var(--text); }
+.ee-moldura { background: #e9edf3; border-radius: 12px; padding: 14px; display: flex; justify-content: center; }
+.ee-moldura iframe { width: 100%; max-width: 640px; height: calc(100vh - 220px); min-height: 480px; border: 0; background: #fff; border-radius: 8px; transition: max-width .2s; }
+.ee-bloco-topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.ee-bloco-topo .btn { height: 26px; padding: 0 8px; }
+.ee-adicionar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ee-adicionar small { width: 100%; color: var(--muted); font-weight: 600; }
+.variaveis { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.variaveis small { width: 100%; color: var(--muted); font-weight: 600; font-size: 12px; }
+.chip { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.numeros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.numeros .card { margin: 0 !important; padding: 14px 16px; }
+.numeros small { display: block; color: var(--muted); font-size: 12px; font-weight: 600; }
+.numeros b { font-family: var(--font-num); font-size: 22px; }
+.numeros span { font-size: 12px; color: var(--muted); }
+.passo { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: start; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.passo:last-child { border-bottom: 0; }
+.passo .n { width: 30px; height: 30px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.passo .espera { font-size: 12px; color: var(--muted); }
+.check-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 12px; }
+@media (max-width: 1000px) { .editor-email { grid-template-columns: 1fr; } .ee-previa { position: static; } .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.status.RASCUNHO { background: #f1f5f9; color: #64748b; }
+.campo .check-inline { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13.5px; margin: 0; }
+.campo .check-inline input[type="checkbox"] { width: auto; height: auto; padding: 0; margin: 0; }
