@@ -87,9 +87,20 @@ def destinatarios(empresa, publico: dict) -> list[dict]:
             vistos.add(e)
             saida.append({"email": e, **dados})
 
+    segmento = None
+    if publico.get("lista"):
+        from contatos.models import Segmento
+
+        segmento = Segmento.objects.filter(empresa=empresa, id=publico["lista"]).first()
+        if segmento is None:
+            return []
+    from contatos import filtros as fl
+
     if quem in ("pessoas", "todos"):
         qs = Pessoa.objects.filter(empresa=empresa, excluido_em__isnull=True, aceita_marketing=True) \
             .exclude(email__isnull=True).exclude(email="").select_related("organizacao")
+        if segmento:
+            qs = qs.filter(id__in=fl.pessoas(empresa, segmento.filtros).values("id"))
         if etiquetas:
             qs = qs.filter(Q(etiquetas__id__in=etiquetas) | Q(organizacao__etiquetas__id__in=etiquetas))
         for k, campo in filtros.items():
@@ -102,6 +113,8 @@ def destinatarios(empresa, publico: dict) -> list[dict]:
     if quem in ("empresas", "todos"):
         qs = Contato.objects.filter(empresa=empresa, excluido_em__isnull=True, aceita_marketing=True) \
             .exclude(email__isnull=True).exclude(email="")
+        if segmento:
+            qs = qs.filter(id__in=fl.empresas(empresa, segmento.filtros).values("id"))
         if etiquetas:
             qs = qs.filter(etiquetas__id__in=etiquetas)
         for k, campo in filtros.items():

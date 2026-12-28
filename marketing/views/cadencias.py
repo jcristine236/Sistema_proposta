@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from agenda.models import TipoTarefa
-from contatos.models import Contato, Etiqueta, Pessoa
+from contatos.models import Contato, Etiqueta, Pessoa, Segmento
 from marketing import cadencias as cd
 from marketing.envio import config_de
 from marketing.models import Cadencia, EstadoInscricao, Inscricao, ModeloEmail, Passo, TipoPasso
@@ -78,8 +78,9 @@ def detalhe(request, cid):
         "modelos": ModeloEmail.objects.filter(empresa=empresa, ativo=True), "tipos_passo": TipoPasso.choices,
         "tipos_tarefa": TipoTarefa.choices, "saidas": [(k, r, (c.sair_quando or {}).get(k, False)) for k, r in cd.SAIDAS.items()],
         "etiquetas": Etiqueta.objects.filter(empresa=empresa).order_by("nome"),
+        "segmentos": Segmento.objects.filter(empresa=empresa),
         "pode_editar": pode_agir(request, "cadencias", "editar"), "msg": request.GET.get("msg", "")[:300],
-        "horas": range(0, 24), "revisao": revisar(c, passos, config_de(empresa))})
+        "horas": range(0, 25), "revisao": revisar(c, passos, config_de(empresa))})
 
 
 @require_POST
@@ -94,7 +95,7 @@ def salvar(request, cid):
         ini, fim = int(f.get("hora_inicio") or 8), int(f.get("hora_fim") or 18)
     except ValueError:
         ini, fim = 8, 18
-    c.hora_inicio, c.hora_fim = max(0, min(ini, 22)), max(1, min(fim, 23))
+    c.hora_inicio, c.hora_fim = max(0, min(ini, 22)), max(1, min(fim, 24))
     if c.hora_fim <= c.hora_inicio:
         c.hora_fim = c.hora_inicio + 1
     c.sair_quando = {k: bool(f.get(f"sair_{k}")) for k in cd.SAIDAS}
@@ -155,7 +156,16 @@ def passo_acao(request, cid, pid):
 def inscrever(request, cid):
     c, f, empresa = _cad(request, cid), request.POST, request.empresa
     alvos = []
-    if f.get("etiqueta"):
+    if f.get("segmento"):
+        from contatos import filtros as fl
+
+        seg = Segmento.objects.filter(id=f.get("segmento"), empresa=empresa).first()
+        if seg:
+            pessoas = list(fl.pessoas(empresa, seg.filtros).select_related("organizacao")[:500])
+            com_pessoa = {p.organizacao_id for p in pessoas}
+            alvos = [("pessoa", p) for p in pessoas] + [
+                ("empresa", o) for o in fl.empresas(empresa, seg.filtros)[:500] if o.id not in com_pessoa]
+    elif f.get("etiqueta"):
         et = Etiqueta.objects.filter(id=f.get("etiqueta"), empresa=empresa).first()
         if et:
             pessoas = list(Pessoa.objects.filter(Q(etiquetas=et) | Q(organizacao__etiquetas=et), empresa=empresa,

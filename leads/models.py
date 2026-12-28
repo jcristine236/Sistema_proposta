@@ -71,6 +71,9 @@ class EstabelecimentoRF(models.Model):
     telefone1 = models.CharField(max_length=14, blank=True, default="")
     telefone2 = models.CharField(max_length=14, blank=True, default="")
     email = models.CharField(max_length=160, blank=True, default="")
+    # Em quantas empresas diferentes este e-mail / domínio aparece (e-mail de contador: ver leads/contador.py)
+    email_qtd = models.PositiveIntegerField(default=0)
+    dominio_qtd = models.PositiveIntegerField(default=0)
     competencia = models.CharField(max_length=7, db_index=True)
 
     class Meta:
@@ -109,3 +112,82 @@ class Importacao(models.Model):
 
     class Meta:
         ordering = ["-iniciada_em"]
+
+
+# ------------------------------------------------------------------ fontes de leads da empresa
+
+def _pk():
+    from nucleo.ids import novo_id
+
+    return models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
+
+
+def _token():
+    import secrets
+
+    return secrets.token_urlsafe(18)
+
+
+class FormularioCaptura(models.Model):
+    """Formulário público (link, iframe no site ou POST de outro sistema) que vira lead."""
+
+    CAMPOS = {"nome": "Nome", "email": "E-mail", "celular": "Celular / WhatsApp", "empresa": "Empresa",
+              "cargo": "Cargo", "cnpj": "CNPJ", "cidade": "Cidade", "mensagem": "Mensagem"}
+
+    id = _pk()
+    empresa = models.ForeignKey("nucleo.Empresa", on_delete=models.CASCADE, related_name="formularios_captura")
+    nome = models.CharField(max_length=80)  # interno: "Site - fale conosco"
+    token = models.CharField(max_length=40, unique=True, default=_token)
+    titulo = models.CharField(max_length=120, default="Fale com a gente")
+    texto = models.CharField(max_length=400, blank=True, default="")
+    botao = models.CharField(max_length=40, default="Enviar")
+    campos = models.JSONField(default=list)  # chaves de CAMPOS, na ordem
+    obrigatorios = models.JSONField(default=list)
+    agradecimento = models.CharField(max_length=300, default="Recebemos seus dados. Em breve falamos com você.")
+    etiqueta = models.ForeignKey("contatos.Etiqueta", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    responsavel = models.ForeignKey("nucleo.Usuario", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    cadencia_id = models.CharField(max_length=32, blank=True, default="")  # inscreve na cadência (módulo marketing)
+    pedir_consentimento = models.BooleanField(default=True)
+    ativo = models.BooleanField(default=True)
+    recebidos = models.PositiveIntegerField(default=0)
+    ultimo_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class TokenCaptura(models.Model):
+    """Chave pessoal da extensão do navegador (captura do LinkedIn e de qualquer página)."""
+
+    id = _pk()
+    empresa = models.ForeignKey("nucleo.Empresa", on_delete=models.CASCADE, related_name="+")
+    usuario = models.ForeignKey("nucleo.Usuario", on_delete=models.CASCADE, related_name="tokens_captura")
+    prefixo = models.CharField(max_length=8)
+    hash = models.CharField(max_length=64, unique=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    usado_em = models.DateTimeField(null=True, blank=True)
+    capturas = models.PositiveIntegerField(default=0)
+
+
+class ImportacaoPlanilha(models.Model):
+    class Estado(models.TextChoices):
+        MAPEANDO = "mapeando", "Aguardando as colunas"
+        CONCLUIDA = "concluida", "Concluída"
+
+    id = _pk()
+    empresa = models.ForeignKey("nucleo.Empresa", on_delete=models.CASCADE, related_name="+")
+    usuario = models.ForeignKey("nucleo.Usuario", null=True, on_delete=models.SET_NULL, related_name="+")
+    arquivo = models.CharField(max_length=200)
+    colunas = models.JSONField(default=list)
+    linhas = models.JSONField(default=list)
+    mapa = models.JSONField(default=dict)
+    estado = models.CharField(max_length=12, choices=Estado.choices, default=Estado.MAPEANDO)
+    contagens = models.JSONField(default=dict)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-criado_em"]

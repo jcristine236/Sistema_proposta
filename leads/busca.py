@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Q
+from django.utils import timezone
 
 from contatos.models import Contato, Etiqueta, Pessoa
 from contatos.servicos import registrar_atividade, so_digitos
@@ -31,6 +32,7 @@ class Busca:
     aberta_ate: date | None = None
     capital_min: Decimal | None = None
     com_email: bool = False
+    email: str = ""  # "" qualquer | sem_contador | proprio
     com_telefone: bool = False
     texto: str = ""
     ordem: str = "recentes"
@@ -61,6 +63,7 @@ def ler(dados) -> Busca:
         sem_mei=bool(dados.get("sem_mei")), so_matriz=bool(dados.get("so_matriz")),
         aberta_de=_data(dados.get("aberta_de")), aberta_ate=_data(dados.get("aberta_ate")), capital_min=capital,
         com_email=bool(dados.get("com_email")), com_telefone=bool(dados.get("com_telefone")),
+        email=dados.get("email") if dados.get("email") in ("sem_contador", "proprio") else "",
         texto=(dados.get("q") or "").strip()[:100], ordem=dados.get("ordem") if dados.get("ordem") in ORDENS else "recentes")
 
 
@@ -103,8 +106,16 @@ def consulta(b: Busca):
         qs = qs.filter(inicio__lte=b.aberta_ate)
     if b.capital_min is not None:
         qs = qs.filter(empresa__capital__gte=b.capital_min)
-    if b.com_email:
+    if b.com_email or b.email:
         qs = qs.exclude(email="")
+    if b.email:
+        from leads.contador import q_contador
+
+        qs = qs.exclude(q_contador())
+        if b.email == "proprio":
+            from marketing.verificacao import SETOR
+
+            qs = qs.exclude(email__iregex=r"^(" + "|".join(re.escape(s) for s in sorted(SETOR)) + r")(\.[^@]*)?@")
     if b.com_telefone:
         qs = qs.exclude(telefone1="")
     if b.texto:
@@ -153,6 +164,9 @@ def enriquecer(lista: list[EstabelecimentoRF], empresa) -> None:
         e.ja_contato = e.cnpj in ja
         e.razao = e.empresa.razao_social if e.empresa_id and _tem_empresa(e) else ""
         e.nome = e.nome_fantasia or e.razao or e.cnpj_fmt
+        from leads.contador import tipo
+
+        e.tipo_email = tipo(e)
 
 
 def _tem_empresa(e) -> bool:
@@ -162,7 +176,8 @@ def _tem_empresa(e) -> bool:
         return False
 
 
-def adicionar(empresa, usuario, cnpjs: list[str], etiqueta: Etiqueta | None = None, com_socios: bool = False) -> tuple[int, int]:
+def adicionar(empresa, usuario, cnpjs: list[str], etiqueta: Etiqueta | None = None, com_socios: bool = False,
+              sem_contador: bool = True) -> tuple[int, int]:
     """Cria contatos a partir dos CNPJs. Devolve (criados, já existentes)."""
     cnpjs = [c for c in dict.fromkeys(so_digitos(c) for c in cnpjs) if len(c) == 14][:MAX_ADICIONAR]
     lista = list(EstabelecimentoRF.objects.filter(cnpj__in=cnpjs).select_related("empresa"))
@@ -174,9 +189,18 @@ def adicionar(empresa, usuario, cnpjs: list[str], etiqueta: Etiqueta | None = No
             existentes += 1
             continue
         endereco = " ".join(p for p in (e.tipo_logradouro.title(), e.logradouro.title()) if p)
+        email, nota = e.email or None, ""
+        if sem_contador and e.tipo_email == "contador":
+            email, nota = None, f" E-mail da Receita ({e.email.lower()}) parece ser do contador e não foi trazido."
+        rf = e.empresa if _tem_empresa(e) else None
+        from contatos.firmografia import porte_da_receita
+
         c = Contato.objects.create(
             empresa=empresa, organizacao=(e.nome_fantasia or e.razao or e.cnpj_fmt).title()[:200],
-            razao_social=e.razao[:200] or None, cnpj=e.cnpj_fmt, email=e.email or None,
+            razao_social=e.razao[:200] or None, cnpj=e.cnpj_fmt, email=email,
+            cnae=e.cnae or None, natureza=(rf.natureza or None) if rf else None,
+            capital_social=rf.capital if rf else None, porte=porte_da_receita(rf.porte, bool(rf.mei)) if rf else None,
+            abertura=e.inicio, situacao_lead="novo", situacao_em=timezone.now(),
             telefone=e.telefone_fmt or None, segmento=e.cnae_desc[:80] or None,
             cep=f"{e.cep[:5]}-{e.cep[5:]}" if len(e.cep) == 8 else None, endereco=endereco[:200] or None,
             numero=e.numero or None, complemento=e.complemento.title()[:80] or None, bairro=e.bairro.title()[:80] or None,
@@ -191,7 +215,7 @@ def adicionar(empresa, usuario, cnpjs: list[str], etiqueta: Etiqueta | None = No
                                           origem="Busca de leads (CNPJ)", base_legal="legitimo_interesse", dono=usuario)
                 if etiqueta:
                     p.etiquetas.add(etiqueta)
-        registrar_atividade(empresa, titulo="Adicionado pela busca de leads", texto=f"CNPJ {e.cnpj_fmt} · {e.cnae_desc}",
+        registrar_atividade(empresa, titulo="Adicionado pela busca de leads", texto=f"CNPJ {e.cnpj_fmt} · {e.cnae_desc}.{nota}",
                             tipo="contato", modulo="leads", contato_id=c.id, autor=usuario)
         criados += 1
     return criados, existentes

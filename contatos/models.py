@@ -69,6 +69,18 @@ class Contato(Base):
     telefone = models.CharField(max_length=20, null=True, blank=True)
     site = models.CharField(max_length=200, null=True, blank=True)
     segmento = models.CharField(max_length=80, null=True, blank=True)
+    # Dados para segmentar (ver contatos/firmografia.py): atividade, tipo, porte, tamanho, idade
+    cnae = models.CharField(max_length=7, null=True, blank=True, db_index=True)
+    natureza = models.CharField(max_length=4, null=True, blank=True)
+    capital_social = models.DecimalField(max_digits=16, decimal_places=2, null=True, blank=True)
+    porte = models.CharField(max_length=8, null=True, blank=True)
+    funcionarios = models.CharField(max_length=10, null=True, blank=True)
+    abertura = models.DateField(null=True, blank=True)
+    linkedin = models.CharField(max_length=200, null=True, blank=True)
+    # Prospecção: None = não é lead (cliente ou contato comum); senão novo|contato|qualificado|descartado
+    situacao_lead = models.CharField(max_length=12, null=True, blank=True, db_index=True)
+    motivo_descarte = models.CharField(max_length=120, null=True, blank=True)
+    situacao_em = models.DateTimeField(null=True, blank=True)  # quando a situação de lead mudou
     cep = models.CharField(max_length=9, null=True, blank=True)
     endereco = models.CharField(max_length=200, null=True, blank=True)
     numero = models.CharField(max_length=20, null=True, blank=True)
@@ -95,6 +107,7 @@ class Pessoa(Base):
     nome = models.CharField(max_length=120)
     cargo = models.CharField(max_length=80, null=True, blank=True)
     email = models.CharField(max_length=160, null=True, blank=True)
+    linkedin = models.CharField(max_length=200, null=True, blank=True)
     celular = models.CharField(max_length=20, null=True, blank=True)
     telefone = models.CharField(max_length=20, null=True, blank=True)
     aniversario = models.DateField(null=True, blank=True)
@@ -193,3 +206,22 @@ class Anexo(models.Model):
 
     class Meta:
         ordering = ["-criado_em"]
+
+
+class Segmento(models.Model):
+    """Filtro salvo de contatos (ex.: "Indústrias de SP, LTDA, 11-50 funcionários"), usado na lista,
+    nas cadências e nas campanhas. Os filtros ficam em JSON (ver contatos/filtros.py)."""
+
+    id = _pk()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="segmentos")
+    nome = models.CharField(max_length=80)
+    filtros = models.JSONField(default=dict)
+    criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["nome"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "nome"], name="segmento_nome_unico")]
+
+    def __str__(self):
+        return self.nome

@@ -10,15 +10,8 @@
 </div>
 <div class="filtros">
   <div class="abas">{% for chave, nome in abas.items %}<a class="aba {% if aba == chave %}on{% endif %}" href="/admin/contatos?aba={{ chave }}">{{ nome }}</a>{% endfor %}</div>
-  {% if aba != "lixeira" %}
-  <form class="filtros" style="margin:0">
-    <input type="hidden" name="aba" value="{{ aba }}">
-    <input name="q" value="{{ busca }}" placeholder="Buscar por nome, e-mail, CNPJ, cidade..." class="input-inline" style="width:280px" aria-label="Buscar">
-    {% if etiquetas %}<select name="etiqueta" aria-label="Etiqueta"><option value="">Todas as etiquetas</option>{% for e in etiquetas %}<option value="{{ e.id }}"{% if e.id == etiqueta %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select>{% endif %}
-    <button class="btn claro pequeno">Filtrar</button>
-  </form>
-  {% endif %}
 </div>
+{% if aba != "lixeira" %}{% include "contatos/_filtros.html" with extra_hidden=hidden_aba %}{% endif %}
 {% if erro %}<div class="alerta erro">{{ erro }}{% if duplicado %} <a href="/admin/contatos/{% if aba == 'pessoas' %}pessoas{% else %}empresas{% endif %}/{{ duplicado.id }}">Abrir cadastro existente</a>{% endif %}</div>{% endif %}
 {% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
 

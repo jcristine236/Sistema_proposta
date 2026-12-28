@@ -9,3 +9,4 @@ class LeadsConfig(AppConfig):
         from nucleo.modulos import registrar_de
 
         registrar_de(self.name)
+        from leads import indicadores, tarefas  # noqa: F401 — registram painel e tarefas

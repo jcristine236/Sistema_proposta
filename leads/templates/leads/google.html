@@ -1,0 +1,57 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Leads do Google Maps</h1><p>Busque negócios como no Google Maps e leve para os leads. Até 20 por página.</p></div><div class="acoes-linha"><a class="btn claro pequeno" href="/admin/leads/fontes">Outras fontes</a></div></div>
+{% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+{% if not tem_chave %}
+<div class="card"><h2>Ligar a busca no Google Maps</h2>
+  <p>A busca usa a <b>Places API (New)</b> do Google Cloud, cobrada pelo Google por uso (veja o preço atual em Google Maps Platform). O Google dá uma cota grátis por mês.</p>
+  <ol style="font-size:14px">
+    <li>Entre em <b>console.cloud.google.com</b>, crie um projeto e ligue o faturamento.</li>
+    <li>Em <b>APIs e serviços → Biblioteca</b>, ative <b>Places API (New)</b>.</li>
+    <li>Em <b>Credenciais → Criar credenciais → Chave de API</b>. Restrinja a chave à Places API (New).</li>
+    <li>Em <b>Cotas</b>, defina um limite diário de buscas para não ter surpresa na conta.</li>
+  </ol>
+  {% if pode_config %}<form method="post" class="acoes-linha">{% csrf_token %}<input type="hidden" name="acao" value="chave"><input name="chave" class="input-inline" placeholder="Cole a chave da API" style="width:340px" autocomplete="off" required><button class="btn pequeno">Salvar chave</button></form>
+  {% else %}<p class="muted">Peça a um administrador para cadastrar a chave.</p>{% endif %}
+</div>
+{% else %}
+<form method="get" class="card acoes-linha" style="margin-bottom:12px">
+  <input name="q" value="{{ q }}" class="input-inline" placeholder="Ex.: escritórios de advocacia em Ribeirão Preto" style="flex:1;min-width:280px" required>
+  <button class="btn pequeno">Buscar</button>
+</form>
+{% if lugares %}
+<form method="post">{% csrf_token %}<input type="hidden" name="acao" value="adicionar">
+  <div class="acoes-lote">
+    <label class="check-inline"><input type="checkbox" data-todos> Marcar todos</label>
+    <select name="etiqueta" class="input-inline" aria-label="Etiqueta"><option value="">Sem etiqueta</option>{% for e in etiquetas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select>
+    <input name="nova_etiqueta" class="input-inline" placeholder="ou nova etiqueta" maxlength="40" style="width:150px">
+    <label class="check-inline" title="Procura e-mail, CNPJ e LinkedIn no site de cada empresa"><input type="checkbox" name="ler_site" value="1" checked> Ler o site (e-mail e CNPJ)</label>
+    <button class="btn pequeno">Levar para os leads</button>
+  </div>
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th></th><th>Negócio</th><th>Categoria</th><th>Telefone</th><th>Site</th><th>Avaliação</th></tr></thead>
+    <tbody>{% for x in lugares %}<tr class="{% if x.fechado %}lugar-fechado{% endif %}">
+      <td><input type="checkbox" name="lugar" value="{{ x.json }}"{% if x.ja %} disabled title="Já está no CRM"{% endif %} aria-label="Marcar {{ x.nome }}"></td>
+      <td><b>{{ x.nome }}</b>{% if x.ja %} <span class="sit">já no CRM</span>{% endif %}{% if x.fechado %} <span class="sit descartado">fechado</span>{% endif %}<div class="muted" style="font-size:12px">{{ x.endereco }}</div></td>
+      <td style="font-size:13px">{{ x.categoria }}</td>
+      <td style="font-size:13px">{{ x.telefone|default:"—" }}</td>
+      <td style="font-size:13px">{% if x.site %}<a href="{{ x.site }}" target="_blank" rel="noopener">{{ x.site|truncatechars:32 }}</a>{% else %}—{% endif %}</td>
+      <td style="font-size:13px">{% if x.nota %}{{ x.nota }} ★ ({{ x.avaliacoes }}){% endif %}{% if x.mapa %}<div><a href="{{ x.mapa }}" target="_blank" rel="noopener">Ver no mapa</a></div>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</form>
+{% if proxima %}<p style="text-align:center"><a class="btn claro pequeno" href="?q={{ q|urlencode }}&amp;pagina={{ proxima|urlencode }}">Próximos 20</a></p>{% endif %}
+{% elif q and not erro %}<div class="card vazio">Nada encontrado. Tente outra palavra ou cidade.</div>{% endif %}
+{% if pode_config %}<details style="margin-top:16px"><summary class="muted">Chave da API do Google</summary>
+  <form method="post" class="acoes-linha" style="margin-top:8px">{% csrf_token %}<input type="hidden" name="acao" value="chave"><input name="chave" class="input-inline" placeholder="•••••• (manter)" style="width:300px" autocomplete="off"><button class="btn claro pequeno">Trocar</button><button class="btn claro pequeno" name="remover" value="1" formnovalidate data-confirmar="Remover a chave do Google?">Remover</button></form>
+</details>{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+document.addEventListener("change", function (e) {
+  if (!e.target.matches("[data-todos]")) return;
+  document.querySelectorAll("input[name=lugar]:not(:disabled)").forEach(function (c) { c.checked = e.target.checked; });
+});
+</script>{% endblock %}

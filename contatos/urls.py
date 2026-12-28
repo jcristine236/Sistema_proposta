@@ -5,6 +5,7 @@ from contatos.views import config, consulta, telas
 urlpatterns = [
     path("admin/contatos", telas.lista),
     path("admin/contatos/duplicados", telas.duplicados),
+    path("admin/contatos/segmentos", telas.segmentos),
     path("admin/contatos/mesclar", telas.mesclar),
     path("admin/contatos/configurar", config.configurar),
     path("admin/contatos/configurar/campo", config.salvar_campo),

@@ -110,3 +110,17 @@ dialog.caixa::backdrop { background: rgba(15,23,42,.45); }
 @media (max-width: 600px) { .form-itens .linha-nome, .form-itens .linha-valores { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .card:target { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 900px) { .quadro { height: auto; min-height: 60vh; } }
+
+/* Filtros por perfil (contatos e leads) */
+.painel-filtros{background:#fff;border:1px solid var(--borda,#e5e7eb);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.painel-filtros .filtros-linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mais-filtros{margin-top:10px}
+.mais-filtros summary{cursor:pointer;font-size:13px;color:var(--texto-2,#475569)}
+.grade-filtros{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 16px;margin:12px 0}
+.grade-filtros .campo{margin-bottom:6px}
+.grade-filtros .check-inline{display:flex;margin:2px 0;font-size:13px}
+.grade-filtros select[multiple]{height:auto}
+.grade-filtros .linha2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.salvar-segmento{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px;font-size:13px}
+.salvar-segmento .muted{flex:1;min-width:200px}
+.grade-filtros .linha2 input { min-width: 0; width: 100%; }

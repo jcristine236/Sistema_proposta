@@ -1,0 +1,63 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo">
+  <div><h1>Leads</h1><p>Empresas em prospecção, de todas as fontes. Qualifique, ponha em cadência e passe para o comercial.</p></div>
+  <div class="acoes-linha"><a class="btn claro pequeno" href="/admin/leads/fontes">+ Trazer leads</a></div>
+</div>
+{% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
+<div class="situacoes-lead">{% for k, nome, n in contagem %}<a class="sit {{ k }}{% if k in f.situacao_lead %} on{% endif %}" href="/admin/leads/lista?situacao_lead={{ k }}"><b>{{ n }}</b> {{ nome }}</a>{% endfor %}</div>
+{% include "contatos/_filtros.html" %}
+<form method="post" action="/admin/leads/acao" data-form-lote>{% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+  {% if pode_editar %}<div class="acoes-lote">
+    <label class="check-inline"><input type="checkbox" data-todos> <span data-n>0</span> marcado(s)</label>
+    <select name="acao" class="input-inline" data-acao aria-label="Ação">
+      <option value="">Ação com os marcados...</option>
+      <option value="situacao">Mudar situação</option>
+      <option value="etiqueta">Pôr etiqueta</option>
+      <option value="dono">Trocar dono</option>
+      {% if cadencias %}<option value="cadencia">Inscrever em cadência</option>{% endif %}
+      {% if tem_comercial %}<option value="comercial">Passar para o comercial (criar negócio)</option>{% endif %}
+      <option value="site">Buscar e-mail e CNPJ no site</option>
+    </select>
+    <span data-se="situacao" hidden><select name="situacao" class="input-inline" aria-label="Situação">{% for k, n in situacoes_lead %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select> <input name="motivo" class="input-inline" placeholder="Motivo (se descartar)" maxlength="120"></span>
+    <span data-se="etiqueta" hidden><select name="etiqueta" class="input-inline" aria-label="Etiqueta"><option value="">Nova etiqueta:</option>{% for e in etiquetas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select> <input name="nova_etiqueta" class="input-inline" placeholder="Nome" maxlength="40"></span>
+    <span data-se="dono" hidden><select name="dono" class="input-inline" aria-label="Dono"><option value="">Ninguém</option>{% for u in donos %}<option value="{{ u.id }}">{{ u.nome }}</option>{% endfor %}</select></span>
+    <span data-se="cadencia" hidden><select name="cadencia" class="input-inline" aria-label="Cadência">{% for c in cadencias %}<option value="{{ c.id }}">{{ c.nome }}</option>{% endfor %}</select></span>
+    <button class="btn pequeno" data-aplicar disabled>Aplicar</button>
+  </div>{% endif %}
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th></th><th>Empresa</th><th>Nicho</th><th>Perfil</th><th>Contato</th><th>Origem</th><th>Situação</th><th>Dono</th></tr></thead>
+    <tbody>{% for c in leads %}<tr>
+      <td>{% if pode_editar %}<input type="checkbox" name="id" value="{{ c.id }}" aria-label="Marcar {{ c.organizacao }}">{% endif %}</td>
+      <td><a href="/admin/contatos/empresas/{{ c.id }}">{{ c.organizacao }}</a>{% if c.cnpj %}<div class="mono muted" style="font-size:12px">{{ c.cnpj }}</div>{% endif %}{% include "contatos/_etqs.html" with lista=c.etiquetas.all %}</td>
+      <td style="font-size:13px">{{ c.segmento|default:"—"|truncatechars:40 }}{% if c.cidade %}<div class="muted">{{ c.cidade }}{% if c.uf %}/{{ c.uf }}{% endif %}</div>{% endif %}</td>
+      <td style="font-size:12.5px" class="muted">{% if c.porte %}{{ c.rot_porte }}{% endif %}{% if c.funcionarios %}<div>{{ c.rot_func }} func.</div>{% endif %}{% if c.capital_social %}<div>Capital R$ {{ c.capital_social|floatformat:"0g" }}</div>{% endif %}</td>
+      <td style="font-size:13px">{% if c.email %}{{ c.email }}{% else %}<span class="muted">sem e-mail</span>{% endif %}{% if c.n_pessoas %}<div class="muted">{{ c.n_pessoas }} pessoa(s)</div>{% endif %}{% if c.linkedin %}<div><a href="{{ c.linkedin }}" target="_blank" rel="noopener">LinkedIn</a></div>{% endif %}</td>
+      <td style="font-size:12.5px" class="muted">{{ c.origem|default:"—" }}<div>{{ c.criado_em|date:"d/m/Y" }}</div></td>
+      <td><span class="sit {{ c.situacao_lead }}">{{ c.rot_situacao }}</span>{% if c.motivo_descarte %}<div class="muted" style="font-size:12px">{{ c.motivo_descarte }}</div>{% endif %}</td>
+      <td class="muted" style="font-size:13px">{{ c.dono.nome|default:"—" }}</td>
+    </tr>{% empty %}<tr><td colspan="8" class="vazio">Nenhum lead com estes filtros. <a href="/admin/leads/fontes">Traga leads</a> da base do CNPJ, do Google Maps, de uma planilha, de um formulário ou do LinkedIn.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if total > 300 %}<p class="muted" style="font-size:13px">Mostrando os 300 mais recentes de {{ total }}. Use os filtros para chegar nos outros.</p>{% endif %}
+</form>
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var f = document.querySelector("[data-form-lote]");
+  if (!f) return;
+  var todos = f.querySelector("[data-todos]"), n = f.querySelector("[data-n]"), acao = f.querySelector("[data-acao]"),
+      aplicar = f.querySelector("[data-aplicar]");
+  function contar() {
+    var k = f.querySelectorAll("input[name=id]:checked").length;
+    if (n) n.textContent = k;
+    if (aplicar) aplicar.disabled = k === 0 || !acao.value;
+  }
+  f.addEventListener("change", function (ev) {
+    if (ev.target === todos) f.querySelectorAll("input[name=id]").forEach(function (c) { c.checked = todos.checked; });
+    if (ev.target === acao) f.querySelectorAll("[data-se]").forEach(function (s) { s.hidden = s.dataset.se !== acao.value; });
+    contar();
+  });
+  contar();
+})();
+</script>{% endblock %}

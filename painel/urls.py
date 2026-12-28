@@ -11,6 +11,7 @@ urlpatterns = [
     path("admin/favoritos", conta.favorito),
     path("admin/sem-permissao", inicio.sem_permissao),
     path("admin", inicio.inicio),
+    path("admin/leads/painel", inicio.departamento, {"chave": "leads"}),
     path("admin/comercial/painel", inicio.departamento, {"chave": "comercial"}),
     path("admin/propostas/painel", inicio.departamento, {"chave": "propostas"}),
     path("admin/marketing/painel", inicio.departamento, {"chave": "marketing"}),

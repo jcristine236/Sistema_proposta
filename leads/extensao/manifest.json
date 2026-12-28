@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "CRM: captura de leads",
+  "version": "1.0.0",
+  "description": "Salva no CRM o perfil do LinkedIn ou a página aberta, um de cada vez, quando você clica.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "action": { "default_popup": "popup.html", "default_title": "Salvar no CRM" },
+  "options_page": "opcoes.html"
+}

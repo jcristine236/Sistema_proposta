@@ -1,7 +1,7 @@
 {% extends "painel/app.html" %}{% load static %}
 {% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
 {% block conteudo %}
-<div class="topo"><div><h1>Busca de leads</h1><p>Empresas da base aberta do CNPJ (Receita Federal){% if ultima %}, atualizada em {{ ultima.competencia }}{% endif %}. Filtre por atividade e região e leve as que interessam para os contatos.</p></div></div>
+<div class="topo"><div><h1>Base do CNPJ</h1><p>Empresas da base aberta do CNPJ (Receita Federal){% if ultima %}, atualizada em {{ ultima.competencia }}{% endif %}. Filtre por atividade e região e leve as que interessam para os leads. O e-mail da Receita muitas vezes é do contador: use o filtro de e-mail.</p></div><div class="acoes-linha"><a class="btn claro pequeno" href="/admin/leads/fontes">Outras fontes</a></div></div>
 {% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
 {% if base_vazia %}<div class="alerta aviso">A base do CNPJ ainda não foi importada neste servidor. {% if request.usuario.super_admin %}Veja como em <a href="/admin/sistema/cnpj">Configurações → Base de CNPJ</a>.{% else %}Peça ao administrador do sistema.{% endif %}</div>{% endif %}
 <form method="get" class="card filtros-leads">
@@ -23,6 +23,7 @@
     <label class="check-inline"><input type="checkbox" name="sem_mei" value="1"{% if b.sem_mei %} checked{% endif %}> Sem MEI</label>
     <label class="check-inline"><input type="checkbox" name="so_matriz" value="1"{% if b.so_matriz %} checked{% endif %}> Só matriz</label>
     <label class="check-inline"><input type="checkbox" name="com_email" value="1"{% if b.com_email %} checked{% endif %}> Com e-mail</label>
+    <select name="email" class="input-inline" aria-label="Tipo de e-mail" title="O e-mail da Receita muitas vezes é do contador"><option value="">Qualquer e-mail</option><option value="sem_contador"{% if b.email == "sem_contador" %} selected{% endif %}>Sem e-mail de contador</option><option value="proprio"{% if b.email == "proprio" %} selected{% endif %}>Só e-mail próprio (sem contador nem setor)</option></select>
     <label class="check-inline"><input type="checkbox" name="com_telefone" value="1"{% if b.com_telefone %} checked{% endif %}> Com telefone</label>
     <span style="flex:1"></span>
     <select name="ordem" class="input-inline" aria-label="Ordenar">{% for k, r in ordens %}<option value="{{ k }}"{% if b.ordem == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
@@ -41,6 +42,7 @@
     <label class="check-inline"><input type="checkbox" data-todos> Selecionar a página</label>
     <select name="etiqueta" class="input-inline" aria-label="Etiqueta"><option value="">Sem etiqueta</option>{% for e in etiquetas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select>
     <input name="nova_etiqueta" class="input-inline" placeholder="ou nova etiqueta" maxlength="40" style="width:150px">
+    <label class="check-inline" title="O e-mail do contador não serve para prospecção"><input type="checkbox" name="sem_contador" value="1" checked> Não trazer e-mail de contador</label>
     <label class="check-inline" title="Nomes dos sócios que são pessoas físicas, como pessoas do contato"><input type="checkbox" name="socios" value="1"> Com sócios</label>
     <button class="btn pequeno" data-adicionar disabled>Adicionar aos contatos (<span data-n>0</span>)</button>
   </div>{% endif %}
@@ -52,7 +54,7 @@
     <div class="lead-topo"><b>{{ e.nome|title }}</b>{% if e.ja_contato %} <span class="status ACEITA">Já nos contatos</span>{% endif %}{% if e.empresa.mei %} <span class="status RASCUNHO">MEI</span>{% endif %}{% if not e.matriz %} <span class="status RASCUNHO">Filial</span>{% endif %}</div>
     <div class="muted lead-linha">{% if e.razao and e.nome_fantasia %}{{ e.razao|title }} · {% endif %}<span class="mono">{{ e.cnpj_fmt }}</span> · {{ e.cidade }}/{{ e.uf }}{% if e.inicio %} · aberta em {{ e.inicio|date:"d/m/Y" }}{% endif %}</div>
     <div class="lead-linha">{{ e.cnae }} · {{ e.cnae_desc }}</div>
-    <div class="lead-linha lead-info">{% if e.empresa.get_porte_display and e.empresa.porte != "00" %}<span>{{ e.empresa.get_porte_display }}</span>{% endif %}{% if e.empresa.capital %}<span>Capital R$ {{ e.empresa.capital|floatformat:"0g" }}</span>{% endif %}{% if e.telefone_fmt %}<span>☎ {{ e.telefone_fmt }}</span>{% endif %}{% if e.email %}<span>✉ {{ e.email }}</span>{% endif %}</div>
+    <div class="lead-linha lead-info">{% if e.empresa.get_porte_display and e.empresa.porte != "00" %}<span>{{ e.empresa.get_porte_display }}</span>{% endif %}{% if e.empresa.capital %}<span>Capital R$ {{ e.empresa.capital|floatformat:"0g" }}</span>{% endif %}{% if e.telefone_fmt %}<span>☎ {{ e.telefone_fmt }}</span>{% endif %}{% if e.email %}<span>✉ {{ e.email }}{% if e.tipo_email == "contador" %} <b class="etq" style="background:#EA580C">contador</b>{% elif e.tipo_email == "setor" %} <b class="etq" style="background:#64748b">setor</b>{% endif %}</span>{% endif %}</div>
     {% if e.socios %}<div class="lead-linha muted">Sócios: {% for s in e.socios|slice:":4" %}{{ s.0|title }}{% if s.1 %} ({{ s.1 }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}{% if e.socios|length > 4 %} e mais {{ e.socios|length|add:"-4" }}{% endif %}</div>{% endif %}
   </div>
 </div>{% empty %}<div class="card vazio-leads">Nenhuma empresa com esses filtros.</div>{% endfor %}

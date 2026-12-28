@@ -8,7 +8,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from contatos.models import Etiqueta
+from contatos.models import Etiqueta, Segmento
 from fila.tarefas import enfileirar
 from marketing import envio as sv
 from marketing.models import Campanha, Envio, EstadoEnvio, ModeloEmail, StatusCampanha, Supressao
@@ -32,7 +32,8 @@ def _publico(dados) -> dict:
     quem = dados.get("quem") if dados.get("quem") in dict(QUEM) else "todos"
     uf = txt(dados, "uf", 2).upper()
     return {"quem": quem, "etiquetas": etiquetas, "uf": uf if len(uf) == 2 else "", "cidade": txt(dados, "cidade", 80),
-            "segmento": txt(dados, "segmento", 80), "origem": txt(dados, "origem", 60)}
+            "segmento": txt(dados, "segmento", 80), "origem": txt(dados, "origem", 60),
+            "lista": txt(dados, "lista", 40)}
 
 
 def resultados(qs) -> dict:
@@ -69,6 +70,7 @@ def _form(request, c=None, acao_url="/admin/marketing/campanhas/nova", **extra):
         "c": c, "publico": publico, "quem": QUEM, "acao_url": acao_url,
         "modelos": ModeloEmail.objects.filter(empresa=empresa, ativo=True),
         "etiquetas": Etiqueta.objects.filter(empresa=empresa).order_by("nome"),
+        "segmentos": Segmento.objects.filter(empresa=empresa),
         "configurado": sv.config_de(empresa) is not None, **extra})
 
 

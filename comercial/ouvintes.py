@@ -185,3 +185,31 @@ def proposta_recusada(empresa, negocio_id, codigo, dados=None, **_):
     tocar(n.id)
     motivo = (dados or {}).get("motivo")
     _tarefa(n, f"Proposta {codigo} recusada{f' ({motivo})' if motivo else ''}: entender e decidir o próximo passo")
+
+
+@fornecer("comercial.criar_negocio", modulo="comercial")
+def criar_negocio(empresa, contato, pessoa=None, responsavel=None, origem: str = "", usuario=None):
+    """Lead qualificado vira negócio na primeira etapa do primeiro funil. Devolve o id ou None
+    (se o contato já tem negócio aberto, devolve o dele)."""
+    from comercial.models import Etapa, Status, TipoEtapa
+    from comercial.servicos import garantir_inicio
+    from contatos.servicos import registrar_atividade
+
+    aberto = Negocio.objects.filter(empresa=empresa, contato=contato, status=Status.ABERTO,
+                                    excluido_em__isnull=True).first()
+    if aberto:
+        return aberto.id
+    funis = garantir_inicio(empresa)
+    if not funis:
+        return None
+    etapa = Etapa.objects.filter(funil=funis[0], tipo=TipoEtapa.ABERTA).order_by("ordem").first()
+    if etapa is None:
+        return None
+    primeiro = Negocio.objects.filter(etapa=etapa).order_by("posicao").first()
+    n = Negocio.objects.create(empresa=empresa, funil=funis[0], etapa=etapa, titulo=contato.organizacao[:200],
+                               contato=contato, pessoa=pessoa, responsavel=responsavel or usuario,
+                               origem=(origem or "")[:60] or None, posicao=(primeiro.posicao - 1) if primeiro else 0)
+    registrar_atividade(empresa, titulo=f"Negócio criado a partir do lead: {n.titulo} ({funis[0].nome} · {etapa.nome})",
+                        tipo="negocio", modulo="comercial", contato_id=contato.id, pessoa_id=n.pessoa_id,
+                        registro_id=n.id, autor=usuario, link=f"/admin/comercial/negocios/{n.id}")
+    return n.id

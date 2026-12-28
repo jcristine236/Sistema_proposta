@@ -1,0 +1,19 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Importar planilha de leads</h1><p>CSV ou Excel (.xlsx), até {{ max_linhas }} linhas por vez. Na próxima tela você diz o que é cada coluna.</p></div><div class="acoes-linha"><a class="btn claro pequeno" href="/admin/leads/fontes">Outras fontes</a></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+<div class="grade g2">
+  <form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+    <h2>1. Escolha o arquivo</h2>
+    <div class="campo"><input type="file" name="arquivo" accept=".csv,.txt,.xlsx,.xlsm" required></div>
+    <p class="muted" style="font-size:13px">A primeira linha precisa ser o cabeçalho (Empresa, CNPJ, Nome, E-mail...). Quem já está no CRM (mesmo CNPJ, e-mail, LinkedIn ou nome) não é duplicado: o CRM só completa o que falta.</p>
+    <p class="muted" style="font-size:13px"><b>LGPD:</b> use listas de origem conhecida. Leads importados entram com base legal “legítimo interesse” e sem consentimento para marketing.</p>
+    <button class="btn destaque">Continuar</button>
+  </form>
+  <div class="card"><h2>Importações recentes</h2>
+    {% if recentes %}<table class="tabela"><tbody>{% for i in recentes %}<tr><td>{{ i.arquivo }}<div class="muted" style="font-size:12px">{{ i.criado_em|date:"d/m/Y H:i" }}</div></td><td style="font-size:13px">{% if i.estado == "concluida" %}{{ i.contagens.empresas_novas }} empresas, {{ i.contagens.pessoas_novas }} pessoas{% else %}<a href="/admin/leads/importar/{{ i.id }}">Continuar</a>{% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="muted">Nenhuma ainda.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

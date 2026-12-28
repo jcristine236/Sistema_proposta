@@ -1,0 +1,23 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>{{ imp.arquivo }}</h1><p>{{ n }} linha(s). Diga o que é cada coluna; as que ficarem em “Ignorar” não entram.</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+{% if imp.estado == "concluida" %}<div class="alerta ok">Esta planilha já foi importada: {{ imp.contagens.empresas_novas }} empresa(s) e {{ imp.contagens.pessoas_novas }} pessoa(s) novas.</div>
+{% else %}
+<form method="post" class="card">{% csrf_token %}
+  <div class="tabela-wrap"><table class="tabela mapa-colunas">
+    <thead><tr><th>Coluna da planilha</th><th>Exemplos</th><th>Vai para</th></tr></thead>
+    <tbody>{% for c in cols %}<tr><td><b>{{ c.nome }}</b></td><td>{% for e in c.exemplos %}<div class="amostra">{{ e }}</div>{% empty %}<span class="muted">vazia</span>{% endfor %}</td>
+      <td><select name="col{{ c.i }}" aria-label="Destino de {{ c.nome }}">{% for k, n in destinos %}<option value="{{ k }}"{% if k == c.destino %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="linha3" style="margin-top:12px">
+    <div class="campo"><label>Origem (aparece no lead)</label><input name="origem" placeholder="Planilha: {{ imp.arquivo|truncatechars:40 }}" maxlength="60"></div>
+    <div class="campo"><label>Etiqueta</label><select name="etiqueta"><option value="">Sem etiqueta</option>{% for e in etiquetas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>ou nova etiqueta</label><input name="nova_etiqueta" maxlength="40"></div>
+  </div>
+  <label class="check-inline"><input type="checkbox" name="ler_site" value="1" checked> Para quem tem site e não tem e-mail, ler o site e procurar e-mail e CNPJ</label>
+  <div style="margin-top:12px"><button class="btn destaque" data-enviando="Importando...">Importar {{ n }} linha(s)</button></div>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Trazer leads</h1><p>Escolha de onde vêm os leads. Todos caem na lista de <a href="/admin/leads/lista">Leads</a>, sem duplicar quem já está no CRM, com a origem anotada.</p></div></div>
+<div class="fontes">
+  <a class="fonte" href="/admin/leads"><h3>Base do CNPJ</h3><p>Empresas abertas na Receita Federal, por atividade (CNAE), cidade, porte, capital e idade. Traz CNAE, natureza jurídica, capital e sócios.</p><span class="custo" style="color:#166534">Gratuito</span></a>
+  <a class="fonte" href="/admin/leads/google"><h3>Google Maps</h3><p>Negócios por busca ("clínicas odontológicas em Campinas"), com telefone e site. O CRM lê o site para achar e-mail e CNPJ.</p><span class="custo">{% if tem_google %}Chave cadastrada{% else %}Precisa de chave do Google (paga por uso){% endif %}</span></a>
+  <a class="fonte" href="/admin/leads/extensao"><h3>LinkedIn e páginas</h3><p>Extensão do navegador: abra um perfil ou página de empresa e salve no CRM com um clique, conferindo os dados antes.</p><span class="custo">{% if tem_token %}Extensão configurada{% else %}Instalar a extensão{% endif %}</span></a>
+  <a class="fonte" href="/admin/leads/importar"><h3>Planilha</h3><p>CSV ou Excel de eventos, listas compradas, exportações de outras ferramentas. Você escolhe o que é cada coluna.</p><span class="custo" style="color:#166534">Gratuito</span></a>
+  <a class="fonte" href="/admin/leads/formularios"><h3>Formulários e integrações</h3><p>Formulário para o site (link ou iframe) e endereço para receber leads de outros sistemas (Zapier, Make, Lead Ads, RD).</p><span class="custo">{{ n_formularios }} ativo(s)</span></a>
+</div>
+{% endblock %}

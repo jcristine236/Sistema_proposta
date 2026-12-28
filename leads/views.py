@@ -50,7 +50,8 @@ def adicionar(request):
     nova = txt(f, "nova_etiqueta", 40)
     if nova and etiqueta is None:
         etiqueta, _ = Etiqueta.objects.get_or_create(empresa=empresa, nome=nova, defaults={"cor": "#2563eb"})
-    criados, existentes = bz.adicionar(empresa, request.usuario, f.getlist("cnpj"), etiqueta, bool(f.get("socios")))
+    criados, existentes = bz.adicionar(empresa, request.usuario, f.getlist("cnpj"), etiqueta, bool(f.get("socios")),
+                                       sem_contador=bool(f.get("sem_contador")))
     if criados:
         auditar(request, usuario=request.usuario, empresa_id=empresa.id, acao="CRIAR", entidade="Contato",
                 descricao=f"{criados} contato(s) pela busca de leads")

@@ -1,0 +1,36 @@
+{# Filtros por perfil. Espera: f, etiquetas, portes, naturezas, faixas, situacoes_lead, ufs, donos, origens, segmentos, seg, acao_form, extra_hidden #}
+<form class="painel-filtros" method="get" action="{{ acao_form|default:'' }}">
+  {% for k, v in extra_hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <div class="filtros-linha">
+    <input name="q" value="{{ f.q|default:'' }}" placeholder="Buscar por nome, e-mail, CNPJ, cidade..." class="input-inline" style="width:260px" aria-label="Buscar">
+    {% if etiquetas %}<select name="etiqueta" class="input-inline" aria-label="Etiqueta"><option value="">Todas as etiquetas</option>{% for e in etiquetas %}<option value="{{ e.id }}"{% if e.id in f.etiqueta %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select>{% endif %}
+    {% if segmentos %}<select name="segmento" class="input-inline" aria-label="Segmento salvo" data-ir-segmento><option value="">Segmento salvo...</option>{% for s in segmentos %}<option value="{{ s.id }}"{% if seg and seg.id == s.id %} selected{% endif %}>{{ s.nome }}</option>{% endfor %}</select>{% endif %}
+    <button class="btn claro pequeno">Filtrar</button>
+  </div>
+  <details class="mais-filtros"{% if avancados %} open{% endif %}><summary>Mais filtros: nicho, porte, tipo, capital, funcionários, cadastro...</summary>
+    <div class="grade-filtros">
+      <div class="campo"><label>Nicho (atividade ou CNAE)</label><input name="nicho" value="{{ f.nicho|default:'' }}" placeholder="Ex.: restaurante, 62, 4781400"><div class="ajuda">Separe por vírgula. Números buscam pelo começo do CNAE.</div></div>
+      <div class="campo"><label>UF</label><select name="uf" multiple size="3">{% for u in ufs %}<option{% if u in f.uf %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Cidade</label><input name="cidade" value="{{ f.cidade|default:'' }}"></div>
+      <div class="campo"><label>Porte</label>{% for k, n in portes %}<label class="check-inline"><input type="checkbox" name="porte" value="{{ k }}"{% if k in f.porte %} checked{% endif %}> {{ n }}</label>{% endfor %}</div>
+      <div class="campo"><label>Tipo de empresa / capital</label>{% for k, n in naturezas %}<label class="check-inline"><input type="checkbox" name="natureza" value="{{ k }}"{% if k in f.natureza %} checked{% endif %}> {{ n }}</label>{% endfor %}</div>
+      <div class="campo"><label>Funcionários</label>{% for k, n in faixas %}<label class="check-inline"><input type="checkbox" name="funcionarios" value="{{ k }}"{% if k in f.funcionarios %} checked{% endif %}> {{ n }}</label>{% endfor %}</div>
+      <div class="campo"><label>Capital social (R$)</label><div class="linha2"><input name="capital_min" value="{{ f.capital_min|default:'' }}" placeholder="de" inputmode="decimal"><input name="capital_max" value="{{ f.capital_max|default:'' }}" placeholder="até" inputmode="decimal"></div></div>
+      <div class="campo"><label>Idade da empresa (anos)</label><div class="linha2"><input name="anos_min" value="{{ f.anos_min|default:'' }}" placeholder="de" inputmode="numeric"><input name="anos_max" value="{{ f.anos_max|default:'' }}" placeholder="até" inputmode="numeric"></div></div>
+      <div class="campo"><label>Data de cadastro no CRM</label><div class="linha2"><input type="date" name="criado_de" value="{{ f.criado_de|default:'' }}" aria-label="De"><input type="date" name="criado_ate" value="{{ f.criado_ate|default:'' }}" aria-label="Até"></div></div>
+      <div class="campo"><label>Origem</label><select name="origem"><option value="">Qualquer</option>{% for o in origens %}<option{% if o == f.origem %} selected{% endif %}>{{ o }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Situação de lead</label>{% for k, n in situacoes_lead %}<label class="check-inline"><input type="checkbox" name="situacao_lead" value="{{ k }}"{% if k in f.situacao_lead %} checked{% endif %}> {{ n }}</label>{% endfor %}<label class="check-inline"><input type="checkbox" name="situacao_lead" value="nenhuma"{% if "nenhuma" in f.situacao_lead %} checked{% endif %}> Não é lead</label></div>
+      <div class="campo"><label>Cargo (pessoas)</label><input name="cargo" value="{{ f.cargo|default:'' }}" placeholder="Ex.: diretor, sócio, compras"></div>
+      <div class="campo"><label>Dono do cadastro</label><select name="dono"><option value="">Qualquer</option>{% for u in donos %}<option value="{{ u.id }}"{% if u.id == f.dono %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Sem a etiqueta</label><select name="sem_etiqueta"><option value="">—</option>{% for e in etiquetas %}<option value="{{ e.id }}"{% if e.id == f.sem_etiqueta %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Contato</label><label class="check-inline"><input type="checkbox" name="com_email" value="1"{% if f.com_email %} checked{% endif %}> Com e-mail</label><label class="check-inline"><input type="checkbox" name="com_telefone" value="1"{% if f.com_telefone %} checked{% endif %}> Com telefone</label><label class="check-inline"><input type="checkbox" name="aceita_marketing" value="1"{% if f.aceita_marketing %} checked{% endif %}> Aceita marketing</label></div>
+    </div>
+    <div class="acoes-linha"><button class="btn pequeno">Aplicar filtros</button><a class="btn claro pequeno" href="{{ acao_form|default:'?' }}{% for k, v in extra_hidden %}{% if forloop.first %}?{% else %}&amp;{% endif %}{{ k }}={{ v }}{% endfor %}">Limpar</a></div>
+  </details>
+</form>
+{% if pode_segmento %}<form method="post" action="/admin/contatos/segmentos" class="salvar-segmento">{% csrf_token %}
+  <input type="hidden" name="filtros" value="{{ url_filtro }}"><input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+  <span class="muted">{{ total|default:0 }} resultado(s) · {{ resumo_filtro }}</span>
+  {% if url_filtro %}<input name="nome" class="input-inline" placeholder="Nome do segmento" maxlength="80" required style="width:180px"><button class="btn claro pequeno" title="Use o segmento em cadências e campanhas">Salvar segmento</button>{% endif %}
+  {% if seg %}<button class="btn claro pequeno" name="excluir" value="{{ seg.id }}" formnovalidate data-confirmar="Excluir o segmento “{{ seg.nome }}”?">Excluir segmento</button>{% endif %}
+</form>{% endif %}

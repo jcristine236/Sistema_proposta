@@ -52,6 +52,18 @@
     if (el && !window.confirm(el.dataset.confirmar)) e.preventDefault();
   });
 
+  // Segmento salvo: escolher na lista já aplica
+  document.addEventListener("change", function (e) {
+    var el = e.target.closest("[data-ir-segmento]");
+    if (!el) return;
+    var u = new URL(window.location.href);
+    var aba = u.searchParams.get("aba");
+    var q = new URLSearchParams();
+    if (aba) q.set("aba", aba);
+    if (el.value) q.set("segmento", el.value);
+    window.location.href = u.pathname + "?" + q.toString();
+  });
+
   // "Copiar link": <button data-copiar="https://...">
   document.addEventListener("click", function (e) {
     var el = e.target.closest("[data-copiar]");

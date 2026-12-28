@@ -42,6 +42,7 @@ class Departamento:
 # Os grandes temas do menu, nesta ordem. Os módulos penduram os itens deles aqui.
 DEPARTAMENTOS = [
     Departamento("favoritos", "Favoritos", '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"></path>'),
+    Departamento("leads", "Leads", '<path d="M3 4h18l-7 8v6l-4 2v-8z"></path>'),
     Departamento("comercial", "Comercial", '<path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path>'),
     Departamento("propostas", "Propostas", '<path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path>'),
     Departamento("marketing", "Marketing", '<path d="M3 11v2a1 1 0 001 1h3l5 4V6L7 10H4a1 1 0 00-1 1z"></path><path d="M16 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"></path>',

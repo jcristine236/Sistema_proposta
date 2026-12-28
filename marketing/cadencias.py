@@ -22,14 +22,16 @@ SAIDAS_PADRAO = {"respondeu": True, "proposta_aceita": True, "negocio_ganho": Tr
 def ajustar(quando: datetime, cad: Cadencia) -> datetime:
     """Leva o horário para dentro da janela da cadência (dias úteis, hora início/fim)."""
     local = timezone.localtime(quando)
-    inicio, fim = time(min(cad.hora_inicio, 23)), time(min(max(cad.hora_fim, cad.hora_inicio + 1), 23))
+    inicio = time(min(cad.hora_inicio, 23))
+    # hora_fim 24 = até meia-noite (sem limite no fim do dia)
+    fim = None if cad.hora_fim >= 24 else time(min(max(cad.hora_fim, cad.hora_inicio + 1), 23))
     for _ in range(10):
         if cad.dias_uteis and local.weekday() >= 5:
             local = timezone.make_aware(datetime.combine(local.date() + timedelta(days=7 - local.weekday()), inicio))
             continue
         if local.time() < inicio:
             local = timezone.make_aware(datetime.combine(local.date(), inicio))
-        elif local.time() >= fim:
+        elif fim is not None and local.time() >= fim:
             local = timezone.make_aware(datetime.combine(local.date() + timedelta(days=1), inicio))
             continue
         break

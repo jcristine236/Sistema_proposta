@@ -1,0 +1,36 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>{{ fm.nome }}</h1><p>{{ fm.recebidos }} lead(s) recebido(s).</p></div><div class="acoes-linha"><a class="btn claro pequeno" href="/admin/leads/formularios">Voltar</a><a class="btn claro pequeno" href="{{ link }}" target="_blank" rel="noopener">Abrir o formulário</a></div></div>
+{% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
+<div class="grade g2">
+  <form method="post" class="card">{% csrf_token %}
+    <div class="campo"><label>Nome interno</label><input name="nome" value="{{ fm.nome }}" maxlength="80"></div>
+    <div class="campo"><label>Título</label><input name="titulo" value="{{ fm.titulo }}" maxlength="120"></div>
+    <div class="campo"><label>Texto abaixo do título</label><input name="texto" value="{{ fm.texto }}" maxlength="400"></div>
+    <div class="campo"><label>Campos</label>
+      <table class="tabela"><thead><tr><th>Campo</th><th>Mostrar</th><th>Obrigatório</th></tr></thead><tbody>
+      {% for k, n in campos %}<tr><td>{{ n }}</td><td><input type="checkbox" name="campo_{{ k }}" value="1"{% if k in fm.campos %} checked{% endif %} aria-label="Mostrar {{ n }}"></td><td><input type="checkbox" name="obrig_{{ k }}" value="1"{% if k in fm.obrigatorios %} checked{% endif %} aria-label="{{ n }} obrigatório"></td></tr>{% endfor %}
+      </tbody></table></div>
+    <div class="linha2"><div class="campo"><label>Texto do botão</label><input name="botao" value="{{ fm.botao }}" maxlength="40"></div>
+      <div class="campo"><label>Etiqueta nos leads</label><select name="etiqueta"><option value="">Nenhuma</option>{% for e in etiquetas %}<option value="{{ e.id }}"{% if e.id == fm.etiqueta_id %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</select></div></div>
+    <div class="linha2"><div class="campo"><label>Responsável pelos leads</label><select name="responsavel"><option value="">Ninguém</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == fm.responsavel_id %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select></div>
+      <div class="campo"><label>Inscrever na cadência</label><select name="cadencia"><option value="">Nenhuma</option>{% for c in cadencias %}<option value="{{ c.id }}"{% if c.id == fm.cadencia_id %} selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div></div>
+    <div class="campo"><label>Mensagem depois de enviar</label><input name="agradecimento" value="{{ fm.agradecimento }}" maxlength="300"></div>
+    <label class="check-inline"><input type="checkbox" name="pedir_consentimento" value="1"{% if fm.pedir_consentimento %} checked{% endif %}> Perguntar se aceita receber comunicações (LGPD: só quem marcar entra em campanhas)</label>
+    <label class="check-inline"><input type="checkbox" name="ativo" value="1"{% if fm.ativo %} checked{% endif %}> Ativo</label>
+    <div class="acoes-linha" style="margin-top:12px"><button class="btn destaque">Salvar</button>
+      <button class="btn claro pequeno" name="novo_link" value="1" data-confirmar="Gerar outro link? O atual para de funcionar (troque no site).">Gerar outro link</button>
+      <button class="btn claro pequeno" name="excluir" value="1" data-confirmar="Excluir este formulário? Os leads já recebidos ficam.">Excluir</button></div>
+  </form>
+  <div>
+    <div class="card"><h2>Link</h2><p class="muted" style="font-size:13px">Para mandar por WhatsApp, pôr na bio ou num QR Code.</p>
+      <div class="token-novo">{{ link }}</div><button class="btn claro pequeno" data-copiar="{{ link }}" style="margin-top:6px">Copiar</button></div>
+    <div class="card"><h2>No seu site</h2><p class="muted" style="font-size:13px">Cole este código na página onde o formulário deve aparecer.</p>
+      {% with codigo='<iframe src="'|add:link|add:'" style="width:100%;max-width:520px;height:560px;border:0" loading="lazy" title="Formulário"></iframe>' %}
+      <div class="token-novo">{{ codigo }}</div><button class="btn claro pequeno" data-copiar="{{ codigo }}" style="margin-top:6px">Copiar código</button>{% endwith %}</div>
+    <div class="card"><h2>De outros sistemas</h2><p class="muted" style="font-size:13px">Zapier, Make, n8n, Facebook/Instagram Lead Ads, RD Station, Typeform: faça um <b>POST</b> (JSON ou formulário) para o endereço abaixo. Campos aceitos: nome, email, celular (ou whatsapp, phone), empresa (ou company), cargo, cnpj, cidade, mensagem e consentimento (true quando a pessoa aceitou receber comunicações).</p>
+      <div class="token-novo">{{ api }}</div><button class="btn claro pequeno" data-copiar="{{ api }}" style="margin-top:6px">Copiar</button></div>
+  </div>
+</div>
+{% endblock %}

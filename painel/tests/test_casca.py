@@ -21,18 +21,20 @@ class CascaTest(Base):
         self.login(email="vend@x.com")
         menu = rotulos_menu(self.client.get("/admin").content.decode())
         self.assertEqual(
-            menu, ["Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
+            menu, ["Leads", "Trazer leads", "Base do CNPJ", "Google Maps", "LinkedIn e páginas", "Importar planilha",
+                   "Formulários e integrações", "Painel de leads",
+                   "Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
                    "Contatos duplicados", "Painel do comercial", "Relatórios do comercial", "Modelos de proposta", "Produtos e planos",
                    "Criar proposta", "Consultar propostas", "Painel de propostas", "Modelos de e-mail", "Cadências",
                    "Minha assinatura de e-mail",
-                   "Busca de leads", "Campanhas de e-mail", "Descadastros", "Painel de marketing", "Minha conta"]
+                   "Campanhas de e-mail", "Descadastros", "Painel de marketing", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):
         self.login()
         html = self.client.get("/admin").content.decode()
         self.assertIn("Empresas", rotulos_menu(html))
-        self.assertEqual(departamentos(html), ["Favoritos", "Comercial", "Propostas", "Marketing", "Configurações"])
+        self.assertEqual(departamentos(html), ["Favoritos", "Leads", "Comercial", "Propostas", "Marketing", "Configurações"])
         self.assertEqual(re.findall(r'<summary>([^<]+)<span', html)[:3], ["Cadastro", "Ações", "Relatórios"])
 
     def test_menu_com_troca_de_senha_so_mostra_conta(self):

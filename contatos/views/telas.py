@@ -89,40 +89,52 @@ def _ler_dono(request, f):
 ABAS = {"empresas": "Empresas", "pessoas": "Pessoas", "lixeira": "Lixeira"}
 
 
+def _usuarios_empresa(empresa):
+    from nucleo.models import Usuario
+
+    return list(Usuario.objects.filter(Q(membros__empresa=empresa) | Q(todas_empresas=True), ativo=True)
+                .distinct().order_by("nome").only("id", "nome"))
+
+
 def _tela_lista(request, aba=None, valores=None, **msg):
     empresa = request.empresa
     aba = aba or request.GET.get("aba") or "empresas"
     if aba not in ABAS:
         aba = "empresas"
-    busca = (request.GET.get("q") or "").strip()[:80]
-    etiqueta = request.GET.get("etiqueta") or ""
+    from contatos import filtros as fl
+    from contatos import firmografia as fg
+    from contatos.models import Segmento
+
+    segmentos = list(Segmento.objects.filter(empresa=empresa))
+    seg = next((x for x in segmentos if x.id == request.GET.get("segmento")), None)
+    filtros = fl.ler(seg.filtros) if seg else fl.ler(request.GET)
+    busca = filtros.get("q", "")
+    etiqueta = (filtros.get("etiqueta") or [""])[0]
     etiquetas = list(Etiqueta.objects.filter(empresa=empresa))
     u = request.usuario
+    avancados = {k: v for k, v in filtros.items() if k not in ("q", "etiqueta")}
     ctx = {"aba": aba, "abas": ABAS, "busca": busca, "etiqueta": etiqueta, "etiquetas": etiquetas,
            "pode_criar": pode(u, PERM, "criar"), "pode_excluir": pode(u, PERM, "excluir"),
-           "pode_configurar": pode(u, "empresa", "editar"), "v": valores or {}, **msg}
+           "pode_configurar": pode(u, "empresa", "editar"), "v": valores or {}, **msg,
+           "f": filtros, "avancados": bool(avancados), "hidden_aba": [("aba", aba)], "pode_segmento": True, "segmentos": segmentos, "seg": seg,
+           "resumo_filtro": fl.resumo(filtros, etiquetas), "url_filtro": fl.para_url(filtros),
+           "portes": list(fg.PORTES.items()), "naturezas": list(fg.NATUREZA_GRUPOS.items()),
+           "faixas": list(fg.FUNCIONARIOS.items()), "situacoes_lead": list(fg.SITUACOES_LEAD.items()),
+           "ufs": fg.UFS,
+           "donos": _usuarios_empresa(empresa),
+           "origens": sorted({o for o in Contato.objects.filter(empresa=empresa).exclude(origem__isnull=True)
+                             .exclude(origem="").values_list("origem", flat=True).distinct()[:60]})}
 
     if aba == "empresas":
-        q = Q(empresa=empresa, excluido_em__isnull=True)
-        if busca:
-            digitos = servicos.so_digitos(busca)
-            q &= (Q(organizacao__icontains=busca) | Q(razao_social__icontains=busca) | Q(responsavel__icontains=busca)
-                  | Q(cnpj__contains=busca) | Q(email__icontains=busca) | Q(cidade__icontains=busca))
-            if len(digitos) >= 4:
-                q |= Q(empresa=empresa, excluido_em__isnull=True, cnpj__contains=digitos[-4:])
-        if etiqueta:
-            q &= Q(etiquetas__id=etiqueta)
-        ctx["empresas"] = (Contato.objects.filter(q).distinct()
+        qs = fl.empresas(empresa, filtros)
+        ctx["total"] = qs.count()
+        ctx["empresas"] = (Contato.objects.filter(id__in=qs.values("id"))
                            .annotate(n_propostas=Count("propostas", distinct=True), n_pessoas=Count("pessoas", distinct=True))
                            .prefetch_related("etiquetas").select_related("dono").order_by("organizacao")[:500])
     elif aba == "pessoas":
-        q = Q(empresa=empresa, excluido_em__isnull=True)
-        if busca:
-            q &= (Q(nome__icontains=busca) | Q(email__icontains=busca) | Q(celular__contains=busca)
-                  | Q(organizacao__organizacao__icontains=busca) | Q(cargo__icontains=busca))
-        if etiqueta:
-            q &= Q(etiquetas__id=etiqueta)
-        ctx["pessoas"] = (Pessoa.objects.filter(q).distinct().select_related("organizacao", "dono")
+        qs = fl.pessoas(empresa, filtros)
+        ctx["total"] = qs.count()
+        ctx["pessoas"] = (Pessoa.objects.filter(id__in=qs.values("id")).select_related("organizacao", "dono")
                           .prefetch_related("etiquetas").order_by("nome")[:500])
         ctx["organizacoes"] = Contato.objects.filter(empresa=empresa, excluido_em__isnull=True).order_by("organizacao")
     else:
@@ -134,6 +146,40 @@ def _tela_lista(request, aba=None, valores=None, **msg):
             key=lambda x: x["r"].excluido_em, reverse=True)
         ctx["dias_lixeira"] = servicos.DIAS_LIXEIRA
     return render(request, "contatos/lista.html", ctx)
+
+
+def _voltar_seguro(url: str, padrao: str = "/admin/contatos") -> str:
+    return url if url.startswith("/admin/") and "//" not in url and "\\" not in url else padrao
+
+
+@require_POST
+@exige_sessao(PERM)
+def segmentos(request):
+    """Salva ou exclui um segmento (filtro salvo) de contatos."""
+    from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+
+    from django.http import QueryDict
+
+    from contatos import filtros as fl
+    from contatos.models import Segmento
+
+    f, empresa = request.POST, request.empresa
+    voltar = _voltar_seguro(f.get("voltar") or "")
+    partes = urlsplit(voltar)
+    params = {k: v for k, v in parse_qs(partes.query).items() if k in ("aba",)}
+    if f.get("excluir"):
+        Segmento.objects.filter(empresa=empresa, id=f["excluir"]).delete()
+        return redirect(urlunsplit(("", "", partes.path, urlencode(params, doseq=True), "")))
+    filtros = fl.ler(QueryDict(f.get("filtros") or ""))
+    nome = txt(f, "nome", 80)
+    if not nome or not filtros:
+        return redirect(voltar)
+    seg, _ = Segmento.objects.update_or_create(empresa=empresa, nome=nome,
+                                               defaults={"filtros": filtros, "criado_por": request.usuario})
+    auditar(request, usuario=request.usuario, empresa_id=empresa.id, acao="CRIAR", entidade="Segmento",
+            entidade_id=seg.id, descricao=nome)
+    params["segmento"] = [seg.id]
+    return redirect(urlunsplit(("", "", partes.path, urlencode(params, doseq=True), "")))
 
 
 @exige_sessao(PERM)
@@ -176,9 +222,50 @@ def _validar_empresa(f) -> tuple[dict | None, str | None]:
             dados[campo] = txt(f, campo, maximo) or None
     if "uf" in f:
         dados["uf"] = uf or None
+    problema = _firmografia(f, dados)
+    if problema:
+        return None, problema
     if "cep" in f:
         dados["cep"] = f"{cep[:5]}-{cep[5:]}" if cep else None
     return dados, None
+
+
+def _firmografia(f, dados) -> str | None:
+    """Campos de segmentação (só os que vieram no formulário)."""
+    from contatos import firmografia as fg
+
+    if "linkedin" in f:
+        dados["linkedin"] = txt(f, "linkedin", 200) or None
+    if "cnae" in f:
+        cnae = servicos.so_digitos(txt(f, "cnae", 12))
+        dados["cnae"] = cnae[:7] or None
+    if "natureza" in f:
+        nat = servicos.so_digitos(txt(f, "natureza", 6))
+        dados["natureza"] = nat[:4] or None
+    if "porte" in f:
+        dados["porte"] = f.get("porte") if f.get("porte") in fg.PORTES else None
+    if "funcionarios" in f:
+        dados["funcionarios"] = f.get("funcionarios") if f.get("funcionarios") in fg.FUNCIONARIOS else None
+    if "situacao_lead" in f:
+        dados["situacao_lead"] = f.get("situacao_lead") if f.get("situacao_lead") in fg.SITUACOES_LEAD else None
+    if "capital_social" in f:
+        bruto = txt(f, "capital_social", 24)
+        if bruto:
+            from contatos.filtros import _decimal
+
+            valor = _decimal(bruto)
+            if valor is None or valor < 0:
+                return "Capital social inválido."
+            dados["capital_social"] = valor
+        else:
+            dados["capital_social"] = None
+    if "abertura" in f:
+        bruto = txt(f, "abertura", 10)
+        try:
+            dados["abertura"] = date.fromisoformat(bruto) if bruto else None
+        except ValueError:
+            return "Data de abertura inválida."
+    return None
 
 
 def _criar_empresa(request):
@@ -274,6 +361,11 @@ def _tela_perfil(request, r, valores=None, **msg):
         ctx["pessoas"] = r.pessoas.filter(excluido_em__isnull=True)
         ctx["propostas"] = r.propostas.order_by("-criado_em").only("id", "codigo", "titulo", "status", "criado_em")[:50] \
             if pode(u, "propostas", "ver") else []
+    from contatos import firmografia as fg
+
+    ctx.update(naturezas=list(fg.NATUREZAS.items()), portes=list(fg.PORTES.items()),
+               faixas=list(fg.FUNCIONARIOS.items()), situacoes_lead=list(fg.SITUACOES_LEAD.items()),
+               natureza_conhecida=getattr(r, "natureza", None) in fg.NATUREZAS)
     return render(request, "contatos/perfil.html", ctx)
 
 
@@ -296,6 +388,8 @@ def perfil(request, tipo, rid):
     else:
         dados, problema = _validar_empresa(f)
         if not problema:
+            if "situacao_lead" in dados and dados["situacao_lead"] != r.situacao_lead:
+                r.situacao_em = timezone.now()
             for k, v in dados.items():
                 setattr(r, k, v)
     if problema:
@@ -330,6 +424,8 @@ def _aplicar_pessoa(request, p, f) -> str | None:
     p.celular = txt(f, "celular", 20) or None
     p.telefone = txt(f, "telefone", 20) or None
     p.cargo = txt(f, "cargo", 80) or None
+    if "linkedin" in f:
+        p.linkedin = txt(f, "linkedin", 200) or None
     p.aniversario = aniversario or None
     p.organizacao = Contato.objects.filter(id=org_id, empresa=request.empresa).first() if org_id else None
     return None

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><link rel="stylesheet" href="estilo.css"></head>
+<body>
+  <h1>Salvar no CRM</h1>
+  <div id="msg"></div>
+  <form id="f" hidden>
+    <div class="secao">Pessoa</div>
+    <label>Nome</label><input name="nome">
+    <div class="duas"><div><label>Cargo</label><input name="cargo"></div><div><label>E-mail</label><input name="email" type="email"></div></div>
+    <div class="duas"><div><label>Celular</label><input name="celular"></div><div><label>LinkedIn</label><input name="linkedin"></div></div>
+    <div class="secao">Empresa</div>
+    <label>Empresa</label><input name="organizacao">
+    <div class="duas"><div><label>Site</label><input name="site"></div><div><label>CNPJ</label><input name="cnpj"></div></div>
+    <div class="duas"><div><label>Cidade</label><input name="cidade"></div><div><label>Funcionários</label><input name="funcionarios" placeholder="Ex.: 11-50"></div></div>
+    <div class="duas"><div><label>Segmento</label><input name="segmento"></div><div><label>E-mail da empresa</label><input name="email_empresa" type="email"></div></div>
+    <label>LinkedIn da empresa</label><input name="linkedin_empresa">
+    <label>Telefone da empresa</label><input name="telefone">
+    <label>Observação</label><textarea name="nota"></textarea>
+    <input type="hidden" name="url">
+    <button id="salvar">Salvar no CRM</button>
+  </form>
+  <div class="rodape">Confira os dados antes de salvar. <a href="opcoes.html" target="_blank">Configurar</a></div>
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body></html>

@@ -28,3 +28,24 @@ def negocio_ganho(empresa, contato_id=None, pessoa_id=None, **_):
 @escutar("comercial.perdido", modulo="marketing")
 def negocio_perdido(empresa, contato_id=None, pessoa_id=None, **_):
     sair_por_evento(empresa, "negocio_perdido", contato_id=contato_id, pessoa_id=pessoa_id)
+
+
+@fornecer("marketing.cadencias", modulo="marketing")
+def cadencias_ativas(empresa):
+    """Cadências ativas, para outros módulos oferecerem a inscrição (ex.: Leads)."""
+    from marketing.models import Cadencia
+
+    return [{"id": c.id, "nome": c.nome} for c in Cadencia.objects.filter(empresa=empresa, ativa=True).order_by("nome")]
+
+
+@fornecer("marketing.inscrever", modulo="marketing")
+def inscrever_em_cadencia(empresa, cadencia_id, contato=None, pessoa=None, responsavel=None):
+    """Inscreve na cadência. Devolve (ok, problema)."""
+    from marketing.cadencias import inscrever
+    from marketing.models import Cadencia
+
+    c = Cadencia.objects.filter(empresa=empresa, id=cadencia_id).first()
+    if c is None:
+        return False, "Cadência não encontrada."
+    i, problema = inscrever(c, contato=contato, pessoa=pessoa, responsavel=responsavel)
+    return bool(i), problema

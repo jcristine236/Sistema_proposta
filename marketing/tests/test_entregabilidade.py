@@ -32,7 +32,7 @@ class Base(Comum):
         super().setUp()
         self.eu = Usuario.objects.get(email="admin@propostas.local")
         self.cad = Cadencia.objects.create(empresa=self.caddi, nome="Prospecção", dias_uteis=False, hora_inicio=0,
-                                           hora_fim=23, sair_quando=dict(cd.SAIDAS_PADRAO))
+                                           hora_fim=24, sair_quando=dict(cd.SAIDAS_PADRAO))
         Passo.objects.create(cadencia=self.cad, ordem=0, tipo="email", modelo=self.modelo, espera_dias=0)
         Passo.objects.create(cadencia=self.cad, ordem=1, tipo="email", modelo=self.modelo, espera_dias=3)
         Assinatura.objects.create(empresa=self.caddi, usuario=self.eu, texto="Ana Admin\n**CADDI**")

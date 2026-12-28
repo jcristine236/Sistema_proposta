@@ -13,7 +13,7 @@ from nucleo.eventos import consultar
 from nucleo.modulos import DEPARTAMENTOS
 
 # Departamentos com dashboard, na ordem em que aparecem no Início
-COM_PAINEL = ["comercial", "propostas", "marketing"]
+COM_PAINEL = ["leads", "comercial", "propostas", "marketing"]
 
 
 def _blocos(request, periodo):

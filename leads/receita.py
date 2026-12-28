@@ -225,6 +225,9 @@ def importar(pasta: Path | str, filtro: Filtro, competencia: str | None = None) 
         c["removidos"] = EstabelecimentoRF.objects.exclude(competencia=competencia).delete()[0]
         EmpresaRF.objects.exclude(competencia=competencia).delete()
         SocioRF.objects.exclude(competencia=competencia).delete()
+        from leads.contador import recalcular
+
+        recalcular()
     except Exception as e:
         imp.estado, imp.erro, imp.contagens, imp.concluida_em = Importacao.Estado.FALHOU, str(e)[:2000], c, timezone.now()
         imp.save()

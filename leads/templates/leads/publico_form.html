@@ -1,0 +1,30 @@
+{% extends "painel/base.html" %}
+{% block titulo %}{{ fm.titulo }}{% endblock %}
+{% block head %}<style>
+body { background: transparent; }
+.form-publico { max-width: 480px; margin: 16px auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 22px; }
+.form-publico h1 { font-size: 20px; margin: 0 0 6px; }
+.form-publico p.sub { color: #475569; font-size: 14px; margin: 0 0 14px; }
+.form-publico .isca { position: absolute; left: -5000px; width: 1px; height: 1px; overflow: hidden; }
+.form-publico .lgpd { font-size: 12px; color: #64748b; margin-top: 10px; }
+.form-publico button { width: 100%; margin-top: 8px; }
+</style>{% endblock %}
+{% block corpo %}
+<main class="form-publico">
+  {% if enviado %}
+    <h1>Obrigado!</h1><p class="sub">{{ fm.agradecimento }}</p>
+  {% else %}
+    <h1>{{ fm.titulo }}</h1>{% if fm.texto %}<p class="sub">{{ fm.texto }}</p>{% endif %}
+    {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+    <form method="post" data-enviando="Enviando...">
+      {% for k, rotulo, obrig, valor in campos %}<div class="campo"><label for="c_{{ k }}">{{ rotulo }}{% if obrig %} *{% endif %}</label>
+        {% if k == "mensagem" %}<textarea id="c_{{ k }}" name="{{ k }}" maxlength="400"{% if obrig %} required{% endif %}>{{ valor }}</textarea>
+        {% else %}<input id="c_{{ k }}" name="{{ k }}" value="{{ valor }}" maxlength="200"{% if k == "email" %} type="email" autocomplete="email"{% elif k == "celular" %} type="tel" autocomplete="tel"{% elif k == "nome" %} autocomplete="name"{% elif k == "empresa" %} autocomplete="organization"{% endif %}{% if obrig %} required{% endif %}>{% endif %}</div>{% endfor %}
+      <div class="isca" aria-hidden="true"><label>Não preencha<input name="site_url" tabindex="-1" autocomplete="off"></label></div>
+      {% if fm.pedir_consentimento %}<label class="check-inline"><input type="checkbox" name="consentimento" value="1"> Aceito receber comunicações de {{ empresa.nome }}</label>{% endif %}
+      <button class="btn destaque">{{ fm.botao }}</button>
+      <p class="lgpd">Seus dados são usados por {{ empresa.nome }} para falar com você sobre o seu pedido. Você pode pedir para sair a qualquer momento.</p>
+    </form>
+  {% endif %}
+</main>
+{% endblock %}

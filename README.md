@@ -93,12 +93,38 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   (`marketing/avisos.py`). **Saúde do envio** checa SPF/DKIM/DMARC/MX do domínio
   (`marketing/dominio.py`) e cada cadência mostra uma revisão de entregabilidade
   (`marketing/revisao.py`). Detalhes em `docs/auditoria-cadencia-email.md`.
-- **Busca de leads** (`leads/`): empresas da base aberta do CNPJ (Receita Federal), filtradas por
-  CNAE (código ou palavra), UF, cidade, porte, abertura, capital, e-mail/telefone. As selecionadas
-  viram contatos (com etiqueta e, se pedido, os sócios pessoa física), com base legal "legítimo
-  interesse" e **sem** aceite de marketing. A base é da plataforma (não de uma empresa) e é carregada
-  pelo comando `importar_cnpj` (`leads/receita.py`), que lê os ZIPs da Receita filtrando por UF/CNAE.
-  CPFs não são guardados (nem o que a Receita põe no nome do MEI).
+- **Leads** (`leads/`, departamento próprio no menu): pré-vendas. Todas as fontes passam por
+  `leads/captura.py`, que evita duplicados (CNPJ, LinkedIn, site/domínio, e-mail, nome), completa a
+  empresa pela base do CNPJ, anota a origem e a base legal (LGPD) e marca a situação do lead
+  (novo, em contato, qualificado, descartado). Fontes:
+  - **Base do CNPJ**: empresas da Receita Federal filtradas por CNAE (código ou palavra), UF, cidade,
+    porte, abertura, capital, e-mail/telefone. Traz CNAE, natureza jurídica, capital, porte e
+    abertura. O e-mail da Receita costuma ser do contador: `leads/contador.py` marca o e-mail que
+    aparece em 3+ empresas, o domínio (não público) em 5+ empresas e palavras de contabilidade;
+    a busca filtra ("sem e-mail de contador" / "só e-mail próprio") e, ao adicionar, esse e-mail
+    não entra (vira nota na linha do tempo). A base é da plataforma e é carregada pelo comando
+    `importar_cnpj` (`leads/receita.py`). CPFs não são guardados.
+  - **Google Maps** (`leads/google.py`): Places API (New) Text Search, com a chave da empresa no
+    cofre. O CRM lê o site de cada lugar (`leads/site.py`, só endereços públicos da internet) para
+    achar e-mail, CNPJ e LinkedIn; com o CNPJ, completa pela base da Receita.
+  - **LinkedIn e páginas**: extensão para Chrome/Edge (`leads/extensao/`, Manifest V3, só
+    `activeTab`), baixada pelo sistema com o endereço do CRM preenchido. Lê a aba aberta quando o
+    vendedor clica, mostra para conferir e envia para `/api/leads/captura` com a chave pessoal
+    (guardada só como hash). Não faz coleta automática.
+  - **Planilha** CSV/XLSX com mapeamento de colunas (palpite pelo cabeçalho).
+  - **Formulários** (`/f/<token>`, pode ir num iframe) e **integrações** (`/api/leads/formulario/<token>`,
+    JSON ou formulário, aceita nomes de campo em inglês) para Zapier, Make, Lead Ads etc. Só quem
+    marca o consentimento entra com aceite de marketing.
+
+  A lista de leads tem filtros por perfil e ações em lote: situação, etiqueta, dono, cadência,
+  ler o site e "passar para o comercial" (cria o negócio no primeiro funil, sem duplicar). O painel
+  mostra novos x qualificados, origem, nichos e porte.
+- **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
+  porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
+  capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,
+  cargo, dono e etiquetas. Um filtro pode ser salvo como **segmento** e usado para inscrever numa
+  cadência ou como público de campanha. A Receita não informa número de funcionários: a faixa vem
+  do LinkedIn, de planilhas ou é preenchida à mão.
 - **Multiempresa**: todo dado pertence a uma empresa; usuários podem atuar em mais de
   uma; o campo `super_admin` prepara o uso futuro como produto.
 

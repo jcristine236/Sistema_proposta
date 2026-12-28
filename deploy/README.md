@@ -249,6 +249,20 @@ atualizar todo mês, agende o mesmo comando no Agendador de Tarefas do Windows (
 endereço da pasta do mês, se preferir que ele baixe sozinho). O andamento aparece em
 **Configurações → Sistema → Base de CNPJ**.
 
+**Leads: Google Maps.** A busca usa a Places API (New) do Google Cloud, paga por uso (Text Search
+custa algo como US$ 32 a cada 1.000 buscas, com cota grátis mensal; confira o preço atual em
+Google Maps Platform). Crie um projeto, ligue o faturamento, ative a **Places API (New)**, crie uma
+chave restrita a essa API e **defina uma cota diária** para não ter surpresa. Cadastre a chave em
+**Leads → Google Maps** (fica no cofre; a tela nunca mostra a chave de volta). O servidor precisa
+alcançar `places.googleapis.com` e, para ler os sites das empresas, a internet em geral (portas
+80/443).
+
+**Leads: formulários e extensão.** O formulário público (`/f/<token>`) e o endereço para outros
+sistemas (`/api/leads/formulario/<token>`) usam o domínio das propostas (ou `PUBLIC_BASE_URL`),
+que o Caddy já deixa aberto. O formulário pode ser posto num iframe em qualquer site (só esse
+caminho libera `frame-ancestors`). A extensão do navegador fala com o endereço do painel: se o
+painel estiver restrito ao IP do escritório, ela só funciona de lá.
+
 Os webhooks das integrações chegam em `https://<painel>/webhooks/<provedor>`. Se o painel
 estiver restrito ao IP do escritório, use o domínio das propostas
 (`https://propostas.caddi.com.br/webhooks/<provedor>`): o Caddy já libera esse caminho lá.

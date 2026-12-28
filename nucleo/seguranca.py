@@ -11,6 +11,8 @@ import secrets
 from django.conf import settings
 
 FORA = ("/static/", "/empresas/", "/uploads/")
+# Páginas que podem ser postas num iframe em outro site (formulário de captura de leads)
+EMBUTIVEIS = ("/f/",)
 
 
 def _https() -> bool:
@@ -18,7 +20,7 @@ def _https() -> bool:
     return not settings.DEBUG and not settings.MODO_HTTP
 
 
-def montar_csp(nonce: str) -> str:
+def montar_csp(nonce: str, embutivel: bool = False) -> str:
     partes = [
         "default-src 'self'",
         f"script-src 'self' 'nonce-{nonce}' 'strict-dynamic'",
@@ -31,7 +33,7 @@ def montar_csp(nonce: str) -> str:
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self'",
-        "frame-ancestors 'none'",
+        "frame-ancestors *" if embutivel else "frame-ancestors 'none'",
     ]
     if _https():
         partes.append("upgrade-insecure-requests")
@@ -48,9 +50,11 @@ class CabecalhosMiddleware:
         path = request.path
         if path.startswith(FORA):
             return resposta
-        resposta["Content-Security-Policy"] = montar_csp(request.csp_nonce)
+        embutivel = path.startswith(EMBUTIVEIS)
+        resposta["Content-Security-Policy"] = montar_csp(request.csp_nonce, embutivel)
         resposta["X-Content-Type-Options"] = "nosniff"
-        resposta["X-Frame-Options"] = "DENY"
+        if not embutivel:
+            resposta["X-Frame-Options"] = "DENY"
         resposta["Referrer-Policy"] = "strict-origin-when-cross-origin"
         resposta["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
         resposta["Cross-Origin-Opener-Policy"] = "same-origin"

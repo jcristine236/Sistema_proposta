@@ -265,7 +265,7 @@ class CadenciaTest(Comum):
         super().setUp()
         self.admin_user = self.login()
         self.cad = Cadencia.objects.create(empresa=self.caddi, nome="Prospecção", dias_uteis=False, hora_inicio=0,
-                                           hora_fim=23, sair_quando=dict(cd.SAIDAS_PADRAO))
+                                           hora_fim=24, sair_quando=dict(cd.SAIDAS_PADRAO))
         Passo.objects.create(cadencia=self.cad, ordem=0, tipo="email", modelo=self.modelo, espera_dias=0)
         Passo.objects.create(cadencia=self.cad, ordem=1, tipo="tarefa", espera_dias=2, tarefa_tipo="ligar",
                              tarefa_titulo="Ligar para {nome}")
