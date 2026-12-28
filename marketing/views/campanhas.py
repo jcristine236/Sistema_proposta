@@ -40,7 +40,8 @@ def resultados(qs) -> dict:
                      abertos=Count("id", filter=Q(aberto_em__isnull=False)),
                      clicados=Count("id", filter=Q(clicado_em__isnull=False)),
                      falhas=Count("id", filter=Q(estado__in=[EstadoEnvio.FALHOU, EstadoEnvio.DEVOLVIDO])),
-                     fila=Count("id", filter=Q(estado=EstadoEnvio.FILA)))
+                     fila=Count("id", filter=Q(estado=EstadoEnvio.FILA)),
+                     barrados=Count("id", filter=Q(estado=EstadoEnvio.INVALIDO)))
     base = r["enviados"] or 0
     r["taxa_abertura"] = round(100 * r["abertos"] / base) if base else 0
     r["taxa_clique"] = round(100 * r["clicados"] / base) if base else 0
@@ -141,7 +142,7 @@ def detalhe(request, cid):
     elif filtro == "clicados":
         qs = qs.filter(clicado_em__isnull=False)
     elif filtro == "falhas":
-        qs = qs.filter(estado__in=[EstadoEnvio.FALHOU, EstadoEnvio.DEVOLVIDO, EstadoEnvio.SUPRIMIDO])
+        qs = qs.filter(estado__in=[EstadoEnvio.FALHOU, EstadoEnvio.DEVOLVIDO, EstadoEnvio.SUPRIMIDO, EstadoEnvio.INVALIDO])
     saidas = Supressao.objects.filter(envio__campanha=c).count()
     return render(request, "marketing/campanha.html", {
         "c": c, "classe": CLASSE[c.status], "r": resultados(envios), "descadastros": saidas, "filtro": filtro,

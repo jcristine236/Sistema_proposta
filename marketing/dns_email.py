@@ -16,34 +16,43 @@ def resolver(tempo: float = 4.0):
     return r
 
 
-def dominio_recebe(email: str) -> bool:
-    """False só quando o DNS diz com certeza que o domínio não existe ou não recebe e-mail.
-    Em dúvida (sem internet, DNS lento), deixa passar."""
-    if not getattr(settings, "VERIFICAR_DNS_EMAIL", True) or "@" not in (email or ""):
-        return True
-    dominio = email.rsplit("@", 1)[1].lower()
-    chave = f"mx:{dominio}"
+def mx(dominio: str) -> tuple[str, list[str]]:
+    """("ok", servidores em ordem de preferência) | ("nao_existe", []) | ("sem_email", []) |
+    ("nulo", []) — MX nulo (RFC 7505): o domínio declara que não recebe e-mail | ("?", []) — DNS sem resposta."""
+    dominio = (dominio or "").strip().lower().rstrip(".")
+    if not getattr(settings, "VERIFICAR_DNS_EMAIL", True):
+        return "?", []
+    chave = f"mx2:{dominio}"
     guardado = cache.get(chave)
     if guardado is not None:
-        return guardado
+        return tuple(guardado)
     import dns.exception
     import dns.resolver
 
     r = resolver()
     try:
-        r.resolve(dominio, "MX")
-        ok = True
+        respostas = sorted(r.resolve(dominio, "MX"), key=lambda x: x.preference)
+        hosts = [str(x.exchange).rstrip(".").lower() for x in respostas]
+        res = ("nulo", []) if hosts in ([""], ["."]) or (len(hosts) == 1 and not hosts[0]) else ("ok", hosts)
     except dns.resolver.NXDOMAIN:
-        ok = False
+        res = ("nao_existe", [])
     except dns.resolver.NoAnswer:
-        try:
+        try:  # sem MX, o e-mail vai para o endereço A do domínio (RFC 5321)
             r.resolve(dominio, "A")
-            ok = True
+            res = ("ok", [dominio])
         except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
-            ok = False
+            res = ("sem_email", [])
         except dns.exception.DNSException:
-            return True
+            return "?", []
     except dns.exception.DNSException:
+        return "?", []
+    cache.set(chave, list(res), 24 * 3600)
+    return res
+
+
+def dominio_recebe(email: str) -> bool:
+    """False só quando o DNS diz com certeza que o domínio não existe ou não recebe e-mail.
+    Em dúvida (sem internet, DNS lento), deixa passar."""
+    if "@" not in (email or ""):
         return True
-    cache.set(chave, ok, 24 * 3600)
-    return ok
+    return mx(email.rsplit("@", 1)[1])[0] not in ("nao_existe", "sem_email", "nulo")

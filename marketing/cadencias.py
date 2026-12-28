@@ -51,11 +51,13 @@ def inscrever(cadencia: Cadencia, *, contato=None, pessoa=None, responsavel=None
         return None, f"{nome or 'Contato'} sem e-mail válido."
     if email and email in suprimidos(cadencia.empresa):
         return None, f"{nome} pediu para não receber e-mails (ou o e-mail voltou antes)."
-    if email and any(p.tipo == TipoPasso.EMAIL for p in passos):
-        from marketing.dns_email import dominio_recebe
+    tem_email = email and any(p.tipo == TipoPasso.EMAIL for p in passos)
+    if tem_email:
+        from marketing import verificacao
 
-        if not dominio_recebe(email):
-            return None, f"{nome}: o domínio de {email} não recebe e-mails."
+        r = verificacao.verificar(cadencia.empresa, email)
+        if not verificacao.pode_enviar(cadencia.empresa, r):
+            return None, f"{nome} ({email}): {verificacao.explicar(r)}"
     try:
         with transaction.atomic():
             i = Inscricao.objects.create(
@@ -68,7 +70,23 @@ def inscrever(cadencia: Cadencia, *, contato=None, pessoa=None, responsavel=None
                         modulo="marketing", contato_id=contato.id if contato else None,
                         pessoa_id=pessoa.id if pessoa else None, autor=responsavel, registro_id=i.id,
                         link=f"/admin/marketing/cadencias/{cadencia.id}")
+    if tem_email:  # verificação completa em segundo plano, antes do primeiro e-mail
+        from fila.tarefas import enfileirar
+
+        enfileirar("marketing.verificar_email", empresa=cadencia.empresa, chave=f"verificar:{cadencia.empresa.pk}:{email}",
+                   email=email)
     return i, ""
+
+
+def _email_ok(i: Inscricao) -> bool:
+    """Verificação prévia (a guardada ou a básica): e-mail que voltaria tira o contato da cadência."""
+    from marketing import verificacao
+
+    r = verificacao.verificar(i.empresa, i.email)
+    if verificacao.pode_enviar(i.empresa, r):
+        return True
+    sair(i, f"E-mail inválido: {r.motivo}"[:120])
+    return False
 
 
 def sair(inscricao: Inscricao, motivo: str, estado=EstadoInscricao.SAIU) -> bool:
@@ -121,6 +139,8 @@ def executar_passo(i: Inscricao) -> str:
         elif i.email in suprimidos(i.empresa):
             sair(i, "Pediu para não receber e-mails")
             return "descadastrado"
+        elif not _email_ok(i):
+            return "e-mail inválido"
         else:
             from fila.tarefas import enfileirar
             from marketing import ritmo

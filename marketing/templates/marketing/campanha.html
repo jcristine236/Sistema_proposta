@@ -14,7 +14,7 @@
   <div class="card"><small>Abertos</small><b>{{ r.taxa_abertura }}%</b><span> · {{ r.abertos }}</span></div>
   <div class="card"><small>Cliques</small><b>{{ r.taxa_clique }}%</b><span> · {{ r.clicados }}</span></div>
   <div class="card"><small>Descadastros</small><b>{{ descadastros }}</b></div>
-  <div class="card"><small>Falhas</small><b>{{ r.falhas }}</b></div>
+  <div class="card"><small>Falhas</small><b>{{ r.falhas }}</b>{% if r.barrados %}<div class="muted" style="font-size:12px">+ {{ r.barrados }} barrado(s) antes do envio (e-mail inválido)</div>{% endif %}</div>
 </div>
 <p class="muted" style="font-size:12.5px;margin-top:-6px">Aberturas são aproximadas: alguns programas de e-mail bloqueiam imagens e outros (como o Apple Mail) abrem tudo automaticamente. Cliques são o número mais confiável.</p>
 <nav class="chips-periodo" style="margin:10px 0 12px"><a href="?" class="{% if not filtro %}on{% endif %}">Todos</a><a href="?filtro=abertos" class="{% if filtro == 'abertos' %}on{% endif %}">Abriram</a><a href="?filtro=clicados" class="{% if filtro == 'clicados' %}on{% endif %}">Clicaram</a><a href="?filtro=falhas" class="{% if filtro == 'falhas' %}on{% endif %}">Não entregues</a></nav>

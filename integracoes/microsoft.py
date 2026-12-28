@@ -167,6 +167,48 @@ def recebidas(empresa, caixa: str, desde: str, limite: int = 200) -> list[dict]:
 
 
 def testar(empresa, caixa: str) -> str:
-    """Confere credenciais e acesso à caixa. Devolve o nome de exibição."""
-    r = chamar(empresa, "GET", _caixa(caixa), params={"$select": "displayName,mail"})
-    return r.get("displayName") or caixa
+    """Confere credenciais e acesso à caixa (lê a Caixa de Entrada: basta Mail.ReadWrite; consultar o
+    usuário em si exigiria User.Read.All, que o aplicativo não precisa ter). Devolve o nome da pasta."""
+    r = chamar(empresa, "GET", f"{_caixa(caixa)}/mailFolders/inbox", params={"$select": "displayName,totalItemCount"})
+    return r.get("displayName") or "Caixa de Entrada"
+
+
+def papeis(tk: str) -> list[str]:
+    """Permissões de aplicativo concedidas, lidas do próprio token (claim "roles")."""
+    import base64
+
+    try:
+        meio = tk.split(".")[1]
+        dados = json.loads(base64.urlsafe_b64decode(meio + "=" * (-len(meio) % 4)))
+        return sorted(dados.get("roles") or [])
+    except (IndexError, ValueError):
+        return []
+
+
+ERROS_LOGIN = {
+    "AADSTS7000215": "O segredo está errado. Copie o campo **Valor** do segredo (não o \"ID do segredo\").",
+    "AADSTS7000222": "O segredo venceu. Crie um novo em Certificados e segredos e informe aqui.",
+    "AADSTS700016": "O ID do aplicativo não existe neste locatário. Confira o \"ID do aplicativo (cliente)\".",
+    "AADSTS90002": "Locatário não encontrado. Confira o \"ID do diretório (locatário)\".",
+    "AADSTS900023": "O ID do locatário está em formato inválido.",
+    "AADSTS90014": "Faltou um dado (locatário, aplicativo ou segredo).",
+    "AADSTS7000112": "O aplicativo está desativado no Entra ID.",
+    "AADSTS50034": "Locatário ou conta não encontrado.",
+}
+
+
+def explicar(e: ErroMicrosoft) -> str:
+    texto = str(e)
+    for codigo, explicacao in ERROS_LOGIN.items():
+        if codigo in texto:
+            return f"{explicacao} ({codigo})"
+    if "ErrorAccessDenied" in texto or "Access is denied" in texto or e.status == 403:
+        return ("Acesso negado à caixa: falta a permissão Mail.ReadWrite/Mail.Send com consentimento do "
+                "administrador, ou a política de acesso do aplicativo não inclui esta caixa.")
+    if "MailboxNotEnabledForRESTAPI" in texto or "MailboxNotFound" in texto:
+        return "Este usuário não tem caixa no Exchange Online (licença sem e-mail, ou a caixa ainda é local)."
+    if e.status == 404 or "ResourceNotFound" in texto or "ErrorInvalidUser" in texto:
+        return "Usuário não encontrado no Microsoft 365. O e-mail dele no sistema é o mesmo do Microsoft 365?"
+    if e.temporario:
+        return f"A Microsoft não respondeu agora ({texto[:120]}). Tente de novo em alguns minutos."
+    return texto[:300]

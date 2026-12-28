@@ -32,6 +32,17 @@ class ConfigEnvio(models.Model):
     intervalo_max_seg = models.PositiveIntegerField(default=300)
     # Segredo dos avisos do provedor (devoluções/reclamações): vai no endereço do webhook
     token_avisos = models.CharField(max_length=64, blank=True, default="")
+    # Limite automático das cadências: aquece a caixa e respeita o limite do provedor com margem
+    limite_automatico = models.BooleanField(default=True)
+    # Cota do plano do provedor das campanhas (SMTP): por dia e por segundo. Vazio = sem cota informada
+    cota_diaria = models.PositiveIntegerField(null=True, blank=True)
+    cota_por_segundo = models.PositiveIntegerField(null=True, blank=True)
+    # Microsoft 365: validade do segredo do aplicativo e resultado da última validação
+    ms_segredo_expira = models.DateField(null=True, blank=True)
+    ms_validacao = models.JSONField(default=dict, blank=True)
+    # Verificação prévia dos e-mails (evita devolução)
+    verificar_smtp = models.BooleanField(default=False)  # consulta o servidor do destinatário (porta 25)
+    bloquear_arriscados = models.BooleanField(default=False)  # setor/aceita-tudo/incerto não recebem
     atualizado_em = models.DateTimeField(auto_now=True)
 
 
@@ -89,6 +100,7 @@ class EstadoEnvio(models.TextChoices):
     ENVIADO = "enviado", "Enviado"
     FALHOU = "falhou", "Falhou"
     SUPRIMIDO = "suprimido", "Não enviado (descadastrado)"
+    INVALIDO = "invalido", "Não enviado (e-mail inválido)"
     DEVOLVIDO = "devolvido", "Devolvido"
 
 
@@ -292,3 +304,26 @@ class MensagemRecebida(models.Model):
     class Meta:
         ordering = ["-criado_em"]
         constraints = [models.UniqueConstraint(fields=["empresa", "chave"], name="mensagem_recebida_unica")]
+
+
+class VerificacaoEmail(models.Model):
+    """Resultado da verificação prévia de um e-mail (antes de enviar), guardado para não repetir."""
+
+    class Situacao(models.TextChoices):
+        VALIDO = "valido", "Válido"
+        ARRISCADO = "arriscado", "Arriscado"
+        INVALIDO = "invalido", "Inválido"
+        DESCONHECIDO = "desconhecido", "Não confirmado"
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    email = models.CharField(max_length=160)
+    situacao = models.CharField(max_length=12, choices=Situacao.choices)
+    motivo = models.CharField(max_length=200, blank=True, default="")
+    sugestao = models.CharField(max_length=160, blank=True, default="")
+    fonte = models.CharField(max_length=20, blank=True, default="")  # basica | smtp | zerobounce | neverbounce
+    profunda = models.BooleanField(default=False)
+    verificado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["empresa", "email"], name="verificacao_email_unica")]

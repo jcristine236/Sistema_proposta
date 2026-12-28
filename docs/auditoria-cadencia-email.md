@@ -47,6 +47,8 @@ sistema) ou **orientação** (boa prática que o sistema avisa, mas não impõe)
 | 19 | Respostas não eram detectadas (só o botão "Respondeu") | O contato continuava recebendo depois de responder: pior cenário para denúncia | **Corrigido**: leitura das caixas a cada 5 minutos; resposta tira da cadência e cria tarefa "Responder" no Meu dia do vendedor |
 | 20 | Respostas automáticas (férias) contariam como resposta | Contato sairia da cadência à toa | **Corrigido**: identificadas por `Auto-Submitted`, `X-Autoreply`, assunto etc. e ignoradas |
 | 21 | Pedido de saída por resposta ("sair", "remover", "unsubscribe") | Exigência da LGPD; denúncia se ignorado | **Corrigido**: vira descadastro automático |
+| 22a | Limite fixo, sem relação com o provedor | Bloqueio da caixa por excesso; ou ritmo alto demais numa caixa nova | **Corrigido**: limite automático = aquecimento (20/dia, +10 por semana) até o teto, nunca acima de 80% do limite do provedor (Microsoft 365: 10.000/dia, 30/min); metade se a devolução passar de 2%. Campanhas respeitam a cota diária e por segundo do plano (80%) |
+| 22b | Sem verificação antes do envio | Devoluções evitáveis | **Corrigido**: verificação prévia (`marketing/verificacao.py`) na inscrição e no envio; inválidos não saem (estado "Não enviado (e-mail inválido)") e saem da cadência; serviço externo ou consulta SMTP opcionais |
 | 22 | E-mails da base do CNPJ costumam ser do contador ou genéricos (`contato@`, `financeiro@`) | Devolução e denúncia mais altas | **Orientação**: validar antes de inscrever; começar com poucos por dia e acompanhar a taxa de devolução |
 
 ## 5. Domínio (DNS) — precisa ser configurado pela empresa
@@ -80,5 +82,7 @@ Use **Marketing → Saúde do envio → Checar o domínio**. O sistema verifica:
 - A leitura usa consulta a cada 5 minutos (não notificações em tempo real do Graph).
 - Resposta enviada de outro endereço do contato (ex.: celular pessoal) só é reconhecida se citar o
   e-mail original (`In-Reply-To`) ou ficar na mesma conversa.
-- A checagem de MX não garante que a caixa exista; só a devolução confirma.
+- Sem serviço de verificação nem porta 25, a checagem não garante que a caixa exista (só o domínio).
+  Gmail e Microsoft 365 recusam a consulta de caixa vinda de muitos servidores; o serviço contratado é o
+  caminho mais preciso.
 - Pelo SMTP (sem Microsoft 365) o e-mail não aparece em Itens Enviados do vendedor.

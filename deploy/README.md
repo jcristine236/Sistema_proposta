@@ -188,7 +188,12 @@ primeiro envio, cadastre no DNS do domínio do remetente os registros **SPF**, *
 **DMARC** que o provedor indicar; sem eles os e-mails caem no spam. Os links de abertura, clique
 e descadastro usam o domínio das propostas da empresa (`/e/...`), que o Caddy já deixa público.
 
-**Cadências pela caixa do Microsoft 365.** No portal do Azure (Entra ID) da empresa:
+**Cadências pela caixa do Microsoft 365.** O sistema tem um passo a passo com validação em
+**Marketing → Envio de e-mail → Abrir o passo a passo do Microsoft 365** (`/admin/marketing/envio/microsoft365`):
+mostra cada tela do Entra ID, gera os comandos do PowerShell com os vendedores da empresa, valida
+credenciais, permissões, acesso a cada caixa, restrição do aplicativo, validade do segredo e DNS, e manda
+um e-mail de teste que o próprio sistema confere na Caixa de Entrada. Só depois disso libera "Ativar
+nas cadências". Resumo do que é feito lá:
 
 1. *Registros de aplicativo → Novo registro* (ex.: "CRM - cadências"), conta única do locatário.
 2. *Certificados e segredos → Novo segredo do cliente*; anote o valor (aparece uma vez) e a validade.
@@ -205,6 +210,19 @@ e descadastro usam o domínio das propostas da empresa (`/e/...`), que o Caddy j
 
 O e-mail de cada vendedor no sistema precisa ser o mesmo da caixa no Microsoft 365. Renove o segredo
 antes de vencer (o erro aparece em Saúde do envio, na coluna "Leitura da caixa").
+
+**Limites de envio.** Cadências pelo Microsoft 365: o limite da Microsoft é 10.000 destinatários por
+dia (janela de 24 h) e 30 e-mails por minuto por caixa; o sistema nunca passa de 80% disso e, no modo
+automático, aquece cada caixa (20 por dia na primeira semana, +10 por semana até o teto) e corta pela
+metade se a devolução passar de 2%. Campanhas: informe a cota diária e por segundo do plano do
+provedor; o sistema usa até 80% e joga o excedente para as próximas 24 h.
+
+**Verificação antes de enviar.** Todo e-mail passa por uma verificação básica (formato, erro de
+digitação, descartável, domínio sem MX/MX nulo, endereço automático, devolução anterior). Opcional: um
+serviço de verificação (ZeroBounce ou NeverBounce, chave no cofre) ou a consulta ao servidor do
+destinatário pela porta 25 (só cadências; a porta 25 de saída precisa estar liberada no servidor — muitos
+provedores de internet a bloqueiam; sem ela a consulta é pulada). Os hosts `api.zerobounce.net` e
+`api.neverbounce.com` precisam estar liberados no firewall, se usados.
 
 **Devoluções das campanhas.** Em **Envio de e-mail → Avisos do provedor**, gere o endereço e cadastre
 no Amazon SES (tópico SNS com assinatura HTTPS, notificações Bounce e Complaint) ou na Brevo

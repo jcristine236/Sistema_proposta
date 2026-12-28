@@ -1,0 +1,129 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/marketing/envio" class="muted">← Envio de e-mail</a>
+<h1>Microsoft 365: passo a passo</h1><p>Para as cadências saírem da caixa de cada vendedor (Outlook), a empresa cria um aplicativo no Microsoft Entra ID e o sistema valida tudo no fim. Leva uns 15 minutos e precisa de um administrador do Microsoft 365.</p></div>
+{% if ativo %}<span class="status ACEITA">Ativo nas cadências</span>{% endif %}</div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+{% if ok == "ativo" %}<div class="alerta ok">Pronto: as cadências agora saem da caixa de cada vendedor no Microsoft 365.</div>{% elif ok %}<div class="alerta ok">Salvo.</div>{% endif %}
+
+<ol class="passos-m365">
+<li class="card{% if passos.1 %} feito{% endif %}" id="passo-1"><details{% if not passos.1 %} open{% endif %}><summary><span class="pn">1</span><b>Registrar o aplicativo</b>{% if passos.1 %}<span class="ok-pn">✓ feito</span>{% endif %}</summary>
+  <ol class="instr">
+    <li>Entre em <a href="https://entra.microsoft.com" target="_blank" rel="noopener">entra.microsoft.com</a> com uma conta de administrador.</li>
+    <li>Menu <b>Identidade → Aplicativos → Registros de aplicativo</b> → <b>+ Novo registro</b>.</li>
+    <li>Nome: <span class="mono">{{ nome_app }}</span> <button type="button" class="btn claro pequeno" data-copiar="{{ nome_app }}">Copiar</button></li>
+    <li>Tipos de conta com suporte: <b>Contas somente neste diretório organizacional (Locatário único)</b>.</li>
+    <li>URI de redirecionamento: <b>deixe em branco</b>. Clique em <b>Registrar</b>.</li>
+    <li>Na tela <b>Visão geral</b> do aplicativo, copie os dois códigos abaixo.</li>
+  </ol>
+  <form method="post" class="linha2">{% csrf_token %}<input type="hidden" name="acao" value="salvar">
+    <div class="campo"><label>ID do diretório (locatário)</label><input name="tenant" value="{{ ms.tenant }}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></div>
+    <div class="campo"><label>ID do aplicativo (cliente)</label><input name="client_id" value="{{ ms.client_id }}" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></div>
+    {% if pode_editar %}<div><button class="btn pequeno">Salvar</button></div>{% endif %}
+  </form>
+</details></li>
+
+<li class="card{% if passos.2 %} feito{% endif %}" id="passo-2"><details{% if passos.1 and not passos.2 %} open{% endif %}><summary><span class="pn">2</span><b>Criar o segredo do aplicativo</b>{% if passos.2 %}<span class="ok-pn">✓ feito</span>{% endif %}</summary>
+  <ol class="instr">
+    <li>No aplicativo: <b>Certificados e segredos → Segredos do cliente → + Novo segredo do cliente</b>.</li>
+    <li>Descrição: <span class="mono">CRM</span>. Expira em: <b>365 dias</b> (o sistema avisa 30 dias antes de vencer).</li>
+    <li>Copie a coluna <b>Valor</b> logo depois de criar (ela só aparece uma vez). <b>Não</b> é o “ID do segredo”.</li>
+  </ol>
+  <form method="post" class="linha2">{% csrf_token %}<input type="hidden" name="acao" value="salvar">
+    <div class="campo"><label>Valor do segredo</label><input name="client_secret" type="password" autocomplete="new-password" placeholder="{% if tem_segredo %}•••••• (deixe em branco para manter){% endif %}"></div>
+    <div class="campo"><label>Expira em</label><input name="segredo_expira" type="date" value="{{ c.ms_segredo_expira|date:'Y-m-d' }}"></div>
+    {% if pode_editar %}<div><button class="btn pequeno">Salvar</button></div>{% endif %}
+  </form>
+</details></li>
+
+<li class="card{% if passos.3 %} feito{% endif %}" id="passo-3"><details{% if passos.2 and not passos.3 %} open{% endif %}><summary><span class="pn">3</span><b>Dar as permissões</b>{% if passos.3 %}<span class="ok-pn">✓ validado</span>{% endif %}</summary>
+  <ol class="instr">
+    <li>No aplicativo: <b>Permissões de API → + Adicionar uma permissão → Microsoft Graph → Permissões de aplicativo</b> (não “delegadas”).</li>
+    <li>Procure e marque <span class="mono">Mail.Send</span> e <span class="mono">Mail.ReadWrite</span> → <b>Adicionar permissões</b>.</li>
+    <li>Clique em <b>Conceder consentimento do administrador para …</b> e confirme. As duas linhas devem ficar com o status verde <b>Concedido</b>.</li>
+    <li>Não adicione outras permissões: o sistema só precisa dessas duas (enviar e ler as respostas).</li>
+  </ol>
+  <p class="muted" style="font-size:13px">Este passo é conferido na validação (passo 6).</p>
+</details></li>
+
+<li class="card{% if passos.4 %} feito{% endif %}" id="passo-4"><details{% if passos.3 and not passos.4 %} open{% endif %}><summary><span class="pn">4</span><b>Limitar às caixas dos vendedores</b> <span class="muted">(recomendado)</span>{% if passos.4 %}<span class="ok-pn">✓ validado</span>{% endif %}</summary>
+  <p style="font-size:14px">Sem este passo, o aplicativo consegue ler e enviar por <b>qualquer</b> caixa da empresa. Com ele, só pelas caixas do grupo dos vendedores. Rode no PowerShell (como administrador do Exchange):</p>
+  <pre class="codigo" id="ps">Install-Module ExchangeOnlineManagement -Scope CurrentUser   # só na primeira vez
+Connect-ExchangeOnline
+New-DistributionGroup -Name "CRM Cadências" -Alias crm-cadencias -PrimarySmtpAddress {{ grupo }} -Type Security
+Set-DistributionGroup -Identity {{ grupo }} -HiddenFromAddressListsEnabled $true
+{% for v in vendedores %}Add-DistributionGroupMember -Identity {{ grupo }} -Member {{ v.email }}
+{% empty %}Add-DistributionGroupMember -Identity {{ grupo }} -Member vendedor@{{ dominio }}
+{% endfor %}New-ApplicationAccessPolicy -AppId {{ ms.client_id|default:"ID-DO-APLICATIVO" }} -PolicyScopeGroupId {{ grupo }} -AccessRight RestrictAccess -Description "CRM: só caixas dos vendedores"
+Test-ApplicationAccessPolicy -Identity {{ vendedores.0.email|default:"vendedor@dominio" }} -AppId {{ ms.client_id|default:"ID-DO-APLICATIVO" }}</pre>
+  <button type="button" class="btn claro pequeno" data-copiar-de="#ps">Copiar comandos</button>
+  <p class="muted" style="font-size:13px">O último comando deve responder <span class="mono">AccessCheckResult : Granted</span>. A política pode levar até 1 hora para valer. Quando entrar vendedor novo, rode de novo só o <span class="mono">Add-DistributionGroupMember</span>.
+  A lista acima vem de quem tem acesso às cadências no sistema ({{ vendedores|length }} usuário(s)).</p>
+</details></li>
+
+<li class="card{% if passos.5 %} feito{% endif %}" id="passo-5"><details{% if passos.4 and not passos.5 %} open{% endif %}><summary><span class="pn">5</span><b>Assinatura do domínio (DKIM e DMARC)</b>{% if passos.5 %}<span class="ok-pn">✓ validado</span>{% endif %}</summary>
+  <ol class="instr">
+    <li>Entre em <a href="https://security.microsoft.com/authentication?viewid=DKIM" target="_blank" rel="noopener">Microsoft Defender → Autenticação de e-mail → DKIM</a>, clique em <b>{{ dominio }}</b>.</li>
+    <li>Se pedir, clique em <b>Criar chaves DKIM</b> e copie os dois registros <b>CNAME</b> (<span class="mono">selector1._domainkey</span> e <span class="mono">selector2._domainkey</span>) para o DNS do domínio.</li>
+    <li>Depois que o DNS atualizar (minutos a algumas horas), ative <b>Assinar mensagens para este domínio com assinaturas DKIM</b>.</li>
+    <li>No DNS, crie o TXT <span class="mono">_dmarc.{{ dominio }}</span> com <span class="mono">v=DMARC1; p=none; rua=mailto:dmarc@{{ dominio }}</span>.</li>
+  </ol>
+  <p class="muted" style="font-size:13px">A validação confere SPF, DKIM, DMARC e MX direto no DNS. Detalhes em <a href="/admin/marketing/saude?verificar=1">Saúde do envio</a>.</p>
+</details></li>
+
+<li class="card{% if passos.6 %} feito{% endif %}" id="validacao"><details open><summary><span class="pn">6</span><b>Validar e ativar</b>{% if passos.6 %}<span class="ok-pn">✓ tudo certo</span>{% endif %}</summary>
+  <form method="post" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">{% csrf_token %}<input type="hidden" name="acao" value="validar">
+    <div class="campo" style="margin:0;flex:1;min-width:260px"><label>E-mail da empresa que NÃO é de vendedor (para testar a restrição)</label><input name="fora_do_grupo" type="email" placeholder="financeiro@{{ dominio }}"></div>
+    {% if pode_editar %}<button class="btn">Validar agora</button>{% endif %}
+  </form>
+  {% if r.em %}<p class="muted" style="font-size:12.5px">Última validação: {{ r.em|data_hora_br }}</p>
+  <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Checagem</th><th>Situação</th><th>Detalhe</th></tr></thead><tbody>
+  {% for chave, i in r.itens.items %}<tr><td><b>{{ i.nome }}</b></td><td>{% if i.situacao == "ok" %}<span class="status ACEITA">Certo</span>{% elif i.situacao == "aviso" %}<span class="status PUBLICADA">Atenção</span>{% else %}<span class="status RECUSADA">Corrigir</span>{% endif %}</td>
+  <td style="font-size:13px;overflow-wrap:anywhere">{{ i.detalhe }}{% if i.corrigir %}<div class="muted">{{ i.corrigir }}</div>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if r.caixas %}<details style="margin-top:10px"><summary>Caixas conferidas ({{ r.caixas|length }})</summary><ul style="font-size:13px">{% for x in r.caixas %}<li>{% if x.ok %}✓{% else %}✗{% endif %} {{ x.nome }} — {{ x.email }}{% if not x.ok %}: <span style="color:#b91c1c">{{ x.detalhe }}</span>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
+
+  <h3 style="margin:18px 0 6px;font-size:15px">E-mail de teste de verdade</h3>
+  <p style="font-size:13.5px;margin-top:0">Sai da sua caixa ({{ usuario.email }}) para ela mesma; o sistema confere se chegou lendo a Caixa de Entrada. Opcional: mande também para um e-mail fora da empresa (ex.: Gmail) e, lá, em <b>Mostrar original</b>, confira <b>SPF, DKIM e DMARC: PASS</b>.</p>
+  <form method="post" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">{% csrf_token %}<input type="hidden" name="acao" value="teste">
+    <div class="campo" style="margin:0;flex:1;min-width:240px"><label>Também enviar para (opcional)</label><input name="externo" type="email" placeholder="seu.email@gmail.com"></div>
+    {% if pode_editar %}<button class="btn claro">Enviar e-mail de teste</button>{% endif %}
+  </form>
+  <div id="teste-situacao" data-url="/admin/marketing/envio/microsoft365/chegada" data-aguardar="{% if r.teste.codigo and not r.teste.chegou and not r.teste.erro %}1{% endif %}" style="margin-top:10px;font-size:14px">
+    {% if r.teste.chegou %}<div class="alerta ok">E-mail de teste {{ r.teste.codigo }} enviado e recebido: envio e leitura funcionando.{% if r.teste.autenticacao %}<div class="mono" style="font-size:11.5px;margin-top:4px;overflow-wrap:anywhere">{{ r.teste.autenticacao }}</div>{% endif %}</div>
+    {% elif r.teste.erro %}<div class="alerta erro">{{ r.teste.erro }}</div>
+    {% elif r.teste.codigo %}<div class="alerta aviso">Teste {{ r.teste.codigo }} enviado. Aguardando chegar na Caixa de Entrada…</div>{% endif %}
+  </div>
+  {% else %}<p class="muted">Ainda não validado.</p>{% endif %}
+
+  <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
+  {% if pode_editar %}{% if ativo %}<form method="post">{% csrf_token %}<button class="btn claro" name="acao" value="desativar" data-confirmar="As cadências voltam a sair pelo servidor de envio. Continuar?">Desativar Microsoft 365</button></form>
+  {% elif r.pronto %}<form method="post">{% csrf_token %}<button class="btn" name="acao" value="ativar">Ativar nas cadências</button></form>
+  {% else %}<span class="muted" style="font-size:13px">“Ativar nas cadências” aparece quando a validação não tiver erros e o e-mail de teste chegar.</span>{% endif %}{% endif %}
+  </div>
+</details></li>
+</ol>
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+(function () {
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-copiar-de]"); if (!b) return;
+    var t = document.querySelector(b.dataset.copiarDe).innerText;
+    navigator.clipboard.writeText(t).then(function () { b.textContent = "Copiado"; });
+  });
+  var box = document.querySelector("#teste-situacao");
+  if (!box || !box.dataset.aguardar) return;
+  var csrf = document.querySelector("[name=csrfmiddlewaretoken]").value, n = 0;
+  function msg(cls, txt) { box.innerHTML = ""; var d = document.createElement("div"); d.className = "alerta " + cls; d.textContent = txt; box.appendChild(d); }
+  function olhar() {
+    n++;
+    fetch(box.dataset.url, { method: "POST", headers: { "X-CSRFToken": csrf } }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.chegou) { location.reload(); return; }
+      if (j.erro) { msg("erro", j.erro); return; }
+      if (n < 30) setTimeout(olhar, 4000); else msg("aviso", "O e-mail de teste ainda não chegou depois de 2 minutos. Confira a caixa (e o Lixo Eletrônico) e clique em Validar agora.");
+    }).catch(function () { if (n < 30) setTimeout(olhar, 4000); });
+  }
+  setTimeout(olhar, 3000);
+})();
+</script>{% endblock %}

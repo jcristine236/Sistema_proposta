@@ -272,12 +272,31 @@ def agendar_lotes(empresa, envios: list[Envio]) -> None:
     """Distribui os envios respeitando o limite por hora da empresa (aquecimento e reputação)."""
     from fila.tarefas import enfileirar
 
+    from marketing import ritmo
+
     config = config_de(empresa)
-    por_hora = max(config.limite_por_hora if config else 300, 1)
-    lote = 50
+    por_hora = ritmo.campanhas_por_hora(config)
+    por_dia = ritmo.campanhas_por_dia(config)
+    lote = max(min(50, por_hora), 1)
     inicio = timezone.now()
+    # o que já saiu pelo servidor nas últimas 24 h conta na cota do plano
+    usados = Envio.objects.filter(empresa=empresa, enviado_em__gte=inicio - timedelta(days=1)).exclude(
+        caixa__in=_caixas_m365(empresa, config)).count() if por_dia else 0
+    dia, no_dia, quando = 0, usados, inicio
     for i in range(0, len(envios), lote):
         ids = [e.id for e in envios[i:i + lote]]
-        atraso = timedelta(hours=i / por_hora)
-        Envio.objects.filter(id__in=ids).update(enviar_em=inicio + atraso)
-        enfileirar("marketing.enviar_lote", empresa=empresa, executar_em=inicio + atraso, envio_ids=ids)
+        if por_dia and no_dia + len(ids) > por_dia:  # cota do plano: o resto sai nas próximas 24 h
+            dia, no_dia = dia + 1, 0
+            quando = inicio + timedelta(days=dia)
+        Envio.objects.filter(id__in=ids).update(enviar_em=quando)
+        enfileirar("marketing.enviar_lote", empresa=empresa, executar_em=quando, envio_ids=ids)
+        no_dia += len(ids)
+        quando += timedelta(hours=len(ids) / por_hora)
+
+
+def _caixas_m365(empresa, config) -> list[str]:
+    if not config or config.canal_cadencias != "microsoft365":
+        return []
+    from marketing.models import CaixaEnvio
+
+    return list(CaixaEnvio.objects.filter(empresa=empresa).values_list("email", flat=True))

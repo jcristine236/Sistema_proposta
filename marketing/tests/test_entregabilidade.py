@@ -204,7 +204,7 @@ class RitmoTest(Base):
 
         with mock.patch("dns.resolver.Resolver.resolve", side_effect=dns.resolver.NXDOMAIN):
             _, problema = cd.inscrever(self.cad, pessoa=self.ana)
-        self.assertIn("não recebe e-mails", problema)
+        self.assertIn("não existe", problema)
 
 
 class CaixaEntradaTest(Base):
@@ -377,12 +377,17 @@ class DominioRevisaoTest(Base):
         self.client.post("/admin/marketing/assinatura", {"texto": "Fulano\nCADDI"})
         self.assertEqual(Assinatura.objects.get(usuario=self.eu).texto, "Fulano\nCADDI")
         self.assertContains(self.client.get("/admin/marketing/assinatura"), "Fulano")
+        # sem validação, ligar o Microsoft 365 leva ao passo a passo
         r = self.client.post("/admin/marketing/envio", {"acao": "cadencias", "canal_cadencias": "microsoft365",
-                                                        "tenant": "T", "client_id": "C", "client_secret": "S",
+                                                        "limite_diario_caixa": "35"})
+        self.assertRedirects(r, "/admin/marketing/envio/microsoft365", fetch_redirect_response=False)
+        self.client.post("/admin/marketing/envio/microsoft365", {"acao": "salvar", "tenant": "T", "client_id": "C",
+                                                                 "client_secret": "S", "segredo_expira": "2027-12-01"})
+        r = self.client.post("/admin/marketing/envio", {"acao": "cadencias", "canal_cadencias": "smtp",
                                                         "limite_diario_caixa": "35"})
         self.assertRedirects(r, "/admin/marketing/envio?ok=1", fetch_redirect_response=False)
         self.config.refresh_from_db()
-        self.assertEqual((self.config.canal_cadencias, self.config.limite_diario_caixa), ("microsoft365", 35))
+        self.assertEqual((self.config.canal_cadencias, self.config.limite_diario_caixa), ("smtp", 35))
         self.assertEqual(cofre.ler(self.caddi, "microsoft365")["client_secret"], "S")
         r = self.client.get("/admin/marketing/envio")
         self.assertNotContains(r, 'value="S"')

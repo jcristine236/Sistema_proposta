@@ -11,6 +11,8 @@
   <div class="campo"><label>E-mail do remetente</label><input name="email_remetente" type="email" value="{{ c.email_remetente }}" placeholder="contato@{{ dominio }}" required></div></div>
   <div class="linha2"><div class="campo"><label>Respostas vão para</label><input name="responder_para" type="email" value="{{ c.responder_para }}" placeholder="Igual ao remetente"><div class="ajuda">Nas cadências, a resposta vai para o vendedor responsável.</div></div>
   <div class="campo"><label>Máximo de e-mails por hora</label><input name="limite_por_hora" type="number" min="10" max="20000" value="{{ c.limite_por_hora|default:300 }}"><div class="ajuda">Domínio novo: comece baixo (100–300) e aumente aos poucos.</div></div></div>
+  <div class="linha2"><div class="campo"><label>Cota diária do seu plano</label><input name="cota_diaria" type="number" min="1" value="{{ c.cota_diaria|default_if_none:'' }}" placeholder="ex.: 50000" data-cota-dia><div class="ajuda" data-cota-nota>{{ nota_cota }}</div></div>
+  <div class="campo"><label>Máximo por segundo do plano</label><input name="cota_por_segundo" type="number" min="1" value="{{ c.cota_por_segundo|default_if_none:'' }}" placeholder="ex.: 14" data-cota-seg><div class="ajuda">As campanhas usam no máximo {{ margem }}% das duas cotas; o que passar vai para as próximas 24 h.</div></div></div>
   <div class="campo"><label>Endereço no rodapé</label><input name="endereco" value="{{ c.endereco }}" placeholder="Rua, número, cidade/UF"><div class="ajuda">Provedores e boas práticas pedem o endereço físico de quem envia.</div></div>
   <h2 style="margin-top:8px">Servidor de envio</h2>
   <label class="check-inline" style="margin-bottom:12px"><input type="checkbox" name="modo_teste" value="1"{% if c.provedor == "teste" %} checked{% endif %} data-alternar="#smtp"> Modo teste (registra tudo, mas não envia de verdade)</label>
@@ -41,13 +43,17 @@
   <label class="check-inline" style="display:flex"><input type="radio" name="canal_cadencias" value="microsoft365" data-canal{% if c.canal_cadencias == "microsoft365" %} checked{% endif %}> <span><b>Da caixa de cada vendedor no Microsoft 365</b> (recomendado): o e-mail sai do Outlook dele, fica em Itens Enviados e as respostas são lidas sozinhas.</span></label>
   <label class="check-inline" style="display:flex;margin-top:6px"><input type="radio" name="canal_cadencias" value="smtp" data-canal{% if c.canal_cadencias != "microsoft365" %} checked{% endif %}> <span>Pelo servidor de envio acima (sai em nome do vendedor só se o e-mail dele for do mesmo domínio do remetente).</span></label>
   <div id="ms365" style="margin-top:12px">
-    <div class="alerta aviso" style="font-size:13px">No <b>Entra ID</b> (portal do Azure) da empresa: registre um aplicativo, crie um segredo e dê as permissões de <b>aplicativo</b> do Microsoft Graph <span class="mono">Mail.Send</span> e <span class="mono">Mail.ReadWrite</span>, com consentimento do administrador. Recomendado: limitar o aplicativo às caixas dos vendedores (política de acesso de aplicativo no Exchange).</div>
-    <div class="linha2"><div class="campo"><label>ID do locatário (tenant)</label><input name="tenant" value="{{ ms.tenant }}" autocomplete="off"></div>
-    <div class="campo"><label>ID do aplicativo (client ID)</label><input name="client_id" value="{{ ms.client_id }}" autocomplete="off"></div></div>
-    <div class="campo"><label>Segredo do aplicativo</label><input name="client_secret" type="password" autocomplete="new-password" placeholder="{% if ms_segredo %}•••••• (deixe em branco para manter){% endif %}"></div>
+    {% if m365.pronto %}<div class="alerta ok" style="font-size:13.5px">Microsoft 365 validado{% if m365.em %} em {{ m365.em|data_hora_br }}{% endif %}. <a href="/admin/marketing/envio/microsoft365">Ver o passo a passo</a></div>
+    {% elif m365.em %}<div class="alerta aviso" style="font-size:13.5px">A validação do Microsoft 365 tem {{ m365.erros|length }} ponto(s) para corrigir. <a href="/admin/marketing/envio/microsoft365#validacao">Abrir o passo a passo</a></div>
+    {% else %}<div class="alerta aviso" style="font-size:13.5px">Ainda não configurado. <a href="/admin/marketing/envio/microsoft365"><b>Abrir o passo a passo do Microsoft 365</b></a> (criar o aplicativo no Azure e validar).</div>{% endif %}
   </div>
   <h2 style="margin-top:8px">Ritmo de cada caixa</h2>
-  <div class="linha2"><div class="campo"><label>Máximo por dia, por caixa</label><input type="number" name="limite_diario_caixa" min="5" max="300" value="{{ c.limite_diario_caixa|default:40 }}"><div class="ajuda">Prospecção: 30 a 60 por dia por vendedor. Caixa nova: comece com 20 e suba aos poucos.</div></div>
+  <div class="alerta" style="font-size:13px;background:#f8fafc;border:1px solid #e2e8f0">
+    <b>Limite do Microsoft 365:</b> {{ limites.microsoft365.nota }} O sistema nunca passa de {{ margem }}% disso ({{ teto_m365 }} por dia).
+    Mas, em prospecção, o que protege o domínio é o ritmo: no modo automático a caixa <b>aquece</b> — começa com {{ aq_inicio }} por dia e sobe {{ aq_semana }} por semana até o teto abaixo — e cai pela metade se a devolução passar de 2%.
+  </div>
+  <label class="check-inline" style="display:flex;margin-bottom:10px"><input type="checkbox" name="limite_automatico" value="1"{% if c.limite_automatico %} checked{% endif %}> Limite automático (aquecimento + limite do provedor) — recomendado</label>
+  <div class="linha2"><div class="campo"><label>Máximo por dia, por caixa</label><input type="number" name="limite_diario_caixa" min="5" max="{{ teto_m365 }}" value="{{ c.limite_diario_caixa|default:40 }}"><div class="ajuda">Teto por vendedor (prospecção: até {{ teto_rec }} é o recomendado). No modo automático, é o ponto final do aquecimento.</div></div>
   <div class="campo"><label>Intervalo entre e-mails (segundos)</label><div style="display:flex;gap:6px;align-items:center"><input type="number" name="intervalo_min_seg" min="30" value="{{ c.intervalo_min_seg|default:90 }}"> a <input type="number" name="intervalo_max_seg" min="30" value="{{ c.intervalo_max_seg|default:300 }}"></div><div class="ajuda">Sorteado a cada envio: nada de rajadas.</div></div></div>
   {% if pode_editar %}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Salvar</button>{% if ms_segredo %}<button class="btn claro" name="acao" value="testar_m365" formnovalidate>Testar com a minha caixa</button>{% endif %}</div>{% endif %}
 </form>
@@ -58,6 +64,17 @@
   <div class="linha2"><div class="campo"><label>Servidor IMAP</label><input name="imap_host" value="{{ imap.host }}" placeholder="imap.provedor.com"></div><div class="campo"><label>Porta</label><input name="imap_porta" type="number" value="{{ imap.porta|default:993 }}"></div></div>
   <div class="linha2"><div class="campo"><label>Usuário</label><input name="imap_usuario" value="{{ imap.usuario }}" autocomplete="off"></div><div class="campo"><label>Senha de aplicativo</label><input name="imap_senha" type="password" autocomplete="new-password" placeholder="{% if imap_senha %}•••••• (manter){% endif %}"></div></div>
   {% if pode_editar %}<div style="display:flex;gap:8px"><button class="btn claro pequeno">Salvar</button>{% if imap.host %}<button class="btn claro pequeno" name="acao" value="imap_remover" formnovalidate>Remover</button>{% endif %}</div>{% endif %}
+</form>
+<form method="post" class="card" id="verificacao" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="acao" value="verificacao">
+  <h2>Verificação antes de enviar</h2>
+  <p style="font-size:13px;margin-top:0">Todo e-mail é conferido antes de sair: formato, erro de digitação (gmial.com), descartável, domínio sem e-mail, endereço automático e devoluções anteriores. O que voltaria não é enviado, e o contato sai da cadência.</p>
+  <label class="check-inline" style="display:flex"><input type="checkbox" name="verificar_smtp" value="1"{% if c.verificar_smtp %} checked{% endif %}> <span>Confirmar a caixa no servidor do destinatário (porta 25, sem enviar nada) nas cadências</span></label>
+  <div class="ajuda" style="margin:2px 0 8px">Precisa da porta 25 liberada no servidor do sistema. Não usa a caixa do Microsoft 365.</div>
+  <label class="check-inline" style="display:flex;margin-bottom:10px"><input type="checkbox" name="bloquear_arriscados" value="1"{% if c.bloquear_arriscados %} checked{% endif %}> <span>Não enviar para e-mails arriscados (de setor, como contato@, ou servidores que aceitam qualquer endereço)</span></label>
+  <div class="linha2"><div class="campo"><label>Serviço de verificação (opcional)</label><select name="servico"><option value="">Nenhum</option>{% for k, n in servicos.items %}<option value="{{ k }}"{% if verificador.servico == k %} selected{% endif %}>{{ n.0 }}</option>{% endfor %}</select></div>
+  <div class="campo"><label>Chave da API</label><input name="chave_servico" type="password" autocomplete="new-password" placeholder="{% if verificador.tem_chave %}•••••• (manter){% endif %}"></div></div>
+  <div class="ajuda" style="margin-top:-6px;margin-bottom:10px">Com serviço contratado, a caixa é confirmada por ele (mais preciso, inclusive para Gmail e Microsoft 365). Cada verificação fica guardada por 30 dias.</div>
+  {% if pode_editar %}<button class="btn claro pequeno">Salvar</button>{% endif %}
 </form>
 <form method="post" class="card" id="avisos" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="acao" value="token">
   <h2>Avisos do provedor (devoluções e spam)</h2>
@@ -71,7 +88,7 @@
 </div>
 <p style="margin-top:14px"><a href="/admin/marketing/saude">Ver a saúde do envio e checar o domínio →</a></p>
 {% endblock %}
-{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+{% block scripts %}{{ limites|json_script:"cotas" }}<script nonce="{{ request.csp_nonce }}">
 (function () {
   var sel = document.querySelector("[data-preset]"), host = document.querySelector("[name=host]"), porta = document.querySelector("[name=porta]");
   if (sel) sel.addEventListener("change", function () { var o = sel.selectedOptions[0]; if (o.dataset.host) host.value = o.dataset.host; porta.value = o.dataset.porta; });
@@ -81,5 +98,11 @@
   var canais = document.querySelectorAll("[data-canal]"), ms = document.querySelector("#ms365");
   function verMs() { var m = document.querySelector("[data-canal][value=microsoft365]"); ms.style.display = m.checked ? "" : "none"; }
   canais.forEach(function (x) { x.addEventListener("change", verMs); }); if (ms) verMs();
+  var notas = JSON.parse(document.querySelector("#cotas").textContent), nota = document.querySelector("[data-cota-nota]");
+  var dia = document.querySelector("[data-cota-dia]"), seg = document.querySelector("[data-cota-seg]");
+  if (sel) sel.addEventListener("change", function () {
+    var n = notas[sel.value]; if (!n) return; nota.textContent = n.nota;
+    if (!dia.value && n.dia) dia.value = n.dia; if (!seg.value && n.segundo) seg.value = n.segundo;
+  });
 })();
 </script>{% endblock %}

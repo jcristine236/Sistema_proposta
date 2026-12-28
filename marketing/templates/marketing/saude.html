@@ -1,4 +1,5 @@
-{% extends "painel/app.html" %}
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
 {% block conteudo %}
 <div class="topo"><div><h1>Saúde do envio</h1><p>Domínio, caixas que enviam cadências e o que o sistema entendeu das respostas. É o que protege a reputação do domínio.</p></div>
 <a class="btn" href="?verificar=1">Checar o domínio</a></div>
@@ -9,15 +10,26 @@
 
 <div class="card"><h2>Caixas que enviam cadências</h2>
 <p class="muted" style="font-size:13px;margin-top:0">Últimos 30 dias. Se mais de {{ limite_devolucao }}% dos e-mails de uma caixa voltarem, ela para sozinha até alguém limpar a lista e retomar.</p>
-<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Caixa</th><th>Enviados</th><th>Respostas</th><th>Devolvidos</th><th>Hoje</th><th>Leitura da caixa</th><th></th></tr></thead><tbody>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Caixa</th><th>Enviados</th><th>Respostas</th><th>Devolvidos</th><th>Hoje / limite</th><th>Leitura da caixa</th><th></th></tr></thead><tbody>
 {% for x in caixas %}<tr><td><b>{{ x.email }}</b>{% if x.pausada_motivo %}<div class="alerta erro" style="margin:6px 0 0;font-size:12.5px">Pausada: {{ x.pausada_motivo }}</div>{% endif %}</td>
 <td>{{ x.s.enviados }}</td><td>{{ x.s.respostas }} <span class="muted">({{ x.s.taxa_resposta }}%)</span></td>
 <td>{% if x.s.taxa_devolucao > 2 %}<b style="color:var(--ruim,#b91c1c)">{{ x.s.devolvidos }} ({{ x.s.taxa_devolucao }}%)</b>{% else %}{{ x.s.devolvidos }} <span class="muted">({{ x.s.taxa_devolucao }}%)</span>{% endif %}</td>
-<td>{{ x.enviados_no_dia }}{% if x.dia %} <span class="muted">({{ x.dia|date:"d/m" }})</span>{% endif %}</td>
+<td>{% if x.dia == hoje %}{{ x.enviados_no_dia }}{% else %}0{% endif %} / <b>{{ x.lim.valor }}</b><div class="muted" style="font-size:12px">{{ x.lim.motivo }}</div></td>
 <td class="muted" style="font-size:12.5px">{% if x.erro_leitura %}<span style="color:#b91c1c">{{ x.erro_leitura }}</span>{% elif x.ultima_leitura_em %}{{ x.ultima_leitura_em|data_hora_br }}{% else %}—{% endif %}</td>
 <td>{% if x.pausada_motivo and pode_editar %}<form method="post" action="/admin/marketing/saude/caixas/{{ x.id }}/retomar">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Retomar os envios desta caixa?">Retomar</button></form>{% endif %}</td></tr>
 {% empty %}<tr><td colspan="7" class="vazio">Nenhuma cadência enviou e-mails ainda.</td></tr>{% endfor %}
 </tbody></table></div></div>
+
+<div class="card"><h2>Verificação antes de enviar (30 dias)</h2>
+<div class="numeros" style="margin-bottom:12px">
+  <div class="card"><small>Válidos</small><b>{{ verif.validos }}</b></div>
+  <div class="card"><small>Arriscados</small><b>{{ verif.arriscados }}</b></div>
+  <div class="card"><small>Inválidos</small><b>{{ verif.invalidos }}</b></div>
+  <div class="card"><small>Barrados no envio</small><b>{{ verif.barrados }}</b><span> não saíram</span></div>
+</div>
+<form method="get" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><div class="campo" style="margin:0;flex:1;min-width:260px"><label>Verificar um e-mail agora</label><input name="email" type="email" value="{{ consulta.email|default:'' }}" placeholder="nome@empresa.com.br"></div><button class="btn claro">Verificar</button></form>
+{% if consulta %}<div class="alerta {% if consulta.situacao == 'valido' %}ok{% elif consulta.situacao == 'invalido' %}erro{% else %}aviso{% endif %}" style="margin-top:10px"><b>{{ consulta.email }}: {% if consulta.situacao == 'valido' %}válido{% elif consulta.situacao == 'invalido' %}inválido — não será enviado{% elif consulta.situacao == 'arriscado' %}arriscado{% else %}não confirmado{% endif %}.</b> {{ consulta.motivo }}{% if consulta.sugestao %} Quis dizer <b>{{ consulta.sugestao }}</b>?{% endif %}{% if not consulta.profunda %} <span class="muted">(verificação básica; para confirmar a caixa, ligue um serviço de verificação ou a consulta ao servidor em Envio de e-mail)</span>{% endif %}</div>{% endif %}
+</div>
 
 <div class="card"><h2>Respostas e avisos lidos</h2>
 <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Quando</th><th>De</th><th>Assunto</th><th>Entendido como</th><th>Caixa</th></tr></thead><tbody>

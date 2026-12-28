@@ -72,8 +72,17 @@ def enviar_lote(trabalho, envio_ids):
     if con is not None:
         con.open()  # se o servidor estiver fora, a fila tenta o lote inteiro de novo
     enviados = 0
+    from marketing import verificacao
+
     try:
         for e in lista:
+            r = verificacao.verificar(empresa, e.email, profunda=True, smtp=bool(e.inscricao_id))
+            if not verificacao.pode_enviar(empresa, r, config):
+                e.estado, e.erro = EstadoEnvio.INVALIDO, f"Verificação prévia: {verificacao.explicar(r)}"[:1000]
+                e.save(update_fields=["estado", "erro"])
+                if e.inscricao_id:
+                    cadencias.sair(e.inscricao, f"E-mail inválido: {r.motivo}"[:120])
+                continue
             try:
                 enviados += envio.enviar(e, conexao_aberta=con if envio.canal(e, config) != "microsoft365" else None)
             except ErroMicrosoft as erro:
@@ -89,6 +98,14 @@ def enviar_lote(trabalho, envio_ids):
             con.close()
     _fechar_campanhas([e.campanha_id for e in lista])
     return {"enviados": enviados}
+
+
+@tarefa("marketing.verificar_email", modulo="marketing", max_tentativas=2)
+def verificar_email(trabalho, email):
+    from marketing import verificacao
+
+    r = verificacao.verificar(trabalho.empresa, email, profunda=True)
+    return {"situacao": r.situacao, "motivo": r.motivo}
 
 
 @periodica("marketing.campanhas_agendadas", a_cada=timedelta(minutes=1), modulo=None)

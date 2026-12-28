@@ -35,7 +35,23 @@ def _tela(request, **extra):
     base = url_base(empresa)
     avisos = {p: f"{base}/webhooks/{p}?empresa={empresa.slug}&t={config.token_avisos}"
               for p in ("ses", "brevo")} if config and config.token_avisos else {}
+    from marketing import assistente_m365
+    from marketing.verificacao import COFRE as COFRE_VERIF
+    from marketing.verificacao import SERVICOS
+
+    try:
+        verif = cofre.ler(empresa, COFRE_VERIF) or {}
+    except cofre.CofreIlegivel:
+        verif = {}
+    preset = next((k for k, p in sv.PRESETS.items() if p[1] and p[1] == smtp.get("host")), "outro")
+    if request.GET.get("erro") == "remetente":
+        extra.setdefault("erro", "Salve primeiro o remetente para configurar o Microsoft 365.")
     return render(request, "marketing/envio.html", {
+        "m365": assistente_m365.resumo(config), "limites": ritmo.LIMITES, "margem": int(ritmo.MARGEM * 100),
+        "teto_m365": int(ritmo.LIMITES["microsoft365"]["dia"] * ritmo.MARGEM), "teto_rec": ritmo.TETO_RECOMENDADO,
+        "aq_inicio": ritmo.AQUECIMENTO_INICIO, "aq_semana": ritmo.AQUECIMENTO_POR_SEMANA,
+        "nota_cota": ritmo.LIMITES[preset]["nota"], "servicos": SERVICOS,
+        "verificador": {"servico": verif.get("servico", ""), "tem_chave": bool(verif.get("chave"))},
         "c": config, "smtp": {k: v for k, v in smtp.items() if k != "senha"}, "tem_senha": bool(smtp.get("senha")),
         "presets": sv.PRESETS, "dominio": dominio, "pode_editar": pode_agir(request, "envio_email", "editar"),
         "ms": {k: v for k, v in ms.items() if k != "client_secret"}, "ms_segredo": bool(ms.get("client_secret")),
@@ -53,12 +69,12 @@ def envio(request):
     acao = f.get("acao")
     if acao == "testar":
         return _testar(request)
-    if acao in ("cadencias", "testar_m365", "imap", "imap_remover", "token"):
+    if acao in ("cadencias", "testar_m365", "imap", "imap_remover", "token", "verificacao"):
         config = sv.config_de(empresa)
         if config is None:
             return _tela(request, erro="Salve primeiro o remetente (formulário ao lado).")
         return {"cadencias": _cadencias, "testar_m365": _testar_m365, "imap": _imap, "imap_remover": _imap_remover,
-                "token": _token}[acao](request, config)
+                "token": _token, "verificacao": _verificacao}[acao](request, config)
     nome, email = txt(f, "nome_remetente", 80), txt(f, "email_remetente", 160).lower()
     if not nome or not sv.email_valido(email):
         return _tela(request, erro="Informe o nome e um e-mail de remetente válido.")
@@ -84,7 +100,9 @@ def envio(request):
                                                    "senha": senha[:500]}, conta=email, usuario=request.usuario)
     ConfigEnvio.objects.update_or_create(empresa=empresa, defaults={
         "nome_remetente": nome, "email_remetente": email, "responder_para": responder,
-        "endereco": txt(f, "endereco", 250), "provedor": provedor, "limite_por_hora": limite})
+        "endereco": txt(f, "endereco", 250), "provedor": provedor, "limite_por_hora": limite,
+        "cota_diaria": _numero(f, "cota_diaria", None, 1, 10_000_000) if f.get("cota_diaria") else None,
+        "cota_por_segundo": _numero(f, "cota_por_segundo", None, 1, 100_000) if f.get("cota_por_segundo") else None})
     registrar(request, "EDITAR", "Envio de e-mail", f"Remetente {email}" + (" (modo teste)" if provedor == "teste" else ""))
     return redirect("/admin/marketing/envio?ok=1")
 
@@ -118,21 +136,16 @@ def _numero(f, nome, padrao, minimo, maximo):
 
 
 def _cadencias(request, config):
-    f, empresa = request.POST, request.empresa
+    f = request.POST
     canal = "microsoft365" if f.get("canal_cadencias") == "microsoft365" else "smtp"
-    if canal == "microsoft365":
-        atual = cofre.ler(empresa, microsoft.PROVEDOR) or {}
-        dados = {"tenant": txt(f, "tenant", 100), "client_id": txt(f, "client_id", 100),
-                 "client_secret": (f.get("client_secret") or atual.get("client_secret") or "")[:500]}
-        if not all(dados.values()):
-            return _tela(request, erro="Para o Microsoft 365, informe o ID do locatário (tenant), o ID do aplicativo e o segredo.")
-        if dados != atual:
-            cofre.guardar(empresa, microsoft.PROVEDOR, dados, conta=dados["tenant"], usuario=request.usuario)
-            from django.core.cache import cache
+    if canal == "microsoft365" and config.canal_cadencias != "microsoft365":
+        from marketing import assistente_m365
 
-            cache.delete(f"ms365-token:{empresa.pk}")
+        if not assistente_m365.resumo(config)["pronto"]:
+            return redirect("/admin/marketing/envio/microsoft365")  # liga só depois de validado
     config.canal_cadencias = canal
-    config.limite_diario_caixa = _numero(f, "limite_diario_caixa", 40, 5, 300)
+    config.limite_automatico = bool(f.get("limite_automatico"))
+    config.limite_diario_caixa = _numero(f, "limite_diario_caixa", 40, 5, ritmo.teto_provedor_caixa(config))
     config.intervalo_min_seg = _numero(f, "intervalo_min_seg", 90, 30, 3600)
     config.intervalo_max_seg = max(config.intervalo_min_seg, _numero(f, "intervalo_max_seg", 300, 30, 7200))
     config.save()
@@ -164,6 +177,26 @@ def _imap(request, config):
     return redirect("/admin/marketing/envio?ok=1")
 
 
+def _verificacao(request, config):
+    from marketing.verificacao import COFRE as COFRE_VERIF
+    from marketing.verificacao import SERVICOS
+
+    f, empresa = request.POST, request.empresa
+    config.verificar_smtp, config.bloquear_arriscados = bool(f.get("verificar_smtp")), bool(f.get("bloquear_arriscados"))
+    config.save(update_fields=["verificar_smtp", "bloquear_arriscados"])
+    servico = f.get("servico") or ""
+    if servico in SERVICOS:
+        atual = cofre.ler(empresa, COFRE_VERIF) or {}
+        chave = (f.get("chave_servico") or (atual.get("chave") if atual.get("servico") == servico else "") or "")[:300]
+        if not chave:
+            return _tela(request, erro=f"Informe a chave da API do {SERVICOS[servico][0]}.")
+        cofre.guardar(empresa, COFRE_VERIF, {"servico": servico, "chave": chave}, conta=servico, usuario=request.usuario)
+    else:
+        cofre.apagar(empresa, COFRE_VERIF)
+    registrar(request, "EDITAR", "Envio de e-mail", "Verificação antes de enviar" + (f" ({servico})" if servico else ""))
+    return redirect("/admin/marketing/envio?ok=1#verificacao")
+
+
 def _imap_remover(request, config):
     cofre.apagar(request.empresa, "email.imap")
     return redirect("/admin/marketing/envio?ok=1")
@@ -187,6 +220,24 @@ def saude(request):
     caixas = list(CaixaEnvio.objects.filter(empresa=empresa))
     for c in caixas:
         c.s = ritmo.saude(empresa, c.email)
+        c.lim = ritmo.limite_do_dia(empresa, c.email, config)
+    from datetime import timedelta
+
+    from django.db.models import Count
+    from django.utils import timezone
+
+    from marketing import verificacao
+    from marketing.models import Envio, EstadoEnvio, VerificacaoEmail
+
+    desde = timezone.now() - timedelta(days=30)
+    contagem = dict(VerificacaoEmail.objects.filter(empresa=empresa, verificado_em__gte=desde)
+                    .values_list("situacao").annotate(n=Count("id")).order_by())
+    barrados = Envio.objects.filter(empresa=empresa, estado=EstadoEnvio.INVALIDO, criado_em__gte=desde).count()
+    consulta = None
+    alvo = (request.GET.get("email") or "").strip()
+    if alvo:
+        consulta = verificacao.verificar(empresa, alvo, profunda=True, usar_guardado=False)
+        consulta.email = alvo
     dominio_itens = None
     if request.GET.get("verificar") and config:
         dominio = sv.dominio(config.email_remetente)
@@ -204,7 +255,10 @@ def saude(request):
         "c": config, "caixas": caixas, "dominio_itens": dominio_itens,
         "mensagens": MensagemRecebida.objects.filter(empresa=empresa).select_related("envio")[:40],
         "pode_editar": pode_agir(request, "envio_email", "editar"),
-        "limite_devolucao": int(ritmo.LIMITE_DEVOLUCAO * 100)})
+        "limite_devolucao": int(ritmo.LIMITE_DEVOLUCAO * 100),
+        "verif": {"validos": contagem.get("valido", 0), "arriscados": contagem.get("arriscado", 0),
+                  "invalidos": contagem.get("invalido", 0), "desconhecidos": contagem.get("desconhecido", 0),
+                  "barrados": barrados}, "consulta": consulta, "hoje": timezone.localdate()})
 
 
 @require_POST
