@@ -269,8 +269,8 @@ def pacote(request):
         request.session["ia_ok"] = "Uso interno, sem plano: o limite é ajustado em Planos da IA."
         return redirect("/admin/assistente/config")
     p = servicos.pedir_pacote(request.empresa, request.usuario)
-    request.session["ia_ok"] = (f"Pedido de +{p.sugestoes} sugestões enviado. Assim que for liberado, elas entram na "
-                                "cota deste mês.")
+    request.session["ia_ok"] = (f"Solicitação de +{p.sugestoes} sugestões enviada. Nossa equipe vai entrar em contato; "
+                                "assim que for liberado, elas entram na cota deste mês.")
     return redirect("/admin/assistente/config")
 
 

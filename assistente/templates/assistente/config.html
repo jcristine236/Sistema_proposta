@@ -74,8 +74,9 @@
   <p>{% if cota.plano %}Plano <b>{{ cota.plano.nome }}</b>: {{ cota.base }} sugestões por mês{% else %}{{ cota.base }} sugestões por mês{% endif %}{% if cota.extras %} + {{ cota.extras }} de pacotes extras{% endif %}.</p>
   <div class="ia-barra{% if cota.pct >= 100 %} cheia{% elif cota.pct >= 80 %} quase{% endif %}"><span style="width: {{ cota.pct }}%"></span></div>
   <p><b>{{ cota.usadas }}</b> de {{ cota.total }} usadas · restam {{ cota.restam }}.{% if cota.pct >= 100 %} As sugestões automáticas e os botões de sugerir ficam parados até o próximo mês ou até um pacote extra.{% elif cota.pct >= 80 %} Já passou de 80% da cota.{% endif %}</p>
-  {% if cota.pedido %}<div class="alerta">Pedido de +{{ cota.pedido.sugestoes }} sugestões enviado em {{ cota.pedido.criado_em|date:"d/m H:i" }}. Aguardando liberação.</div>
+  {% if cota.pedido %}<div class="alerta">Solicitação de +{{ cota.pedido.sugestoes }} sugestões enviada em {{ cota.pedido.criado_em|date:"d/m H:i" }}. Nossa equipe vai entrar em contato para liberar.</div>
   {% elif not cota.plano %}<p class="muted">Uso interno, sem plano: o limite é ajustado pelo superadministrador em Planos da IA.</p>
-  {% else %}<form method="post" action="/admin/assistente/pacote">{% csrf_token %}<button class="btn claro">Pedir pacote extra{% if cota.plano %} (+{{ cota.plano.pacote_sugestoes }} sugestões{% if cota.plano.pacote_preco %} · R$ {{ cota.plano.pacote_preco }}{% endif %}){% endif %}</button></form>{% endif %}
+  {% else %}<form method="post" action="/admin/assistente/pacote">{% csrf_token %}<button class="btn claro">Solicitar mais sugestões (+{{ cota.plano.pacote_sugestoes }})</button></form>
+  <p class="muted">A solicitação vai para a nossa equipe, que entra em contato para combinar e liberar o pacote.</p>{% endif %}
   <p class="muted">Conta uma sugestão cada vez que a IA entrega opções de mensagem, pedida no botão ou automática. Para gastar menos, ajuste a sequência de retomada e a opção de resposta automática acima. O histórico do lead é enviado à IA só para gerar a sugestão; nada é enviado ao lead sem um vendedor revisar e clicar em enviar.</p></div>
 {% endblock %}

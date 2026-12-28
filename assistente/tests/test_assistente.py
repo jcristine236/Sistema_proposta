@@ -597,13 +597,13 @@ class PlanosTest(AssistenteBase):
         self.login(email=g.email, senha="senha-forte-123")
         r = self.client.get("/admin/assistente/config")
         self.assertContains(r, "Plano <b>Teste</b>")
-        self.assertContains(r, "Pedir pacote extra (+10 sugestões · R$ 50,00)")
+        self.assertContains(r, "Solicitar mais sugestões (+10)")
         self.assertNotContains(r, 'name="limite_mes"')  # o cliente não muda a própria cota
         self.client.post("/admin/assistente/pacote")
         self.client.post("/admin/assistente/pacote")  # não duplica o pedido
         self.assertEqual(PacoteIA.objects.filter(empresa=self.caddi).count(), 1)
         self.assertIn("[CADDI] pedido de pacote extra de IA", [m.subject for m in mail.outbox])
-        self.assertContains(self.client.get("/admin/assistente/config"), "Aguardando liberação")
+        self.assertContains(self.client.get("/admin/assistente/config"), "Nossa equipe vai entrar em contato")
         self.assertRedirects(self.client.get("/admin/assistente/planos"), "/admin/sem-permissao",
                              fetch_redirect_response=False)
         self.assertTrue(servicos.disponivel(self.caddi))

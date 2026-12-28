@@ -144,8 +144,8 @@ R$ 1.997), pacotes de R$ 149 e R$ 597; ajuste à vontade. Na mesma tela:
 O cliente vê o consumo em Configurações → Assistente de IA, recebe e-mail (em "e-mail de notificação" da empresa)
 aos 80% e aos 100% da cota e pede pacote extra por um botão; o pedido chega no `IA_AVISO_EMAIL`. Esgotada a cota, as
 sugestões param até o mês seguinte ou até um pacote ser liberado. Chamada cobrada que não vira sugestão (recusa,
-resposta incompleta) entra no custo, mas não gasta a cota do cliente. A cobrança em si (boleto, cartão) continua
-fora do sistema: a tela mostra o valor de cada cliente no mês.
+resposta incompleta) entra no custo, mas não gasta a cota do cliente. Não há cobrança automática: o cliente solicita
+mais sugestões, a equipe combina e libera o pacote, e cobra por fora com base no valor do mês mostrado na tela.
 
 **Playbook de partida.** CADDI, KOLP e FASE já têm um playbook inicial tirado dos próprios modelos de proposta
 (pitch de cada produto, objeções do FAQ, provas, condições, roteiros e regras).

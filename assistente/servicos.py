@@ -92,7 +92,7 @@ def disponivel(empresa) -> str:
         return "O assistente de IA está desligado para esta empresa (Configurações → Assistente de IA)."
     c = cota(empresa)
     if c["usadas"] >= c["total"]:
-        return (f"As {c['total']} sugestões do mês acabaram. Peça um pacote extra em "
+        return (f"As {c['total']} sugestões do mês acabaram. Solicite mais em "
                 "Configurações → Assistente de IA.")
     return ""
 
@@ -120,7 +120,7 @@ def avisar_consumo(empresa):
     if c["usadas"] >= c["total"] and not u.avisou_100:
         if UsoIA.objects.filter(id=u.id, avisou_100=False).update(avisou_100=True, avisou_80=True):
             texto = (f"As {c['total']} sugestões de IA de {mes_atual()} acabaram. Para continuar recebendo sugestões "
-                     "neste mês, peça um pacote extra em Configurações → Assistente de IA.")
+                     "neste mês, solicite mais sugestões em Configurações → Assistente de IA.")
             _enviar(empresa.email_notificacao, "Assistente de IA: a cota do mês acabou", texto)
             _enviar(settings.IA_AVISO_EMAIL, f"[{empresa.nome}] cota de IA esgotada",
                     f"{empresa.nome} usou as {c['total']} sugestões de {mes_atual()}. Oportunidade de pacote extra.")
@@ -128,7 +128,7 @@ def avisar_consumo(empresa):
         if UsoIA.objects.filter(id=u.id, avisou_80=False).update(avisou_80=True):
             _enviar(empresa.email_notificacao, "Assistente de IA: 80% da cota do mês",
                     f"Vocês já usaram {c['usadas']} de {c['total']} sugestões de IA em {mes_atual()}. "
-                    "Se precisar de mais, peça um pacote extra em Configurações → Assistente de IA.")
+                    "Se precisar de mais, solicite em Configurações → Assistente de IA.")
 
 
 def pedir_pacote(empresa, usuario) -> PacoteIA:
@@ -143,7 +143,7 @@ def pedir_pacote(empresa, usuario) -> PacoteIA:
     p = PacoteIA.objects.create(empresa=empresa, mes=mes_atual(), sugestoes=qtd, preco=preco, pedido_por=usuario)
     _enviar(settings.IA_AVISO_EMAIL, f"[{empresa.nome}] pedido de pacote extra de IA",
             f"{usuario.nome if usuario else 'Alguém'} pediu +{qtd} sugestões de IA para {empresa.nome} "
-            f"(R$ {preco}). Libere em Configurações → Planos da IA.")
+            f"(preço de tabela R$ {preco}). Combine com o cliente e libere em Configurações → Planos da IA.")
     return p
 
 
