@@ -389,7 +389,7 @@ class PlaybookTest(AssistenteBase):
         self.assertContains(self.client.get("/admin/assistente/playbook"), "Carregar material de partida")
         self.client.post("/admin/assistente/playbook/partida")
         total = len(PLAYBOOK["caddi"])
-        self.assertEqual(Material.objects.filter(empresa=self.caddi).count(), 3 + total - 1)
+        self.assertEqual(Material.objects.filter(empresa=self.caddi).count(), 3 + total - 2)  # "Desconto" e "Está caro" já existiam
         self.assertEqual(Material.objects.get(empresa=self.caddi, numero=2).conteudo, "Regra editada pelo time.")
         self.assertEqual(Material.objects.get(empresa=self.caddi, titulo="Quem é a CADDI").numero, 4)
         self.assertEqual(servicos.carregar_partida(self.caddi), 0)  # não duplica

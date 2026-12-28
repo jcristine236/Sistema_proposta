@@ -24,15 +24,43 @@ ROTEIRO_PROPOSTA = ("etapa", "Depois de enviar a proposta", "o lead recebeu a pr
                     "4) Propor um próximo passo concreto: uma conversa de 15 minutos ou o aceite pelo botão "
                     "\"Quero seguir com esta proposta\" no próprio link.")
 
-FOLLOWUP_SEM_RESPOSTA = ("followup", "Retomada sem resposta", "o lead parou de responder depois da proposta ou da reunião", "",
-                         "Mensagem curta, sem cobrança: retomar o ponto que ficou em aberto na última conversa, oferecer "
-                         "ajuda com uma dúvida específica e deixar uma saída fácil (\"se não for o momento, me avise que "
-                         "eu retorno depois\"). Nunca mais de uma pergunta por mensagem.")
+FOLLOWUP_SEM_RESPOSTA = ("followup", "Lead parou de responder", "o lead parou de responder (proposta, reunião ou conversa)", "",
+                         "Sequência de 3 toques, contando as mensagens nossas sem resposta no histórico. Nunca cobrar "
+                         "(\"conseguiu ver?\", \"e aí?\") nem repetir a mensagem anterior; uma pergunta só, fácil de responder.\n"
+                         "Toque 1 (2 a 3 dias): retomar o ponto que ficou em aberto na última conversa e fazer uma "
+                         "pergunta simples, de sim ou não ou de escolha (\"prefere que eu te ligue ou te mande por aqui?\").\n"
+                         "Toque 2 (uns 5 dias depois): trazer algo novo e útil ligado à dor que o lead contou (um item do "
+                         "pitch, uma prova ou uma resposta do FAQ), se possível por outro canal que ele usa.\n"
+                         "Toque 3 (uns 7 dias depois): mensagem de encerramento, leve e sem culpa: \"vou encerrar por aqui "
+                         "para não ficar te enchendo; se fizer sentido mais pra frente, é só me chamar\". Costuma ser a que "
+                         "mais gera resposta. Depois disso, mover o negócio para o funil de Follow-up e só voltar com "
+                         "novidade real.")
 
 FOLLOWUP_NEGOCIACAO = ("followup", "Retomada na negociação", "o lead pediu ajuste de valor ou condição e sumiu", NEGOCIACAO,
                        "Retomar com a condição que pode ser feita (dentro da regra de desconto), lembrar o que está "
                        "incluso no valor e perguntar se, com esse ajuste, conseguem seguir. Se pediu mais do que a "
                        "regra permite, avisar que vai levar ao gestor, em vez de negar ou prometer.")
+
+def ta_caro(alternativa: str, valor: str) -> tuple:
+    return ("objecao", "Está caro", "lead diz que está caro, acima do orçamento ou pede desconto", "",
+            "Nunca responder com desconto na primeira mensagem.\n"
+            "1) Entender o \"caro\": comparado com o quê? É o valor total, a mensalidade ou o momento do caixa? "
+            "Uma pergunta só.\n"
+            f"2) Se compara com outra opção: mostrar o que está incluso e o que deixa de custar: {valor}\n"
+            f"3) Se é orçamento: oferecer um ponto de partida menor antes de mexer no preço: {alternativa}\n"
+            "4) Só então, se ainda travar, condição dentro da regra de desconto (até 15%; acima disso, levar ao "
+            "gestor sem prometer).")
+
+
+def depois(motivo: str) -> tuple:
+    return ("objecao", "Vai ficar para depois", "lead diz que vai deixar para depois, agora não é o momento ou vai pensar", "",
+            "Respeitar, sem pressionar, e não aceitar um \"depois\" sem data.\n"
+            "1) Perguntar com leveza o que faz ficar para depois: prioridade, orçamento, outra pessoa que decide ou "
+            "alguma dúvida que ficou. Se for dúvida ou preço, tratar pelo material dessa objeção.\n"
+            "2) Combinar uma data concreta para retomar (\"posso te chamar na primeira semana de março?\") e "
+            f"agendar o lembrete.\n3) Deixar a porta aberta com um motivo para não esperar demais: {motivo}\n"
+            "4) Na data, retomar pelo que o lead disse que estava travando, não com \"e aí, decidiu?\".")
+
 
 PLAYBOOK = {
     "caddi": [
@@ -98,6 +126,12 @@ PLAYBOOK = {
          "Gestão e suporte não incluem peças e componentes, compra de equipamentos e licenças, treinamentos nem "
          "visitas presenciais. Se precisar, apresentamos uma proposta complementar para aprovação antes. "
          "Na consultoria, ferramentas de terceiros são do cliente e ferramentas sob medida são orçadas à parte."),
+        ta_caro("começar por uma frente só (por exemplo, backup ou suporte gerenciado) ou por um plano de nuvem "
+                "menor, e crescer depois.",
+                "no servidor em nuvem, hardware, nobreak, energia, climatização e manutenção; na gestão de TI, o custo "
+                "de manter alguém interno e das paradas. Tudo por valor fixo mensal, em reais, sem multa contratual."),
+        depois("cada mês com servidor local ou backup não testado é um mês de risco de parada ou perda de dados; e "
+               "não há multa contratual, então começar não prende ninguém."),
         # Condições
         ("condicao", "Mensalidade e implantação", "lead pergunta como é cobrado", "",
          "Mensalidade fixa, em reais. Servidor em nuvem, suporte gerenciado e backup têm taxa única de implantação "
@@ -149,6 +183,12 @@ PLAYBOOK = {
          "Porque não é uma vitrine genérica: é um projeto com arquitetura de conteúdo, comunicação segmentada por "
          "público e captação qualificada, desenhado para o problema de fundo do negócio. Se o orçamento não "
          "comporta, apresentar o site por assinatura (sem taxa de criação)."),
+        ta_caro("o site por assinatura (a partir de R$ 159/mês, sem taxa de criação), o plano Starter da "
+                "plataforma ou um escopo menor no projeto, com a manutenção opcional.",
+                "design sob medida, hospedagem própria com SSL, backup e monitoramento, SEO técnico e cada atualização "
+                "feita por quem construiu o site, sem risco de quebrar layout ou performance."),
+        depois("no site por assinatura dá para começar sem investimento de criação e evoluir depois, sem refazer "
+               "nada; e enquanto o site não está no ar, os contatos continuam indo para quem aparece no Google."),
         ("objecao", "Consigo editar o site sozinho?", "lead quer autonomia para editar", "",
          "O site é mantido pela KOLP justamente para preservar o padrão da entrega. Todo pedido de alteração entra "
          "por um canal direto e é atendido dentro do plano contratado, por quem já conhece o projeto."),
@@ -223,6 +263,12 @@ PLAYBOOK = {
         ("prova", "Experiência com escritórios contábeis", "lead contador ou que pergunta sobre a experiência da empresa", "",
          "Mais de 11 anos atendendo escritórios de contabilidade e mais de 3.000 clientes atendidos, com suporte "
          "humano de time próprio. Painel do contador integrado a Domínio e Questor nos planos indicados."),
+        ta_caro("o plano de entrada do segmento (MEI ou Light, por exemplo) e subir de plano depois, sem trocar "
+                "de sistema e sem perder dados.",
+                "cadastros, estoque, financeiro e fiscal no mesmo sistema, atualizações e suporte humano inclusos, "
+                "mensalidade fixa sem fidelidade obrigatória."),
+        depois("pode começar no plano mensal, sem fidelidade, e subir conforme a necessidade; quanto antes a "
+               "emissão fiscal e o financeiro estiverem num só lugar, menos retrabalho no fechamento do mês."),
         ("objecao", "Tem fidelidade?", "lead pergunta sobre fidelidade ou multa", "",
          "A contratação pode ser mensal, sem fidelidade, ou em contrato de 12 meses, e o cliente escolhe."),
         ("objecao", "É licença ou assinatura?", "lead pergunta como funciona a cobrança", "",
