@@ -23,6 +23,14 @@ para revenda fica no cliente CADDI.
   cliente, ela é **transferida** automaticamente, e isso fica registrado. Também dá para transferir manualmente.
 - Avisos por e-mail: 30, 15, 7, 3 dias antes e no dia; depois de vencido, todo dia até a baixa. Itens com
   “não avisar” (ex.: renovação automática) ficam de fora.
+- **Consulta automática do vencimento** (no cadastro do vencimento, bloco “Consulta automática”):
+  - **Domínio:** busca a data de expiração no RDAP (sucessor oficial do WHOIS) — `.br` direto no Registro.br,
+    as demais extensões pelo servidor oficial de cada uma (lista da IANA).
+  - **Certificado SSL de um site:** lê a validade do certificado do endereço informado.
+  - No cadastro, digite o domínio e clique em **Buscar**: data, registrador e item são preenchidos.
+  - Todo dia, antes do e-mail (`notificar.bat`), o portal consulta tudo: se a data **avançou** (renovaram),
+    registra a baixa sozinho e o aviso para; se for **diferente** por outro motivo, mostra o alerta para você decidir.
+  - O servidor precisa acessar `rdap.registro.br`, `data.iana.org` e os servidores RDAP das extensões (internet comum).
 
 **Portal**
 - **Início:** visão geral de vencimentos e licenças, alertas (estoque baixo, falha no envio de e-mail).

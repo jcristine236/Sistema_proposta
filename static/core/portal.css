@@ -314,3 +314,4 @@ a.kpi:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,24,40,
 .estoque-barra .x { flex: 1; }
 .anexo-arquivo { max-width: 260px; }
 .anexo-desc { min-width: 140px; width: auto; }
+.consulta-resultado { border-radius: 10px; padding: .7rem .9rem; font-size: .875rem; }

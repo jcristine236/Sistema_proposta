@@ -9,13 +9,14 @@ from .models import Licenca
 class LicencaForm(PortalForm, forms.ModelForm):
     grupos = [
         ("Identificação", ["cliente", "tipo", "produto", "fornecedor"]),
+        ("Consulta automática", ["consulta_tipo", "consulta_alvo"]),
         ("Vencimento", ["vencimento", "periodicidade", "valor", "renovacao_automatica", "avisar"]),
         ("Detalhes", ["numero_serie", "quantidade", "ativo", "observacoes"]),
     ]
 
     class Meta:
         model = Licenca
-        fields = ["cliente", "tipo", "produto", "fornecedor", "vencimento", "periodicidade", "valor",
+        fields = ["cliente", "tipo", "produto", "fornecedor", "consulta_tipo", "consulta_alvo", "vencimento", "periodicidade", "valor",
                   "renovacao_automatica", "avisar", "numero_serie", "quantidade", "ativo", "observacoes"]
         widgets = {"vencimento": widget_data(), "observacoes": forms.Textarea(attrs={"rows": 3})}
 
@@ -24,9 +25,19 @@ class LicencaForm(PortalForm, forms.ModelForm):
         inst = self.instance
         self.fields["cliente"].queryset = Cliente.objects.filter(ativo=True) | Cliente.objects.filter(pk=inst.cliente_id)
         self.fields["tipo"].queryset = Categoria.objects.filter(ativo=True) | Categoria.objects.filter(pk=inst.tipo_id)
+        self.fields["cliente"].empty_label = "— selecione o cliente —"
+        self.fields["tipo"].empty_label = "— selecione a categoria —"
+        self.fields["consulta_alvo"].widget.attrs.update({"placeholder": "empresa.com.br", "autocomplete": "off"})
         if inst.pk:
             self.fields["vencimento"].help_text = ("Para registrar uma renovação use “Dar baixa”. Alterar aqui fica "
                                                    "registrado no histórico como correção de data.")
+
+
+    def clean(self):
+        d = super().clean()
+        if d.get("consulta_tipo") and not (d.get("consulta_alvo") or "").strip():
+            self.add_error("consulta_alvo", "Informe o domínio ou endereço para a consulta automática.")
+        return d
 
 
 class BaixaForm(PortalForm, forms.Form):

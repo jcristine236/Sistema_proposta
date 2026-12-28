@@ -21,6 +21,9 @@
   <div><label class="form-label">Categoria</label>
     <select name="tipo" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">Todas</option>
       {% for t in tipos %}<option value="{{ t.id }}" {% if f.tipo == t.id|stringformat:'s' %}selected{% endif %}>{{ t.nome }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Consulta automática</label>
+    <select name="consulta" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">Qualquer</option>
+      {% for v, r in filtros_consulta %}<option value="{{ v }}" {% if f.consulta == v %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
   <div><label class="form-label">Vence de</label><input type="date" name="de" value="{{ f.de }}" class="form-control form-control-sm"></div>
   <div><label class="form-label">até</label><input type="date" name="ate" value="{{ f.ate }}" class="form-control form-control-sm"></div>
   <div><label class="form-label">Ordenar por</label>

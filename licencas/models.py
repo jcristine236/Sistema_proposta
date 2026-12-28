@@ -43,6 +43,12 @@ def filtro_situacao(situacao, ref=None):
     }[situacao]
 
 
+class Consulta(models.TextChoices):
+    NENHUMA = "", "Nenhuma (manual)"
+    DOMINIO = "dominio", "Domínio — data de expiração (RDAP / WHOIS)"
+    SSL = "ssl", "Certificado SSL de um site — validade"
+
+
 class Licenca(models.Model):
     """Um item com vencimento de um cliente (nome interno mantido da versão 1)."""
     cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name="licencas")
@@ -62,6 +68,15 @@ class Licenca(models.Model):
     vencimento = models.DateField(null=True, blank=True)
     observacoes = models.TextField("observações", blank=True)
     ativo = models.BooleanField(default=True, help_text="Desmarque para parar de controlar (cancelado)")
+    # consulta automática do vencimento (domínio via RDAP, certificado SSL de site…)
+    consulta_tipo = models.CharField("consulta automática", max_length=10, choices=Consulta.choices, blank=True,
+                                     help_text="O portal busca a data sozinho todo dia e dá baixa quando detectar a renovação.")
+    consulta_alvo = models.CharField("domínio / endereço", max_length=255, blank=True,
+                                     help_text="Ex.: empresa.com.br (domínio) ou www.empresa.com.br (site com SSL)")
+    consulta_em = models.DateTimeField("última consulta", null=True, blank=True, editable=False)
+    consulta_ok = models.BooleanField(null=True, editable=False)
+    consulta_vencimento = models.DateField("vencimento encontrado", null=True, blank=True, editable=False)
+    consulta_detalhe = models.JSONField(default=dict, blank=True, editable=False)
     origem_clickup_id = models.CharField(max_length=20, blank=True, editable=False)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -109,6 +124,11 @@ class Licenca(models.Model):
         base = max(self.vencimento, hoje()) if self.vencimento else hoje()
         meses = MESES_PERIODICIDADE.get(self.periodicidade or self.tipo.periodicidade_padrao, 12)
         return somar_meses(base, meses)
+
+    @property
+    def consulta_diverge(self):
+        """A data encontrada na consulta não bate com a cadastrada."""
+        return bool(self.consulta_ok and self.consulta_vencimento and self.consulta_vencimento != self.vencimento)
 
     @property
     def tem_historico(self):

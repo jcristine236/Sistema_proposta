@@ -14,6 +14,7 @@
     <td><a href="{{ l.get_absolute_url }}" class="prod">{{ l.produto }}</a>
       {% if l.renovacao_automatica %}<span class="mini ms-1" title="Renovação automática"><i class="bi bi-arrow-repeat"></i></span>{% endif %}
       {% if not l.avisar %}<span class="mini ms-1" title="Não envia avisos por e-mail"><i class="bi bi-bell-slash"></i></span>{% endif %}
+      {% if l.consulta_tipo %}<span class="mini ms-1 {% if l.consulta_ok is False or l.consulta_diverge %}cor-critical{% else %}cor-primary{% endif %}" title="Consulta automática: {{ l.consulta_alvo }}{% if l.consulta_ok is False %} — erro na última consulta{% elif l.consulta_diverge %} — data encontrada diferente{% endif %}"><i class="bi {% if l.consulta_tipo == 'ssl' %}bi-shield-lock{% else %}bi-globe2{% endif %}"></i></span>{% endif %}
       {% if l.observacoes %}<div class="mini text-truncate obs-curta">{{ l.observacoes }}</div>{% endif %}</td>
     <td>{% categoria_chip l.tipo %}</td>
     <td class="d-none d-xl-table-cell">{% if l.numero_serie %}<span class="serie">{{ l.numero_serie|truncatechars:28 }}</span>{% endif %}</td>

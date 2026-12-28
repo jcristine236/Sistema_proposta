@@ -41,6 +41,36 @@
       {% if lic.observacoes %}<div class="mt-4"><div class="rotulo-k">Observações</div><div class="pre">{{ lic.observacoes }}</div></div>{% endif %}
     </div></div>
 
+    {% if lic.consulta_tipo %}
+    <div class="cartao mb-3" id="consulta">
+      <div class="cab"><i class="bi {% if lic.consulta_tipo == 'ssl' %}bi-shield-lock{% else %}bi-globe2{% endif %} text-2"></i><h2>Consulta automática</h2>
+        <span class="extra small text-2">{{ lic.get_consulta_tipo_display }}</span></div>
+      <div class="corpo">
+        <div class="d-flex flex-wrap gap-4 align-items-start">
+          <div><div class="rotulo-k">{% if lic.consulta_tipo == 'ssl' %}Site{% else %}Domínio{% endif %}</div><div class="fw-semibold mono">{{ lic.consulta_alvo }}</div></div>
+          <div><div class="rotulo-k">Vencimento encontrado</div>
+            {% if lic.consulta_ok %}<div class="fw-semibold">{{ lic.consulta_vencimento|date:"d/m/Y" }}</div>
+            {% elif lic.consulta_ok is False %}<div class="cor-critical small"><i class="bi bi-x-circle"></i> {{ lic.consulta_detalhe.erro }}</div>
+            {% else %}<div class="text-2">ainda não consultado</div>{% endif %}</div>
+          <div><div class="rotulo-k">Última consulta</div><div>{{ lic.consulta_em|date:"d/m/Y H:i"|default:"—" }}</div></div>
+        </div>
+        {% if lic.consulta_ok %}<div class="small text-2 mt-2">
+          {% if lic.consulta_detalhe.fonte %}Fonte: {{ lic.consulta_detalhe.fonte }}{% endif %}{% if lic.consulta_detalhe.registrador %} · Registrador: {{ lic.consulta_detalhe.registrador }}{% endif %}{% if lic.consulta_detalhe.titular %} · Titular: {{ lic.consulta_detalhe.titular }}{% endif %}{% if lic.consulta_detalhe.status %} · Situação: {{ lic.consulta_detalhe.status }}{% endif %}{% if lic.consulta_detalhe.emissor %} · Emissor: {{ lic.consulta_detalhe.emissor }}{% endif %}{% if lic.consulta_detalhe.dns %} · DNS: {{ lic.consulta_detalhe.dns|join:", " }}{% endif %}
+          {% if lic.consulta_detalhe.alerta %}<div class="cor-critical mt-1"><i class="bi bi-exclamation-triangle"></i> {{ lic.consulta_detalhe.alerta }}</div>{% endif %}</div>{% endif %}
+        {% if lic.consulta_diverge %}<div class="alert alert-warning py-2 small mt-3 mb-0 d-flex align-items-center gap-2 flex-wrap">
+          <i class="bi bi-exclamation-triangle-fill"></i> A data encontrada ({{ lic.consulta_vencimento|date:"d/m/Y" }}) é diferente da cadastrada ({{ lic.vencimento|date:"d/m/Y"|default:"sem data" }}).
+          {% if perms.licencas.change_licenca %}<form method="post" action="{% url 'licencas:usar_data_consulta' lic.pk %}" class="ms-auto" data-confirmar="Usar {{ lic.consulta_vencimento|date:'d/m/Y' }} como vencimento? Fica registrado como correção.">{% csrf_token %}<button class="btn btn-sm btn-warning">Usar a data encontrada</button></form>{% endif %}
+        </div>{% endif %}
+        {% if perms.licencas.change_licenca %}<form method="post" action="{% url 'licencas:consultar' lic.pk %}" class="mt-3">{% csrf_token %}
+          <button class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-repeat"></i> Consultar agora</button>
+          <span class="small text-2 ms-2">Também roda sozinho todo dia; se detectar renovação, dá baixa automaticamente.</span></form>{% endif %}
+      </div>
+    </div>
+    {% elif lic.ativo and perms.licencas.change_licenca and lic.tipo.nome|slice:":3" == "Dom" %}
+    <div class="alerta-portal atencao"><i class="bi bi-globe2"></i><div class="flex-grow-1">Este domínio pode ter o vencimento buscado sozinho no Registro.br/RDAP.</div>
+      <a href="{% url 'licencas:editar' lic.pk %}#box_consulta_tipo" class="btn btn-sm btn-outline-secondary">Configurar consulta</a></div>
+    {% endif %}
+
     {% if lic.ativo and perms.licencas.change_licenca %}
     <div class="cartao mb-3" id="baixa">
       <div class="cab"><i class="bi bi-arrow-clockwise text-2"></i><h2>Dar baixa na renovação</h2></div>

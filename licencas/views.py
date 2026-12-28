@@ -5,7 +5,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -14,6 +14,7 @@ from core.auditoria import diferencas, registrar, snapshot
 from core.datas import hoje
 from core.permissoes import exige
 
+from . import consultas
 from .forms import BaixaForm, LicencaForm
 from .models import Licenca, Renovacao, Situacao, filtro_situacao
 
@@ -47,6 +48,14 @@ def filtrar(request, qs=None):
             qs = qs.filter(vencimento__year=a, vencimento__month=m)
         except ValueError:
             pass
+    consulta = g.get("consulta", "")
+    if consulta == "configurada":
+        qs = qs.exclude(consulta_tipo="")
+    elif consulta == "sem_dominio":
+        qs = qs.filter(consulta_tipo="").filter(Q(tipo__nome__istartswith="dom") | Q(produto__icontains="registro.br"))
+    elif consulta == "problema":
+        qs = qs.exclude(consulta_tipo="").filter(Q(consulta_ok=False) | (Q(consulta_vencimento__isnull=False)
+                                                                         & ~Q(consulta_vencimento=F("vencimento"))))
     if g.get("de"):
         qs = qs.filter(vencimento__gte=g["de"])
     if g.get("ate"):
@@ -63,6 +72,8 @@ def filtrar(request, qs=None):
 
 def contexto_filtros(request):
     return {"ordenacoes": [(k, v[0]) for k, v in ORDENACOES.items()], "situacoes": Situacao.choices,
+            "filtros_consulta": [("configurada", "Com consulta automática"), ("problema", "Consulta com erro ou data diferente"),
+                                 ("sem_dominio", "Domínios sem consulta automática")],
             "tipos": Categoria.objects.all(), "f": request.GET}
 
 
@@ -110,6 +121,7 @@ def detalhe(request, pk):
 def _salvar(request, lic, titulo, voltar):
     antes = snapshot(lic)
     venc_antes = lic.vencimento
+    consulta_antes = (lic.consulta_tipo, lic.consulta_alvo)
     if request.method == "POST":
         form = LicencaForm(request.POST, instance=lic)
         if form.is_valid():
@@ -126,6 +138,15 @@ def _salvar(request, lic, titulo, voltar):
                         Renovacao.objects.create(licenca=lic, tipo=Renovacao.Tipo.CORRECAO, vencimento_anterior=venc_antes,
                                                  vencimento_novo=lic.vencimento, registrado_por=request.user,
                                                  observacao="Data alterada na edição do cadastro")
+            if lic.consulta_tipo and (novo or (lic.consulta_tipo, lic.consulta_alvo) != consulta_antes):
+                sem_data = lic.vencimento is None
+                res = consultas.aplicar(lic, request.user, renovar=not novo)
+                if res is not None and novo and sem_data and res.vencimento:
+                    lic.vencimento = res.vencimento          # cadastro novo: a data encontrada é o vencimento inicial
+                    lic.save(update_fields=["vencimento", "atualizado_em"])
+                if res is None:
+                    messages.warning(request, f"Vencimento salvo, mas a consulta automática falhou: {lic.consulta_detalhe.get('erro')}")
+                    return redirect(lic)
             messages.success(request, "Vencimento salvo.")
             return redirect(lic)
     else:
@@ -173,6 +194,64 @@ def baixa(request, pk):
                   f"{anterior:%d/%m/%Y} → {lic.vencimento:%d/%m/%Y}" if anterior else f"novo vencimento {lic.vencimento:%d/%m/%Y}")
     messages.success(request, f"Renovação registrada. Novo vencimento: {lic.vencimento:%d/%m/%Y}. Avisos reiniciados.")
     return redirect(request.POST.get("next") or lic.get_absolute_url())
+
+
+@exige("licencas.view_licenca")
+def consulta_previa(request):
+    """Usado pelo botão “Buscar” do cadastro: consulta sem gravar nada."""
+    try:
+        res = consultas.consultar(request.GET.get("tipo", ""), request.GET.get("alvo", ""))
+    except consultas.ErroConsulta as e:
+        return JsonResponse({"ok": False, "erro": str(e)})
+    return JsonResponse({"ok": True, "vencimento": res.vencimento.isoformat() if res.vencimento else None,
+                         "vencimento_br": f"{res.vencimento:%d/%m/%Y}" if res.vencimento else "",
+                         "fonte": res.fonte, "detalhes": res.detalhes})
+
+
+@exige("licencas.change_licenca")
+@require_POST
+def consultar_agora(request, pk):
+    lic = get_object_or_404(Licenca, pk=pk)
+    if not lic.consulta_tipo:
+        messages.error(request, "Configure a consulta automática (edite o vencimento).")
+        return redirect(lic)
+    venc_antes = lic.vencimento
+    res = consultas.aplicar(lic, request.user)
+    if res is None:
+        messages.error(request, f"A consulta falhou: {lic.consulta_detalhe.get('erro')}")
+    elif lic.vencimento != venc_antes:
+        messages.success(request, f"Renovação detectada: novo vencimento {lic.vencimento:%d/%m/%Y} (registrado no histórico).")
+    elif lic.consulta_diverge:
+        messages.warning(request, f"A consulta encontrou {res.vencimento:%d/%m/%Y}, diferente do cadastrado. Confira e, se for o caso, use a data encontrada.")
+    else:
+        messages.success(request, f"Consulta ok: vence em {res.vencimento:%d/%m/%Y}, igual ao cadastrado.")
+    return redirect(lic)
+
+
+@exige("licencas.change_licenca")
+@require_POST
+def usar_data_consulta(request, pk):
+    lic = get_object_or_404(Licenca, pk=pk)
+    if consultas.usar_data_encontrada(lic, request.user):
+        messages.success(request, f"Vencimento ajustado para {lic.vencimento:%d/%m/%Y} (registrado como correção).")
+    return redirect(lic)
+
+
+@exige("licencas.change_licenca")
+@require_POST
+def consultar_todas(request):
+    qs = Licenca.objects.filter(ativo=True).exclude(consulta_tipo="")
+    ok = renov = erro = 0
+    for lic in qs:
+        antes = lic.vencimento
+        if consultas.aplicar(lic, request.user) is None:
+            erro += 1
+        else:
+            ok += 1
+            renov += lic.vencimento != antes
+    partes = [f"{ok} consultado(s)"] + ([f"{renov} renovação(ões) detectada(s)"] if renov else []) + ([f"{erro} com erro"] if erro else [])
+    (messages.warning if erro else messages.success)(request, "Consultas atualizadas: " + ", ".join(partes) + ".")
+    return redirect(request.POST.get("next") or "licencas:lista")
 
 
 @exige("licencas.change_licenca")

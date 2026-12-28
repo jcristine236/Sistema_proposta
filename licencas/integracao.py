@@ -44,7 +44,12 @@ def bloco_inicio(request):
         pendentes=Count("licencas", filter=Q(licencas__ativo=True, licencas__vencimento__lte=ref + timedelta(days=30))),
     ).filter(total__gt=0).order_by("-total"))
 
+    from django.db.models import F
+    sem_consulta = ativas.filter(consulta_tipo="").filter(Q(tipo__nome__istartswith="dom") | Q(produto__icontains="registro.br")).count()
+    problema = ativas.exclude(consulta_tipo="").filter(Q(consulta_ok=False) | (Q(consulta_vencimento__isnull=False)
+                                                                              & ~Q(consulta_vencimento=F("vencimento")))).count()
     return {
+        "sem_consulta": sem_consulta, "consulta_problema": problema,
         "ref": ref, "cont": cont, "total_ativas": ativas.count(),
         "valor_30": ativas.filter(vencimento__gte=ref, vencimento__lte=ref + timedelta(days=30)).aggregate(s=Sum("valor"))["s"],
         "proximos": ativas.filter(vencimento__gte=ref).order_by("vencimento", "cliente__nome")[:8],

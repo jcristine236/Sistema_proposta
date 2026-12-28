@@ -2,6 +2,12 @@
 <div class="secao-titulo"><i class="bi bi-calendar-check text-2"></i><h2>Vencimentos</h2>
   <a class="extra" href="{% url 'licencas:lista' %}?situacao=pendentes">Ver o que renovar <i class="bi bi-arrow-right"></i></a></div>
 {% url 'licencas:lista' as lst %}
+{% if b.consulta_problema %}<div class="alerta-portal critico"><i class="bi bi-globe2"></i>
+  <div class="flex-grow-1"><b>{{ b.consulta_problema }}</b> consulta(s) automática(s) com erro ou com data diferente da cadastrada.</div>
+  <a href="{{ lst }}?situacao=todas&consulta=problema" class="btn btn-sm btn-outline-danger">Ver</a></div>{% endif %}
+{% if b.sem_consulta %}<div class="alerta-portal atencao"><i class="bi bi-globe2"></i>
+  <div class="flex-grow-1"><b>{{ b.sem_consulta }}</b> domínio(s) sem consulta automática — informe o domínio e o portal busca o vencimento sozinho.</div>
+  <a href="{{ lst }}?consulta=sem_dominio" class="btn btn-sm btn-outline-secondary">Configurar</a></div>{% endif %}
 <div class="row g-3 mb-3">
   <div class="col-6 col-lg">{% kpi "Vencidos" b.cont.vencida "critical" "bi-x-octagon-fill" "aguardando baixa" lst|add:"?situacao=vencida" %}</div>
   <div class="col-6 col-lg">{% kpi "Até 7 dias" b.cont.critico "serious" "bi-exclamation-triangle-fill" "prioridade máxima" lst|add:"?situacao=critico" %}</div>

@@ -6,6 +6,54 @@
   var per = JSON.parse(document.getElementById("periodicidades").textContent);
   var tipo = document.getElementById("id_tipo"), p = document.getElementById("id_periodicidade");
   if (tipo && p) tipo.addEventListener("change", function () { if (!p.value && per[tipo.value]) p.value = per[tipo.value]; });
+
+  // Consulta automática: botão "Buscar" ao lado do domínio/endereço
+  var ct = document.getElementById("id_consulta_tipo"), alvo = document.getElementById("id_consulta_alvo");
+  if (!ct || !alvo) return;
+  var grupo = document.createElement("div"); grupo.className = "input-group";
+  alvo.parentNode.insertBefore(grupo, alvo); grupo.appendChild(alvo);
+  var bt = document.createElement("button"); bt.type = "button"; bt.className = "btn btn-outline-primary";
+  bt.innerHTML = '<i class="bi bi-search"></i> Buscar'; grupo.appendChild(bt);
+  var caixa = document.createElement("div"); caixa.className = "consulta-resultado mt-2 d-none"; grupo.parentNode.appendChild(caixa);
+  function estado() { var on = !!ct.value; alvo.disabled = !on; bt.disabled = !on;
+    if (!on) caixa.classList.add("d-none"); }
+  function mostrar(html, cls) { caixa.className = "consulta-resultado mt-2 " + cls; caixa.innerHTML = html; }
+  function texto(t) { var d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+  bt.addEventListener("click", function () {
+    if (!alvo.value.trim()) { alvo.focus(); return; }
+    bt.disabled = true; mostrar('<span class="spinner-border spinner-border-sm"></span> Consultando…', "caixa-suave");
+    fetch("{% url 'licencas:consulta_previa' %}?tipo=" + encodeURIComponent(ct.value) + "&alvo=" + encodeURIComponent(alvo.value))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        bt.disabled = false;
+        if (!d.ok) { mostrar('<i class="bi bi-x-circle cor-critical"></i> ' + texto(d.erro), "caixa-perigo"); return; }
+        var det = d.detalhes || {}, linhas = [];
+        if (det.registrador) linhas.push("Registrador: " + texto(det.registrador));
+        if (det.titular) linhas.push("Titular: " + texto(det.titular));
+        if (det.status) linhas.push("Situação: " + texto(det.status));
+        if (det.emissor) linhas.push("Emissor: " + texto(det.emissor));
+        if (det.alerta) linhas.push('<span class="cor-critical">' + texto(det.alerta) + "</span>");
+        mostrar('<div><i class="bi bi-check-circle-fill cor-good"></i> <b>Vence em ' + d.vencimento_br + "</b> · " + texto(d.fonte) +
+                "</div>" + (linhas.length ? '<div class="small text-2 mt-1">' + linhas.join(" · ") + "</div>" : "") +
+                '<button type="button" class="btn btn-sm btn-primary mt-2" id="usarConsulta"><i class="bi bi-check2"></i> Usar esta data</button>', "caixa-ok");
+        document.getElementById("usarConsulta").addEventListener("click", function () {
+          var v = document.getElementById("id_vencimento"); if (v) v.value = d.vencimento;
+          var prod = document.getElementById("id_produto");
+          if (prod && !prod.value) prod.value = ct.value === "dominio" ? "Domínio " + (det.dominio || alvo.value) : "Certificado SSL " + (det.site || alvo.value);
+          var forn = document.getElementById("id_fornecedor"); if (forn && !forn.value && det.registrador) forn.value = det.registrador;
+          if (ct.value === "dominio" && p && !p.value) p.value = "anual";
+          this.outerHTML = '<span class="small cor-good"><i class="bi bi-check2"></i> Data preenchida — confira e salve.</span>';
+        });
+      })
+      .catch(function () { bt.disabled = false; mostrar("Falha de comunicação com o portal.", "caixa-perigo"); });
+  });
+  ct.addEventListener("change", function () {
+    estado();
+    if (ct.value === "dominio" && tipo && !tipo.value) {   // sugere a categoria Domínio
+      for (var i = 0; i < tipo.options.length; i++) if (/^dom/i.test(tipo.options[i].text)) { tipo.value = tipo.options[i].value; break; }
+    }
+  });
+  estado();
 })();
 </script>
 {% endblock %}

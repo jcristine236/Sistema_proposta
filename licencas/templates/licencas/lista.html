@@ -4,6 +4,8 @@
 {% block h1 %}Vencimentos{% endblock %}
 {% block sub %}{{ total }} encontrado{{ total|pluralize }} · assinaturas, domínios, hospedagens e outros itens com renovação{% endblock %}
 {% block acoes %}
+{% if perms.licencas.change_licenca %}<form method="post" action="{% url 'licencas:consultar_todas' %}" data-confirmar="Consultar agora todos os domínios e certificados com consulta automática? Pode levar alguns segundos." data-botao="Consultar">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button class="btn btn-outline-secondary btn-sm" title="Atualizar as consultas automáticas"><i class="bi bi-globe2"></i> Atualizar consultas</button></form>{% endif %}
 <a href="{% url 'licencas:exportar' %}?{{ querystring }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-filetype-csv"></i> Exportar</a>
 {% if perms.licencas.add_licenca %}<a href="{% url 'licencas:novo' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Novo vencimento</a>{% endif %}
 {% endblock %}
