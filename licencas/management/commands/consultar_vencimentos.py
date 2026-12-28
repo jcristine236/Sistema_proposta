@@ -17,7 +17,7 @@ class Command(BaseCommand):
     help = "Consulta domínios/certificados e registra as renovações detectadas."
 
     def add_arguments(self, parser):
-        parser.add_argument("--intervalo", type=float, default=1.0, help="segundos entre consultas (evita bloqueio)")
+        parser.add_argument("--intervalo", type=float, default=3.0, help="segundos entre consultas (o Registro.br limita o ritmo)")
 
     def handle(self, *args, intervalo, **kw):
         qs = Licenca.objects.filter(ativo=True).exclude(consulta_tipo="").exclude(consulta_alvo="").select_related("cliente")

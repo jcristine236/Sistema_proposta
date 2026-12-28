@@ -66,6 +66,10 @@ def _get_json(url: str) -> dict:
     except urllib.error.HTTPError as e:
         if e.code == 404:
             raise ErroConsulta("Domínio não encontrado no registro (verifique se está escrito certo).") from e
+        if e.code == 403 and e.headers and e.headers.get("Nicbr-Permission-Denied"):
+            raise ErroConsulta("O Registro.br recusou a consulta vinda deste endereço de internet (ele bloqueia "
+                               "servidores fora do Brasil e excesso de consultas). Do servidor da CADDI deve "
+                               "funcionar; se persistir, tente mais tarde.") from e
         if e.code == 429:
             raise ErroConsulta("O registro limitou as consultas agora; tente de novo mais tarde.") from e
         raise ErroConsulta(f"O registro respondeu com erro {e.code}.") from e

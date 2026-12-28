@@ -78,6 +78,10 @@ class ConsultaDominioTest(TestCase):
         with rede({"registro.br": urllib.error.URLError("timed out")}):
             with self.assertRaisesMessage(consultas.ErroConsulta, "Não foi possível acessar"):
                 consultas.consultar_dominio("empresa.com.br")
+        bloqueio = urllib.error.HTTPError("u", 403, "Forbidden", {"Nicbr-Permission-Denied": "1"}, None)
+        with rede({"registro.br": bloqueio}):
+            with self.assertRaisesMessage(consultas.ErroConsulta, "Registro.br recusou"):
+                consultas.consultar_dominio("empresa.com.br")
         with self.assertRaises(consultas.ErroConsulta):
             consultas.normalizar_dominio("sem ponto")
 
