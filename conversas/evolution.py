@@ -1,7 +1,8 @@
 """Cliente da Evolution API (WhatsApp não oficial, conectado por QR code).
 
-A empresa instala a Evolution API num servidor dela (ou contrata hospedada) e informa o endereço e a
-chave. O CRM cria a instância, mostra o QR code, cadastra o webhook e envia por ela.
+No SaaS, a plataforma mantém um servidor Evolution (EVOLUTION_URL/EVOLUTION_APIKEY) e cada empresa ganha
+uma instância própria: o cliente só vê o QR code. Quem tiver servidor próprio pode informá-lo (avançado).
+O CRM cria a instância, mostra o QR code, cadastra o webhook e envia por ela.
 """
 
 import json
@@ -19,13 +20,36 @@ class ErroWhatsapp(Exception):
         self.status = status
 
 
+def plataforma_configurada() -> bool:
+    """A plataforma tem um servidor Evolution próprio: o cliente só escaneia o QR code."""
+    from django.conf import settings
+
+    return bool(settings.EVOLUTION_URL and settings.EVOLUTION_APIKEY)
+
+
+def nome_instancia(empresa) -> str:
+    """Uma instância por empresa no servidor da plataforma; o sufixo aleatório evita adivinhar o nome."""
+    import secrets
+
+    return f"crm-{empresa.slug}-{secrets.token_hex(4)}"[:60]
+
+
 def dados(empresa, cfg) -> dict:
+    """Servidor próprio do cliente (cfg.url, chave no cofre) ou o da plataforma (settings)."""
+    from django.conf import settings
+
     from integracoes import cofre
 
-    chave = (cofre.ler(empresa, COFRE) or {}).get("chave", "")
-    if not (cfg and cfg.url and chave):
+    if not (cfg and cfg.instancia):
         raise ErroWhatsapp("WhatsApp não configurado.")
-    return {"url": cfg.url.rstrip("/"), "chave": chave, "instancia": cfg.instancia}
+    if cfg.url:
+        chave = (cofre.ler(empresa, COFRE) or {}).get("chave", "")
+        if not chave:
+            raise ErroWhatsapp("WhatsApp não configurado.")
+        return {"url": cfg.url.rstrip("/"), "chave": chave, "instancia": cfg.instancia}
+    if not plataforma_configurada():
+        raise ErroWhatsapp("O WhatsApp pelo QR code ainda não está disponível nesta plataforma.")
+    return {"url": settings.EVOLUTION_URL.rstrip("/"), "chave": settings.EVOLUTION_APIKEY, "instancia": cfg.instancia}
 
 
 def _req(d: dict, metodo: str, caminho: str, corpo=None, timeout: int = 25) -> dict:
@@ -84,6 +108,10 @@ def definir_webhook(d, url: str) -> dict:
 
 def desconectar(d) -> dict:
     return _req(d, "DELETE", f"/instance/logout/{_inst(d)}")
+
+
+def apagar_instancia(d) -> dict:
+    return _req(d, "DELETE", f"/instance/delete/{_inst(d)}")
 
 
 def enviar_texto(d, numero: str, texto: str) -> str:

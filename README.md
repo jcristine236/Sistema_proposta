@@ -136,8 +136,12 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   contato, "Conversas com o lead" junta as mensagens de todos os canais e o botão **Chamar** leva à tela
   do canal (e-mail ou WhatsApp). O WhatsApp, por enquanto, registra a mensagem no CRM e abre o
   WhatsApp Web/app com o texto pronto enquanto o número da empresa não está ligado.
-  Com o número ligado pela Evolution API (`conversas/evolution.py`, Configurações → WhatsApp da
-  empresa, QR code), as mensagens saem do CRM (texto e arquivos) e o webhook
+  O cliente escolhe em Configurações → WhatsApp da empresa: **QR code** (Evolution API do servidor
+  da plataforma, uma instância por empresa, `conversas/evolution.py`) ou **API oficial** da Meta
+  (cadastro incorporado "Conectar com o Facebook", `conversas/meta.py`; janela de 24 h e modelos
+  aprovados para chamar fora dela; webhook assinado em `/api/conversas/whatsapp-oficial`). Servidor ou
+  app próprios ficam em "Avançado". O que a plataforma precisa ter antes de vender está em
+  `docs/lancamento.md`. Com o número ligado, as mensagens saem do CRM (texto e arquivos) e o webhook
   (`/api/conversas/whatsapp/<token>`) traz respostas, mídias, o que foi mandado pelo celular e o status
   (entregue, lida). Uma conversa por número (com e sem o 9); número desconhecido vira lead (opcional) e
   fica na fila "Sem responsável", que todos os vendedores veem e podem assumir. Grupos ficam fora.

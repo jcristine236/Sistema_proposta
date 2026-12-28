@@ -1,7 +1,7 @@
 """WhatsApp em Conversas.
 
-Com o número da empresa ligado (Evolution API), as mensagens saem do CRM e as respostas, mídias e o
-status (entregue, lida) voltam pelo webhook. Sem ele, o CRM registra o que o vendedor escreveu e abre o
+Com o número da empresa ligado, pelo QR code (Evolution API) ou pela API oficial da Meta, as mensagens
+saem do CRM e as respostas, mídias e o status (entregue, lida) voltam pelo webhook. Sem ele, o CRM registra o que o vendedor escreveu e abre o
 WhatsApp Web/app com o texto pronto (as respostas não voltam).
 
 Uma conversa por número e empresa. A chave junta as duas formas do celular brasileiro (com e sem o 9),
@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from contatos.models import Contato, Pessoa
 from contatos.servicos import registrar_atividade
-from conversas import evolution
+from conversas import evolution, meta
 from conversas.models import Canal, ConfigWhatsapp, Conversa, Direcao, Mensagem, Origem
 from nucleo.ids import novo_id
 from propostas.regras.documentos import so_digitos, whatsapp_internacional
@@ -134,43 +134,111 @@ def _guardar(c, *, direcao, origem, texto, data, chave_msg, message_id="", autor
 
 # ------------------------------------------------------------------ envio
 
-def enviar(empresa, usuario, c: Conversa, texto: str, anexos: list | None = None) -> Mensagem:
-    """Envia pelo número da empresa (Evolution API)."""
+def janela_aberta(c: Conversa) -> bool:
+    """API oficial: mensagem livre só até 24 horas depois da última mensagem do cliente."""
+    ultima = c.mensagens.filter(direcao=Direcao.ENTRADA).order_by("-data").values_list("data", flat=True).first()
+    return bool(ultima and timezone.now() - ultima < timedelta(hours=meta.JANELA_HORAS))
+
+
+def precisa_modelo(empresa, c: Conversa | None) -> bool:
+    cfg = config(empresa)
+    return bool(cfg and cfg.conectado and cfg.oficial and (c is None or not janela_aberta(c)))
+
+
+def _checar(empresa, usuario):
     from nucleo.limite import permitir
 
-    texto = (texto or "").strip()[:4000]
-    anexos = anexos or []
-    if not texto and not anexos:
-        raise ErroEnvio("Escreva a mensagem.")
     cfg = config(empresa)
     if not (cfg and cfg.conectado):
         raise ErroEnvio("O WhatsApp da empresa não está conectado.")
     if not permitir(f"whatsapp:{usuario.pk}", LIMITE_DIA_USUARIO, 86400):
         raise ErroEnvio(f"Limite de {LIMITE_DIA_USUARIO} mensagens de WhatsApp por dia por usuário atingido.")
-    try:
-        d = evolution.dados(empresa, cfg)
-        ids = []
-        if texto:
-            ids.append(evolution.enviar_texto(d, c.email, texto))
-        for a in anexos:
-            ids.append(evolution.enviar_midia(d, c.email, a))
-    except evolution.ErroWhatsapp as e:
-        raise ErroEnvio(f"O WhatsApp não enviou: {e}") from e
+    return cfg
+
+
+def _depois_de_enviar(empresa, usuario, c, texto, ids, anexos, origem=Origem.CRM) -> Mensagem:
     agora = timezone.now()
-    m = _guardar(c, direcao=Direcao.SAIDA, origem=Origem.CRM, texto=texto, data=agora,
+    m = _guardar(c, direcao=Direcao.SAIDA, origem=origem, texto=texto, data=agora,
                  chave_msg=f"wa:{ids[0] or novo_id()}", message_id=ids[0] if ids else "", autor=usuario,
                  de=usuario.nome, situacao="enviada", arquivos=anexos)
-    # as mídias têm id próprio no WhatsApp: guarda para o eco do webhook não duplicar
+    # as mídias têm id próprio no WhatsApp: guarda para o eco do webhook não duplicar e o status chegar
     for extra in ids[1:]:
         if extra:
             Mensagem.objects.get_or_create(empresa=empresa, chave=f"wa:{extra}", defaults={
-                "conversa": c, "direcao": Direcao.SAIDA, "origem": Origem.CRM, "texto": "", "data": agora,
+                "conversa": c, "direcao": Direcao.SAIDA, "origem": origem, "texto": "", "data": agora,
                 "message_id": extra, "autor": usuario, "situacao": "enviada", "de": usuario.nome})
     Conversa.objects.filter(pk=c.pk).update(nao_lida=False, responsavel=c.responsavel or usuario)
     registrar_atividade(empresa, titulo=f"WhatsApp para {c.nome}", texto=texto[:600], tipo="whatsapp",
                         modulo="conversas", link=f"/admin/conversas?c={c.id}", autor=usuario,
                         contato_id=c.contato_id, pessoa_id=c.pessoa_id)
     return m
+
+
+def enviar(empresa, usuario, c: Conversa, texto: str, anexos: list | None = None) -> Mensagem:
+    """Envia pelo número da empresa (QR code ou API oficial)."""
+    texto = (texto or "").strip()[:4000]
+    anexos = anexos or []
+    if not texto and not anexos:
+        raise ErroEnvio("Escreva a mensagem.")
+    cfg = _checar(empresa, usuario)
+    if cfg.oficial and not janela_aberta(c):
+        raise ErroEnvio("Pela API oficial, mensagem livre só até 24 horas depois da última mensagem do cliente. "
+                        "Para chamar agora, use um modelo aprovado.")
+    try:
+        ids = []
+        if cfg.oficial:
+            d = meta.dados(empresa, cfg)
+            if texto:
+                ids.append(meta.enviar_texto(d, c.email, texto))
+            for a in anexos:
+                ids.append(meta.enviar_midia(d, c.email, a))
+        else:
+            d = evolution.dados(empresa, cfg)
+            if texto:
+                ids.append(evolution.enviar_texto(d, c.email, texto))
+            for a in anexos:
+                ids.append(evolution.enviar_midia(d, c.email, a))
+    except (evolution.ErroWhatsapp, meta.ErroMeta) as e:
+        raise ErroEnvio(f"O WhatsApp não enviou: {e}") from e
+    return _depois_de_enviar(empresa, usuario, c, texto, ids, anexos)
+
+
+def modelos(empresa) -> list[dict]:
+    """Modelos aprovados na Meta (guardados 10 minutos)."""
+    from django.core.cache import cache
+
+    cfg = config(empresa)
+    if not (cfg and cfg.oficial and cfg.conectado):
+        return []
+    chave_cache = f"wa-modelos:{empresa.pk}"
+    lista = cache.get(chave_cache)
+    if lista is None:
+        try:
+            lista = meta.modelos(meta.dados(empresa, cfg))
+        except meta.ErroMeta as e:
+            log.warning("whatsapp: modelos indisponíveis: %s", e)
+            return []
+        cache.set(chave_cache, lista, 600)
+    return lista
+
+
+def enviar_modelo(empresa, usuario, c: Conversa, chave_modelo: str, valores: list) -> Mensagem:
+    """API oficial: inicia (ou retoma depois de 24 h) a conversa com um modelo aprovado."""
+    cfg = _checar(empresa, usuario)
+    if not cfg.oficial:
+        raise ErroEnvio("Modelos só existem na API oficial.")
+    modelo = next((m for m in modelos(empresa) if f"{m['nome']}|{m['idioma']}" == chave_modelo), None)
+    if modelo is None:
+        raise ErroEnvio("Escolha um modelo aprovado.")
+    valores = [(v or "").strip()[:1000] for v in valores][: len(modelo["variaveis"])]
+    if len(valores) < len(modelo["variaveis"]) or not all(valores):
+        raise ErroEnvio("Preencha todas as variáveis do modelo.")
+    try:
+        mid = meta.enviar_modelo(meta.dados(empresa, cfg), c.email, modelo, valores)
+    except meta.ErroMeta as e:
+        raise ErroEnvio(f"O WhatsApp não enviou: {e}") from e
+    texto = meta.preencher_modelo(modelo["corpo"], modelo["variaveis"], valores)
+    return _depois_de_enviar(empresa, usuario, c, texto, [mid], [])
 
 
 def registrar_e_link(empresa, usuario, op: dict, texto: str) -> str:
@@ -303,22 +371,33 @@ def _ext(mime: str, padrao: str) -> str:
 
 
 def _mensagem(empresa, cfg, d: dict) -> Mensagem | None:
+    """Mensagem da Evolution API."""
     k = d.get("key") or {}
     mid = k.get("id") or ""
     numero = _numero_do(d)
     if not (mid and numero):
         return None
     texto, arquivo = _conteudo(d.get("message") or {})
-    if not texto and not arquivo:
+    ts = d.get("messageTimestamp")
+    return registrar_entrada(empresa, cfg, mid=mid, numero=numero, eu=bool(k.get("fromMe")),
+                             nome=d.get("pushName") or "", texto=texto, data=_data(ts),
+                             arquivos=[arquivo] if arquivo else [])
+
+
+def _data(ts):
+    try:
+        return datetime.fromtimestamp(int(ts), tz=UTC) if ts else timezone.now()
+    except (TypeError, ValueError):
+        return timezone.now()
+
+
+def registrar_entrada(empresa, cfg, *, mid, numero, eu, nome, texto, data, arquivos=(), midia=None):
+    """Guarda uma mensagem que veio do WhatsApp (de qualquer provedor). `midia` = (id, nome, mime) da
+    API oficial, baixada depois pela fila."""
+    if not (mid and numero) or (not texto and not arquivos and not midia):
         return None
     if Mensagem.objects.filter(empresa=empresa, message_id=mid).exists():
         return None  # eco do que o CRM enviou, ou repetido
-    eu = bool(k.get("fromMe"))
-    ts = d.get("messageTimestamp")
-    try:
-        data = datetime.fromtimestamp(int(ts), tz=UTC) if ts else timezone.now()
-    except (TypeError, ValueError):
-        data = timezone.now()
     c = conversa_do_numero(empresa, numero)
     contato = pessoa = None
     if c is None:
@@ -327,23 +406,127 @@ def _mensagem(empresa, cfg, d: dict) -> Mensagem | None:
             if eu:
                 return None  # mandado pelo celular a quem não está no CRM: não é com a gente
             if cfg.criar_leads:
-                contato, pessoa = _novo_lead(empresa, numero, d.get("pushName") or "")
-        nome = (pessoa.nome if pessoa else None) or (d.get("pushName") if not eu else "") or f"+{numero}"
+                contato, pessoa = _novo_lead(empresa, numero, nome)
+        rotulo = (pessoa.nome if pessoa else None) or (nome if not eu else "") or f"+{numero}"
         responsavel = contato.dono if contato and contato.dono_id else None
-        c = _abrir(empresa, numero, nome, contato, pessoa, responsavel)
+        c = _abrir(empresa, numero, rotulo, contato, pessoa, responsavel)
     elif not eu and c.email != numero:
         Conversa.objects.filter(pk=c.pk).update(email=numero)  # responde no formato que o WhatsApp usa
+        c.email = numero
     anterior = c.mensagens.filter(direcao=Direcao.ENTRADA).order_by("-data").values_list("data", flat=True).first()
     m = _guardar(c, direcao=Direcao.SAIDA if eu else Direcao.ENTRADA, origem=Origem.CELULAR if eu else Origem.RECEBIDA,
                  texto=texto, data=data, chave_msg=f"wa:{mid}", message_id=mid,
-                 de=cfg.numero if eu else (d.get("pushName") or f"+{numero}"), situacao="enviada" if eu else "",
-                 arquivos=[arquivo] if arquivo else [])
+                 de=cfg.numero if eu else (nome or f"+{numero}"), situacao="enviada" if eu else "",
+                 arquivos=list(arquivos))
+    if m is not None and midia:
+        from fila.tarefas import enfileirar
+
+        Mensagem.objects.filter(pk=m.pk).update(anexos=True, anexos_obs="baixando")
+        enfileirar("conversas.baixar_midia_wa", empresa=empresa, mensagem_id=m.pk, midia_id=midia[0],
+                   arquivo_nome=midia[1], mime=midia[2])
     if m is not None and not eu and (anterior is None or data - anterior > timedelta(hours=6)):
         # uma entrada na linha do tempo por "rodada" de conversa, não por mensagem
-        registrar_atividade(empresa, titulo=f"WhatsApp de {c.nome}", texto=texto[:600], tipo="whatsapp",
-                            modulo="conversas", link=f"/admin/conversas?c={c.id}", contato_id=c.contato_id,
-                            pessoa_id=c.pessoa_id)
+        registrar_atividade(empresa, titulo=f"WhatsApp de {c.nome}", texto=(texto or "(arquivo)")[:600],
+                            tipo="whatsapp", modulo="conversas", link=f"/admin/conversas?c={c.id}",
+                            contato_id=c.contato_id, pessoa_id=c.pessoa_id)
     return m
+
+
+# ------------------------------------------------------------------ API oficial (webhook da Meta)
+
+ROTULOS_META = {"image": "imagem", "video": "vídeo", "audio": "áudio", "document": "documento",
+                "sticker": "figurinha"}
+EXT = {"image": "jpg", "video": "mp4", "audio": "ogg", "document": "pdf"}
+
+
+def _conteudo_meta(msg: dict) -> tuple[str, tuple | None]:
+    tipo = msg.get("type") or ""
+    if tipo == "text":
+        return (msg.get("text") or {}).get("body") or "", None
+    if tipo in ("image", "video", "audio", "document"):
+        m = msg.get(tipo) or {}
+        mime = (m.get("mime_type") or "application/octet-stream").split(";")[0][:100]
+        nome = m.get("filename") or f"{ROTULOS_META[tipo]}-{timezone.localtime():%Y%m%d-%H%M%S}.{_ext(mime, EXT[tipo])}"
+        texto = m.get("caption") or ("" if tipo == "document" else f"({ROTULOS_META[tipo]})")
+        return texto, (m.get("id"), nome, mime) if m.get("id") else None
+    if tipo == "sticker":
+        return "(figurinha)", None
+    if tipo == "location":
+        loc = msg.get("location") or {}
+        return f"(localização: {loc.get('latitude')}, {loc.get('longitude')})", None
+    if tipo == "contacts":
+        nomes = [((c.get("name") or {}).get("formatted_name") or "") for c in msg.get("contacts") or []]
+        return f"(contato: {', '.join(n for n in nomes if n)})", None
+    if tipo == "button":
+        return (msg.get("button") or {}).get("text") or "", None
+    if tipo == "interactive":
+        i = msg.get("interactive") or {}
+        return ((i.get("button_reply") or i.get("list_reply") or {}).get("title")) or "", None
+    if tipo in ("reaction", "unsupported", "system", "ephemeral"):
+        return "", None
+    return "(mensagem de um tipo que o CRM ainda não mostra; veja no WhatsApp)", None
+
+
+SITUACOES_META = {"sent": "enviada", "delivered": "entregue", "read": "lida", "failed": "falhou"}
+
+
+def receber_meta(payload: dict, so_cfg: ConfigWhatsapp | None = None) -> int:
+    """Webhook da API oficial: um evento pode trazer mensagens de vários números (de várias empresas)."""
+    n = 0
+    for entrada in payload.get("entry") or []:
+        for mudanca in entrada.get("changes") or []:
+            if mudanca.get("field") != "messages":
+                continue
+            v = mudanca.get("value") or {}
+            pid = str((v.get("metadata") or {}).get("phone_number_id") or "")
+            cfg = (ConfigWhatsapp.objects.filter(provedor=ConfigWhatsapp.Provedor.OFICIAL, phone_number_id=pid)
+                   .select_related("empresa").first()) if pid else None
+            if cfg is None or (so_cfg is not None and cfg.pk != so_cfg.pk):
+                continue
+            ConfigWhatsapp.objects.filter(pk=cfg.pk).update(ultimo_evento_em=timezone.now())
+            nomes = {c.get("wa_id"): (c.get("profile") or {}).get("name") or "" for c in v.get("contacts") or []}
+            for msg in v.get("messages") or []:
+                try:
+                    numero = so_digitos(msg.get("from") or "")
+                    texto, midia = _conteudo_meta(msg)
+                    if registrar_entrada(cfg.empresa, cfg, mid=msg.get("id") or "", numero=numero, eu=False,
+                                         nome=nomes.get(msg.get("from"), ""), texto=texto,
+                                         data=_data(msg.get("timestamp")), midia=midia):
+                        n += 1
+                except Exception:
+                    log.exception("whatsapp oficial: falha ao tratar mensagem")
+            for st in v.get("statuses") or []:
+                nova = SITUACOES_META.get(st.get("status") or "")
+                mid = st.get("id") or ""
+                if not (nova and mid):
+                    continue
+                m = Mensagem.objects.filter(empresa=cfg.empresa, message_id=mid).first()
+                if m is None:
+                    continue
+                if nova == "falhou":
+                    erro = ((st.get("errors") or [{}])[0])
+                    codigo = int(erro.get("code") or 0)
+                    obs = meta.EXPLICA.get(codigo) or erro.get("title") or ""
+                    Mensagem.objects.filter(pk=m.pk).update(situacao="falhou",
+                                                            anexos_obs=f"Não entregue: {obs}"[:200] if obs else m.anexos_obs)
+                elif ORDEM.index(nova) > ORDEM.index(m.situacao if m.situacao in ORDEM else ""):
+                    Mensagem.objects.filter(pk=m.pk).update(situacao=nova)
+    return n
+
+
+def baixar_midia_meta(m: Mensagem, midia_id: str, nome: str, mime: str) -> int:
+    from conversas import correio
+
+    cfg = config(m.empresa)
+    d = meta.dados(m.empresa, cfg)
+    try:
+        conteudo, mime_real = meta.baixar_midia(d, midia_id, MIDIA_MAX)
+    except ValueError:
+        Mensagem.objects.filter(pk=m.pk).update(anexos_obs="Arquivo maior que 16 MB: veja no WhatsApp")
+        return 0
+    correio.guardar_arquivos(m, [{"nome": nome, "mime": mime_real or mime, "conteudo": conteudo}])
+    Mensagem.objects.filter(pk=m.pk).update(anexos_obs="")
+    return 1
 
 
 def _novo_lead(empresa, numero: str, nome: str):

@@ -5,6 +5,8 @@ import json
 from unittest import mock
 
 from contatos.models import Atividade, Contato, Pessoa
+from django.test import override_settings
+
 from conversas import whatsapp as wa
 from conversas.models import Arquivo, ConfigWhatsapp, Conversa, Mensagem
 from conversas.tests.test_anexos_canais import ComPasta
@@ -161,24 +163,48 @@ class ConfigTest(WhatsappBase):
         super().setUp()
         self.login()
 
-    def test_salvar_e_conectar_mostra_qr(self):
-        ConfigWhatsapp.objects.all().delete()
-        r = self.client.post("/admin/conversas/whatsapp/config", {"acao": "salvar", "url": "https://evo.x.com/",
-                                                                  "chave": "•••••• (manter)", "instancia": "crm caddi!",
-                                                                  "criar_leads": "1"})
-        self.assertContains(r, "Configuração salva")
-        cfg = ConfigWhatsapp.objects.get()
-        self.assertEqual((cfg.url, cfg.instancia), ("https://evo.x.com", "crmcaddi"))
-        self.assertEqual(cofre.ler(self.caddi, "whatsapp.evolution"), {"chave": "K"})
-        self.assertNotContains(r, 'value="K"')
-        with mock.patch("conversas.evolution.criar_instancia", return_value={}), \
+    def conectar_qr(self):
+        with mock.patch("conversas.evolution.criar_instancia", return_value={}) as cria, \
                 mock.patch("conversas.evolution.definir_webhook") as wh, \
                 mock.patch("conversas.evolution.conectar", return_value={"base64": "data:image/png;base64,QUJD"}), \
                 mock.patch("conversas.evolution.estado", return_value="connecting"):
-            r = self.client.post("/admin/conversas/whatsapp/config", {"acao": "conectar"})
+            r = self.client.post("/admin/conversas/whatsapp/config", {"acao": "conectar_qr"})
+        return r, cria, wh
+
+    @override_settings(EVOLUTION_URL="https://evo.plataforma.com", EVOLUTION_APIKEY="CHAVE-PLATAFORMA")
+    def test_plataforma_cliente_so_ve_o_qr(self):
+        ConfigWhatsapp.objects.all().delete()
+        r = self.client.get("/admin/conversas/whatsapp/config")
+        self.assertContains(r, "Conectar pelo QR code")
+        self.assertNotContains(r, "evo.plataforma.com")
+        r, cria, wh = self.conectar_qr()
         self.assertContains(r, 'src="data:image/png;base64,QUJD"')
+        self.assertNotContains(r, "CHAVE-PLATAFORMA")
+        d = cria.call_args.args[0]
+        self.assertEqual((d["url"], d["chave"]), ("https://evo.plataforma.com", "CHAVE-PLATAFORMA"))
+        cfg = ConfigWhatsapp.objects.get()
+        self.assertTrue(cfg.instancia.startswith("crm-caddi-"))
+        self.assertEqual(cfg.url, "")
         self.assertTrue(wh.call_args.args[1].endswith(f"/api/conversas/whatsapp/{cfg.token_webhook}"))
         self.assertEqual(self.client.get("/admin/conversas/whatsapp/estado").json()["estado"], "connecting")
+
+    @override_settings(EVOLUTION_URL="", EVOLUTION_APIKEY="")
+    def test_sem_servidor_qr_indisponivel(self):
+        ConfigWhatsapp.objects.all().delete()
+        r = self.client.get("/admin/conversas/whatsapp/config")
+        self.assertContains(r, "Ainda não disponível nesta plataforma")
+        self.assertNotContains(r, "Conectar pelo QR code")
+
+    def test_servidor_proprio(self):
+        ConfigWhatsapp.objects.all().delete()
+        r = self.client.post("/admin/conversas/whatsapp/config", {"acao": "servidor_proprio", "url": "https://evo.x.com/",
+                                                                  "chave": "•••••• (manter)"}, follow=True)
+        self.assertContains(r, "Servidor salvo")
+        self.assertNotContains(r, 'value="K"')
+        cfg = ConfigWhatsapp.objects.get()
+        self.assertEqual(cfg.url, "https://evo.x.com")
+        _, cria, _ = self.conectar_qr()
+        self.assertEqual(cria.call_args.args[0]["chave"], "K")
 
     def test_vendedor_nao_configura(self):
         vend = self.vendedor()

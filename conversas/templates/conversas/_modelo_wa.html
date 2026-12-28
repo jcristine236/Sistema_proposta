@@ -1,0 +1,30 @@
+{# Envio de modelo aprovado (API oficial, fora da janela de 24 h). Precisa de: modelos; opcional: conversa_id. #}
+<div class="wa-modelo">
+  <p class="muted" style="font-size:13px;margin:0 0 8px">Pela API oficial, só dá para escrever livremente até 24 horas depois da última mensagem do cliente. Para chamar agora, escolha um <b>modelo aprovado pela Meta</b>. Quando o cliente responder, a conversa fica livre de novo.</p>
+  {% if modelos %}
+  <div class="campo"><label>Modelo</label>
+    <select name="modelo" class="js-modelo" required>
+      <option value="">Escolha...</option>
+      {% for m in modelos %}<option value="{{ m.chave }}" data-corpo="{{ m.corpo }}" data-qtd="{{ m.qtd }}" data-vars="{{ m.variaveis|join:',' }}">{{ m.nome }} ({{ m.idioma }}){% if m.categoria == "MARKETING" %} · marketing{% endif %}</option>{% endfor %}
+    </select></div>
+  <div class="wa-corpo js-corpo" hidden></div>
+  <div class="js-vars"></div>
+  {% else %}<div class="alerta">Nenhum modelo aprovado na conta. Crie os modelos no Gerenciador do WhatsApp da Meta (aprovação costuma levar minutos) e volte aqui.</div>{% endif %}
+</div>
+<script nonce="{{ request.csp_nonce }}">
+  document.querySelectorAll(".js-modelo").forEach(function (sel) {
+    var box = sel.closest(".wa-modelo"), corpo = box.querySelector(".js-corpo"), vars = box.querySelector(".js-vars");
+    sel.addEventListener("change", function () {
+      var op = sel.selectedOptions[0]; vars.textContent = "";
+      if (!op || !op.value) { corpo.hidden = true; return; }
+      corpo.textContent = op.dataset.corpo; corpo.hidden = false;
+      var nomes = (op.dataset.vars || "").split(",").filter(Boolean);
+      nomes.forEach(function (n, i) {
+        var d = document.createElement("div"); d.className = "campo";
+        var l = document.createElement("label"); l.textContent = "Variável {% templatetag openvariable %}" + n + "{% templatetag closevariable %}";
+        var inp = document.createElement("input"); inp.name = "v" + (i + 1); inp.required = true; inp.maxLength = 1000;
+        d.appendChild(l); d.appendChild(inp); vars.appendChild(d);
+      });
+    });
+  });
+</script>

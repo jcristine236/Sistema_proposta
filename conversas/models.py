@@ -104,12 +104,23 @@ class Arquivo(models.Model):
 
 
 class ConfigWhatsapp(models.Model):
-    """Número de WhatsApp da empresa ligado ao CRM (Evolution API). A chave da API fica no cofre."""
+    """Número de WhatsApp da empresa ligado ao CRM: pelo QR code (Evolution API) ou pela API oficial da Meta.
+    Chaves e tokens ficam no cofre."""
 
     empresa = models.OneToOneField(Empresa, primary_key=True, on_delete=models.CASCADE, related_name="+")
-    provedor = models.CharField(max_length=20, default="evolution")
-    url = models.CharField(max_length=300)
-    instancia = models.CharField(max_length=60)
+    class Provedor(models.TextChoices):
+        QRCODE = "evolution", "WhatsApp pelo QR code"
+        OFICIAL = "oficial", "API oficial do WhatsApp (Meta)"
+
+    provedor = models.CharField(max_length=20, choices=Provedor.choices, default=Provedor.QRCODE)
+    # QR code: vazio = servidor da plataforma (settings.EVOLUTION_URL); preenchido = servidor próprio
+    url = models.CharField(max_length=300, blank=True, default="")
+    instancia = models.CharField(max_length=60, blank=True, default="")
+    # API oficial: conta (WABA) e número na Meta; o token fica no cofre
+    waba_id = models.CharField(max_length=40, blank=True, default="")
+    phone_number_id = models.CharField(max_length=40, blank=True, default="", db_index=True)
+    nome_verificado = models.CharField(max_length=120, blank=True, default="")
+    app_proprio = models.BooleanField(default=False)  # app da Meta do próprio cliente (cadastro manual)
     token_webhook = models.CharField(max_length=64, unique=True)
     estado = models.CharField(max_length=20, blank=True, default="")  # open | close | connecting
     numero = models.CharField(max_length=20, blank=True, default="")
@@ -121,3 +132,7 @@ class ConfigWhatsapp(models.Model):
     @property
     def conectado(self) -> bool:
         return self.estado == "open"
+
+    @property
+    def oficial(self) -> bool:
+        return self.provedor == self.Provedor.OFICIAL

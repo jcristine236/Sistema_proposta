@@ -72,6 +72,13 @@ META_TEMPLATE = env("META_TEMPLATE", default="")
 META_TEMPLATE_LANG = env("META_TEMPLATE_LANG", default="pt_BR")
 WHATSAPP_WEBHOOK_URL = env("WHATSAPP_WEBHOOK_URL", default="")
 WHATSAPP_WEBHOOK_SECRET = env("WHATSAPP_WEBHOOK_SECRET", default="")
+# Conversas → WhatsApp da empresa. QR code: usa o servidor Evolution acima (EVOLUTION_URL/EVOLUTION_APIKEY),
+# com uma instância por empresa. API oficial: app da plataforma na Meta (cadastro incorporado).
+META_APP_ID = env("META_APP_ID", default="")
+META_APP_SECRET = env("META_APP_SECRET", default="")
+META_WA_CONFIG_ID = env("META_WA_CONFIG_ID", default="")
+META_WEBHOOK_VERIFY_TOKEN = env("META_WEBHOOK_VERIFY_TOKEN", default="")
+META_GRAPH_VERSION = env("META_GRAPH_VERSION", default="v23.0")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",

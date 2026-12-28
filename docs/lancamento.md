@@ -1,0 +1,43 @@
+# Lançamento como SaaS: o que precisa existir fora do sistema
+
+Lista do que a plataforma precisa **antes de vender**, além do servidor do próprio CRM. Para o uso
+interno (CADDI, KOLP, FASE), os itens marcados com "interno" já bastam.
+
+## WhatsApp da empresa (Conversas)
+
+O cliente escolhe em **Configurações → WhatsApp da empresa**: QR code ou API oficial. Ele não vê
+servidor, chave nem webhook; isso é da plataforma.
+
+### 1. Servidor da Evolution API (para a opção QR code) — **precisa criar**
+
+- Um servidor Linux com Docker (ou o mesmo servidor do CRM, se tiver folga), com a Evolution API e
+  um PostgreSQL próprio para ela. Receita em `deploy/README.md` (seção WhatsApp).
+- Endereço com HTTPS (ex.: `whats.suaplataforma.com.br`) atrás do Caddy.
+- No `.env` do CRM: `EVOLUTION_URL` e `EVOLUTION_APIKEY` (a mesma chave do `AUTHENTICATION_API_KEY`).
+- Cada empresa cliente ganha uma instância sozinha ao clicar em "Conectar pelo QR code".
+- Tamanho: cada número conectado usa um pouco de memória; comece com 2 a 4 GB de RAM e acompanhe.
+- **Licença:** antes de cobrar, ler a licença da versão escolhida da Evolution API (as recentes têm
+  condições extras para uso comercial).
+- Contrato com o cliente: deixar claro que a conexão por QR code não é oficial e que o número pode
+  ser bloqueado pelo WhatsApp em caso de disparos ou denúncias.
+
+### 2. App da plataforma na Meta (para a opção API oficial em um clique)
+
+- Conta no Meta Business da sua empresa, **verificada** (documentos do CNPJ).
+- App em developers.facebook.com do tipo Empresa, com o produto WhatsApp.
+- Cadastrar-se como **Tech Provider** (parceiro de tecnologia) e passar pela revisão do app com as
+  permissões `whatsapp_business_management` e `whatsapp_business_messaging`. Leva algumas semanas.
+- Criar a configuração do **Cadastro incorporado** (Facebook Login para Empresas) → `META_WA_CONFIG_ID`.
+- Webhook do app: `https://<domínio público do CRM>/api/conversas/whatsapp-oficial`, com o token de
+  verificação igual a `META_WEBHOOK_VERIFY_TOKEN`, assinando o campo `messages`.
+- No `.env` do CRM: `META_APP_ID`, `META_APP_SECRET`, `META_WA_CONFIG_ID`,
+  `META_WEBHOOK_VERIFY_TOKEN` (e, se quiser fixar, `META_GRAPH_VERSION`).
+- Domínio do CRM cadastrado no app (domínios permitidos do login).
+- Cobrança: cada cliente cadastra o próprio cartão na Meta; a plataforma não intermedeia.
+- **Interno / enquanto o app não é aprovado:** dá para ligar pela opção "app próprio" (Avançado),
+  com um app da própria CADDI e um token permanente de usuário do sistema.
+
+### 3. Endereço público
+
+Os dois webhooks chegam pelo domínio público (o mesmo das propostas ou `PUBLIC_BASE_URL`). O painel
+pode continuar restrito, mas `/api/conversas/` precisa ser acessível pela internet.

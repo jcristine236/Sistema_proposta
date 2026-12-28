@@ -291,10 +291,16 @@ volumes: {evolution_instances: {}, evolution_db: {}}
 ```
 
 Publique-a com HTTPS (um bloco `whats.suaempresa.com.br { reverse_proxy 127.0.0.1:8080 }` no Caddy) e
-cadastre em **Configurações → WhatsApp da empresa**: endereço, chave (`AUTHENTICATION_API_KEY`, vai
-para o cofre) e nome da instância. **Conectar** cria a instância, cadastra o webhook
+ponha no `.env` do CRM `EVOLUTION_URL` e `EVOLUTION_APIKEY` (a `AUTHENTICATION_API_KEY`): esse é o
+servidor da plataforma, e os clientes só veem o QR code. (Um cliente com servidor próprio pode
+informá-lo em "Avançado".) **Conectar pelo QR code** cria a instância da empresa, cadastra o webhook
 (`/api/conversas/whatsapp/<token secreto>`, no domínio das propostas ou `PUBLIC_BASE_URL`, que precisa
 ser acessível pela Evolution) e mostra o QR code. Mídias chegam em base64 no webhook (até 16 MB cada).
+
+**API oficial (Meta).** Variáveis `META_APP_ID`, `META_APP_SECRET`, `META_WA_CONFIG_ID` (cadastro
+incorporado) e `META_WEBHOOK_VERIFY_TOKEN`; webhook do app em `/api/conversas/whatsapp-oficial`
+(assinado com a chave secreta do app). Passo a passo e pré-requisitos (verificação da empresa, Tech
+Provider) em `docs/lancamento.md`.
 
 Os webhooks das integrações chegam em `https://<painel>/webhooks/<provedor>`. Se o painel
 estiver restrito ao IP do escritório, use o domínio das propostas

@@ -20,7 +20,8 @@ def _https() -> bool:
     return not settings.DEBUG and not settings.MODO_HTTP
 
 
-def montar_csp(nonce: str, embutivel: bool = False) -> str:
+def montar_csp(nonce: str, embutivel: bool = False, extra: dict | None = None) -> str:
+    """`extra` acrescenta origens a diretivas só na página que pediu (ex.: login da Meta)."""
     partes = [
         "default-src 'self'",
         f"script-src 'self' 'nonce-{nonce}' 'strict-dynamic'",
@@ -35,6 +36,10 @@ def montar_csp(nonce: str, embutivel: bool = False) -> str:
         "form-action 'self'",
         "frame-ancestors *" if embutivel else "frame-ancestors 'none'",
     ]
+    for diretiva, origens in (extra or {}).items():
+        for i, p in enumerate(partes):
+            if p.split(" ", 1)[0] == diretiva:
+                partes[i] = f"{p} {origens}"
     if _https():
         partes.append("upgrade-insecure-requests")
     return "; ".join(partes)
@@ -51,13 +56,15 @@ class CabecalhosMiddleware:
         if path.startswith(FORA):
             return resposta
         embutivel = path.startswith(EMBUTIVEIS)
-        resposta["Content-Security-Policy"] = montar_csp(request.csp_nonce, embutivel)
+        resposta["Content-Security-Policy"] = montar_csp(request.csp_nonce, embutivel,
+                                                         getattr(request, "csp_extra", None))
         resposta["X-Content-Type-Options"] = "nosniff"
         if not embutivel:
             resposta["X-Frame-Options"] = "DENY"
         resposta["Referrer-Policy"] = "strict-origin-when-cross-origin"
         resposta["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
-        resposta["Cross-Origin-Opener-Policy"] = "same-origin"
+        # login em janela (Meta) precisa conversar com a página que abriu a janela
+        resposta["Cross-Origin-Opener-Policy"] = getattr(request, "coop", "same-origin")
         if _https():
             resposta["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if path.startswith("/admin") or path.startswith("/login"):

@@ -92,6 +92,8 @@ def caixa(request):
         "erro": request.session.pop("conversas_erro", ""),
         "wa_ligado": wa_ligado(empresa),
         "rascunho": request.session.pop("conversas_rascunho", ""),
+        **(_contexto_modelos(empresa, atual, wa_ligado(empresa)) if atual and atual.canal == "whatsapp"
+           else {"precisa_modelo": False}),
     })
 
 
@@ -284,6 +286,7 @@ def whatsapp(request):
     voltar = _voltar(dados.get("voltar", ""), "")
     erro = ""
     ligado = wa.ligado(empresa)
+    conversa = wa.conversa_do_numero(empresa, numero) if numero else None
     if request.method == "POST":
         texto = (request.POST.get("texto") or "").strip()[:4000]
         if escolhido is None:
@@ -291,7 +294,10 @@ def whatsapp(request):
         elif ligado:
             try:
                 c = wa.abrir_para(empresa, u, escolhido)
-                wa.enviar(empresa, u, c, texto, correio.ler_uploads(request.FILES.getlist("anexos"), whatsapp=True))
+                if request.POST.get("modelo"):
+                    wa.enviar_modelo(empresa, u, c, request.POST["modelo"], _valores(request))
+                else:
+                    wa.enviar(empresa, u, c, texto, correio.ler_uploads(request.FILES.getlist("anexos"), whatsapp=True))
                 return redirect(f"{correio.link(c)}#fim")
             except (wa.ErroEnvio, correio.ErroEnvio) as e:
                 erro = str(e)
@@ -303,8 +309,38 @@ def whatsapp(request):
         "pessoa": pessoa, "contato": contato, "opcoes": opcoes, "numero": numero, "erro": erro, "voltar": voltar,
         "texto": request.POST.get("texto", "") if request.method == "POST" else "",
         "historico": wa.historico(empresa, numero) if numero else [], "ligado": ligado,
-        "conversa": wa.conversa_do_numero(empresa, numero) if numero else None,
+        "conversa": conversa, **_contexto_modelos(empresa, conversa, ligado),
     })
+
+
+def _valores(request) -> list:
+    return [request.POST.get(f"v{i}", "") for i in range(1, 21) if f"v{i}" in request.POST]
+
+
+def _contexto_modelos(empresa, conversa, ligado) -> dict:
+    """API oficial fora da janela de 24 h: só dá para chamar com um modelo aprovado."""
+    from conversas import whatsapp as wa
+
+    if not (ligado and wa.precisa_modelo(empresa, conversa)):
+        return {"precisa_modelo": False}
+    lista = wa.modelos(empresa)
+    return {"precisa_modelo": True, "modelos": [
+        {**m, "chave": f"{m['nome']}|{m['idioma']}", "qtd": len(m["variaveis"])} for m in lista]}
+
+
+@exige_sessao("conversas", "responder")
+@require_POST
+def whatsapp_modelo(request):
+    from conversas import whatsapp as wa
+
+    c = _conversa(request, request.POST.get("c", ""))
+    if c.canal != "whatsapp":
+        raise Http404
+    try:
+        wa.enviar_modelo(request.empresa, request.usuario, c, request.POST.get("modelo", ""), _valores(request))
+    except wa.ErroEnvio as e:
+        request.session["conversas_erro"] = str(e)
+    return redirect(f"{correio.link(c)}#fim")
 
 
 def wa_ligado(empresa) -> bool:

@@ -11,8 +11,9 @@
     <input type="hidden" name="voltar" value="{{ voltar }}">
     <div class="campo"><label>Para</label><div class="dest-opcoes">{% for o in opcoes %}<label><input type="radio" name="numero" value="{{ o.numero }}"{% if o.numero == numero %} checked{% endif %}> <span><b>{{ o.nome }}</b> <span class="muted">+{{ o.numero }} · {{ o.rotulo }}</span></span></label>{% endfor %}</div></div>
     {% if historico %}<div class="campo"><label>Mensagens já enviadas para este número</label><div class="cx-msgs">{% for m in historico %}<div class="cx-msg saida"><div class="cab"><b>{{ m.autor.nome|default:m.de }}</b><span>{{ m.data|data_hora_br }}</span></div><div class="corpo">{{ m.texto }}</div></div>{% endfor %}</div></div>{% endif %}
+    {% if precisa_modelo %}{% include "conversas/_modelo_wa.html" %}{% else %}
     <div class="campo"><label>Mensagem</label><textarea name="texto" rows="6"{% if not ligado %} required{% endif %} placeholder="Olá! Aqui é ...">{{ texto }}</textarea></div>
-    {% if ligado %}<div class="campo"><label>Anexos</label><input type="file" name="anexos" multiple></div>{% endif %}
+    {% if ligado %}<div class="campo"><label>Anexos</label><input type="file" name="anexos" multiple></div>{% endif %}{% endif %}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">{% if conversa %}<a href="/admin/conversas?c={{ conversa.id }}" class="muted">Abrir a conversa</a>{% else %}<span></span>{% endif %}<button class="btn destaque">{% if ligado %}Enviar{% else %}Abrir no WhatsApp{% endif %}</button></div>
   </form>
   {% else %}<div class="alerta">Este contato não tem celular nem telefone cadastrado. Cadastre o número no perfil antes de chamar.</div>{% endif %}
