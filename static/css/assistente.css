@@ -36,3 +36,26 @@
 .ia-config input[type=number], .ia-config input[name=tom], .ia-config textarea { width: 100%; }
 .ia-dica { font-size: 12.5px; margin-top: 4px; }
 .mini-lista .ia-toque-txt { display: block; font-size: 12.5px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.ia-fontes { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ia-fontes a { background: #efeafe; color: #4c35a8; border-radius: 6px; padding: 2px 7px; text-decoration: none; font-weight: 600; }
+.ia-fontes.sem { font-style: italic; }
+.ia-falta { margin: 8px 0 0; background: #fff6e5; border: 1px solid #f3d9a4; color: #7a4d00; border-radius: 9px; padding: 7px 10px; font-size: 12.5px; }
+.pb-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.pb-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.pb-num { display: flex; flex-direction: column; gap: 2px; }
+.pb-num b { font-size: 24px; }
+.pb-num span { font-size: 12.5px; color: var(--muted); }
+.pb-faltas ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; }
+.pb-faltas li { margin: 3px 0; }
+.pb-busca { margin-left: auto; height: 34px; border: 1.5px solid var(--line); border-radius: 9px; padding: 0 10px; min-width: 220px; }
+.pb-grupo { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; }
+.pb-item { margin-bottom: 10px; }
+.pb-item.inativo { opacity: .6; }
+.pb-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.pb-n { font-family: ui-monospace, monospace; font-size: 12px; background: #efeafe; color: #4c35a8; border-radius: 6px; padding: 2px 7px; font-weight: 700; }
+.pb-res { display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; white-space: nowrap; gap: 2px; }
+.pb-res .muted { font-size: 12px; }
+.pb-txt { margin-top: 8px; font-size: 13.5px; line-height: 1.5; }
+.pb-excluir { margin-top: 10px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; }
+.ia-config select { width: 100%; height: 38px; }
+.pb-resumo .card { margin: 0; }

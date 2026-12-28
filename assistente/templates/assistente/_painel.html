@@ -7,9 +7,11 @@
     {% if s.leitura %}<p class="ia-linha"><b>Leitura:</b> {{ s.leitura }}</p>{% endif %}
     {% if s.proximo_passo %}<p class="ia-linha"><b>Objetivo:</b> {{ s.proximo_passo }}</p>{% endif %}
     <p class="ia-linha ia-quando">Enviar por <b>{% for k, n in ia.nomes_canal.items %}{% if k == s.canal %}{{ n }}{% endif %}{% endfor %}</b>{% if s.enviar_em %} em <b>{{ s.enviar_em|data_hora_br }}</b>{% endif %}{% if s.motivo_horario %} · <span class="muted">{{ s.motivo_horario }}</span>{% endif %}</p>
-    <div class="ia-opcoes">{% for o in s.opcoes %}<div class="ia-opcao">
+    {% if s.sem_material %}<div class="ia-falta">Faltou no playbook: {{ s.sem_material }}{% if s.estrito %} (modo estrito: a IA não improvisou){% endif %}</div>{% endif %}
+    <div class="ia-opcoes">{% for o in s.opcoes_ver %}<div class="ia-opcao">
       <div class="ia-titulo">{{ o.titulo|default:"Opção" }}</div>
       <div class="ia-texto">{{ o.texto|linebreaksbr }}</div>
+      {% if o.materiais %}<div class="ia-fontes">Baseado em: {% for m in o.materiais %}<a href="/admin/assistente/playbook#m{{ m.numero }}" title="{{ m.get_tipo_display }}">nº {{ m.numero }} · {{ m.titulo }}</a>{% endfor %}</div>{% else %}<div class="ia-fontes sem">Sem material do playbook</div>{% endif %}
       {% if ia.pode_usar %}<form method="post" action="/admin/assistente/{{ s.id }}" class="ia-botoes">{% csrf_token %}
         <input type="hidden" name="opcao" value="{{ forloop.counter0 }}"><input type="hidden" name="voltar" value="/admin/conversas?c={{ atual.id }}#ia">
         <button class="btn pequeno" name="acao" value="usar">Usar este texto</button>

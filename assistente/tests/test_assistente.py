@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from agenda.models import Tarefa
 from assistente import ia, servicos
-from assistente.models import ConfigIA, Situacao, Sugestao, UsoIA
+from assistente.models import ConfigIA, Material, Situacao, Sugestao, UsoIA
 from assistente.tarefas import varrer
 from contatos.models import Contato, Pessoa
 from conversas import correio
@@ -25,11 +25,12 @@ RESPOSTA = {
     "leitura": "Lead pediu proposta e sumiu depois do preço.",
     "temperatura": "morno",
     "proximo_passo": "Marcar uma conversa de 15 minutos.",
-    "opcoes": [{"titulo": "Direta", "texto": "Oi Ana, conseguiu ver a proposta?"},
-               {"titulo": "Consultiva", "texto": "Ana, ficou alguma dúvida sobre [valor]?"}],
+    "opcoes": [{"titulo": "Direta", "texto": "Oi Ana, conseguiu ver a proposta?", "fontes": []},
+               {"titulo": "Consultiva", "texto": "Ana, ficou alguma dúvida sobre [valor]?", "fontes": []}],
     "canal": "whatsapp",
     "enviar_em": "",
     "motivo_horario": "Ela costuma responder no fim da manhã.",
+    "sem_material": "",
 }
 
 
@@ -300,3 +301,100 @@ class TelasTest(AssistenteBase):
             servicos.gerar(self.wa, "retomada")
         self.assertIn("Vendemos sistemas para padarias.",
                       fab.return_value.beta.messages.create.call_args.kwargs["messages"][0]["content"])
+
+
+class PlaybookTest(AssistenteBase):
+    def materiais(self):
+        Material.objects.create(empresa=self.caddi, numero=1, tipo="objecao", titulo="Está caro",
+                                quando="lead acha caro", conteudo="Mostrar custo por loja: R$ 300.")
+        Material.objects.create(empresa=self.caddi, numero=2, tipo="regra", titulo="Desconto",
+                                conteudo="Nunca oferecer mais de 10% de desconto.")
+        Material.objects.create(empresa=self.caddi, numero=3, tipo="prova", titulo="Inativo", ativo=False,
+                                conteudo="Case antigo que não vale mais.")
+
+    def test_playbook_vai_para_a_ia_e_fontes_validadas(self):
+        self.materiais()
+        dados = dict(RESPOSTA, sem_material="objeção de prazo de implantação",
+                     opcoes=[{"titulo": "Preço", "texto": "Ana, por loja fica R$ 300.", "fontes": [1, 3, 99]}])
+        c = cliente(falsa_resposta(dados))
+        with mock.patch.object(ia, "_cliente", return_value=c):
+            s = servicos.gerar(self.wa, "retomada")
+        system = c.beta.messages.create.call_args.kwargs["system"]
+        self.assertEqual(len(system), 2)
+        pb = system[1]["text"]
+        self.assertIn("nº 1 · Resposta a objeção · Está caro · quando usar: lead acha caro", pb)
+        self.assertLess(pb.index("nº 2"), pb.index("nº 1"))  # regras primeiro
+        self.assertNotIn("Case antigo", pb)  # desativado não vai
+        self.assertNotIn("MODO ESTRITO", pb)
+        self.assertEqual(s.opcoes[0]["fontes"], [1])  # nº 3 (inativo) e 99 (não existe) caem
+        self.assertEqual(s.sem_material, "objeção de prazo de implantação")
+        self.login()
+        r = self.client.get(f"/admin/conversas?c={self.wa.id}")
+        self.assertContains(r, "Baseado em:")
+        self.assertContains(r, "nº 1 · Está caro")
+        self.assertContains(r, "Faltou no playbook: objeção de prazo de implantação")
+        r = self.client.get("/admin/assistente/playbook")
+        self.assertContains(r, "objeção de prazo de implantação")
+
+    def test_modo_estrito_e_metodo(self):
+        ConfigIA.objects.update_or_create(empresa=self.caddi, defaults={"modo_estrito": True, "metodo": "spin"})
+        c = cliente()
+        with mock.patch.object(ia, "_cliente", return_value=c):
+            s = servicos.gerar(self.wa, "retomada")
+        pb = c.beta.messages.create.call_args.kwargs["system"][1]["text"]
+        self.assertIn("MODO ESTRITO", pb)
+        self.assertIn("SPIN Selling", pb)
+        self.assertIn("(o playbook ainda está vazio)", pb)
+        self.assertTrue(s.estrito)
+
+    def test_cadastro_numera_e_vendedor_so_le(self):
+        self.login()
+        r = self.client.post("/admin/assistente/playbook/novo", {
+            "tipo": "objecao", "titulo": "Vou pensar", "quando": "lead adia", "conteudo": "Perguntar o que falta.",
+            "ativo": "1"})
+        self.assertEqual(r.status_code, 302)
+        self.client.post("/admin/assistente/playbook/novo", {"tipo": "pitch", "titulo": "Pitch", "conteudo": "x",
+                                                             "ativo": "1"})
+        self.assertEqual(sorted(Material.objects.values_list("numero", flat=True)), [1, 2])
+        self.client.post("/admin/assistente/playbook/1", {"tipo": "objecao", "titulo": "Vou pensar (novo)",
+                                                          "conteudo": "Perguntar o que falta."})
+        m = Material.objects.get(numero=1)
+        self.assertEqual(m.titulo, "Vou pensar (novo)")
+        self.assertFalse(m.ativo)
+        self.assertContains(self.client.post("/admin/assistente/playbook/novo", {"titulo": ""}), "Preencha")
+        self.client.post("/admin/assistente/playbook/2", {"acao": "excluir"})
+        self.assertFalse(Material.objects.filter(numero=2).exists())
+        v = self.vendedor()
+        self.client.logout()
+        self.login(email=v.email)
+        self.assertContains(self.client.get("/admin/assistente/playbook"), "Vou pensar (novo)")
+        self.assertNotEqual(self.client.get("/admin/assistente/playbook/novo").status_code, 200)
+        self.assertEqual(Material.objects.count(), 1)
+
+    def test_mede_envio_e_resposta(self):
+        self.materiais()
+        dados = dict(RESPOSTA, opcoes=[{"titulo": "Preço", "texto": "Ana, por loja fica R$ 300.", "fontes": [1]}])
+        with mock.patch.object(ia, "_cliente", return_value=cliente(falsa_resposta(dados))):
+            s = servicos.gerar(self.wa, "retomada")
+        self.login()
+        self.client.post(f"/admin/assistente/{s.id}", {"acao": "usar", "opcao": "0"})
+        s.refresh_from_db()
+        self.assertEqual((s.situacao, s.opcao_usada), (Situacao.USADA, 0))
+        servicos.medir()
+        s.refresh_from_db()
+        self.assertIsNone(s.enviada_em)  # só colocou no rascunho
+        self.msg(self.wa, "saida", "Ana, por loja fica R$ 300.", timezone.now())
+        servicos.medir()
+        s.refresh_from_db()
+        self.assertIsNotNone(s.enviada_em)
+        self.assertIsNone(s.respondeu_em)
+        res = servicos.resultados(self.caddi)
+        self.assertEqual(res["geral"], {"enviadas": 1, "respostas": 0, "taxa": 0})
+        self.msg(self.email, "entrada", "Fechado, pode mandar o contrato.", timezone.now() + timedelta(minutes=5))
+        servicos.medir()
+        s.refresh_from_db()
+        self.assertIsNotNone(s.respondeu_em)  # respondeu por outro canal: conta igual
+        res = servicos.resultados(self.caddi)
+        self.assertEqual(res["materiais"][1], {"enviadas": 1, "respostas": 1, "taxa": 100})
+        self.assertEqual(res["tipos"]["retomada"]["taxa"], 100)
+        self.assertContains(self.client.get("/admin/assistente/playbook"), "100%")

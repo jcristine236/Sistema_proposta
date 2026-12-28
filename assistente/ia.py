@@ -47,6 +47,43 @@ Responda só com o JSON pedido. Os textos de leitura, próximo passo e motivo do
 (uma ou duas frases) e falam com o vendedor."""
 
 
+PLAYBOOK = """# Playbook comercial da empresa
+
+O playbook abaixo é o material aprovado pelo time comercial. Ele vem antes do seu conhecimento geral:
+- Para cada argumento, resposta a objeção, prova, preço ou condição, use o material do playbook que se aplica \
+à situação (veja "quando usar" e a etapa). Adapte ao lead e à conversa, sem mudar o sentido nem os números.
+- Em cada opção, liste em "fontes" os números dos materiais usados (lista vazia se não usou nenhum).
+- Regras do playbook valem sempre: nunca diga o que uma regra proíbe.
+- Se a situação pede algo que o playbook não cobre (uma objeção sem resposta aprovada, um preço não informado), \
+escreva em "sem_material" o que faltou, em poucas palavras, para o gestor completar o playbook.
+{modo}
+{metodo}
+<playbook>
+{materiais}
+</playbook>"""
+
+MODO_ESTRITO = """- MODO ESTRITO: use somente argumentos, provas, preços, condições e frases do playbook. Você pode adaptar \
+saudação, nome, tom e a ligação com o que o lead disse, mas não acrescente argumento próprio. Se nada no playbook \
+cobrir a situação, escreva uma mensagem curta e neutra de próximo passo (confirmar interesse, propor conversa) e \
+explique em "sem_material"."""
+
+MODO_LIVRE = """- Quando o playbook não cobrir a situação, você pode usar boas práticas de vendas consultivas, mas registre \
+em "sem_material" o que faltou."""
+
+METODOS = {
+    "spin": "- Método do time: SPIN Selling. Conduza com perguntas de Situação, Problema, Implicação e Necessidade de "
+            "solução, nessa ordem, conforme o ponto em que a conversa está; prefira uma pergunta a uma afirmação.",
+    "bant": "- Método do time: BANT. Enquanto não estiverem claros orçamento (Budget), quem decide (Authority), a "
+            "necessidade (Need) e o prazo (Timing), a mensagem deve ajudar a descobrir o que falta, uma coisa por vez.",
+}
+NOMES_METODOS = [("", "Nenhum"), ("spin", "SPIN Selling"), ("bant", "BANT")]
+
+
+def bloco_playbook(materiais: str, estrito: bool, metodo: str) -> str:
+    return PLAYBOOK.format(modo=MODO_ESTRITO if estrito else MODO_LIVRE, metodo=METODOS.get(metodo, ""),
+                           materiais=materiais or "(o playbook ainda está vazio)")
+
+
 class ErroIA(Exception):
     """Falha ao gerar a sugestão (sem chave, limite, recusa ou erro da API); a mensagem já é para o usuário."""
 
@@ -66,16 +103,24 @@ def esquema(canais: list[str]) -> dict:
                 "type": "array",
                 "items": {
                     "type": "object",
-                    "properties": {"titulo": {"type": "string"}, "texto": {"type": "string"}},
-                    "required": ["titulo", "texto"],
+                    "properties": {
+                        "titulo": {"type": "string"},
+                        "texto": {"type": "string"},
+                        "fontes": {"type": "array", "items": {"type": "integer"},
+                                   "description": "Números dos materiais do playbook usados nesta opção."},
+                    },
+                    "required": ["titulo", "texto", "fontes"],
                     "additionalProperties": False,
                 },
             },
             "canal": {"type": "string", "enum": canais},
             "enviar_em": {"type": "string", "description": "AAAA-MM-DD HH:MM no horário de Brasília."},
             "motivo_horario": {"type": "string"},
+            "sem_material": {"type": "string",
+                             "description": "O que faltou no playbook para esta situação; vazio se nada faltou."},
         },
-        "required": ["leitura", "temperatura", "proximo_passo", "opcoes", "canal", "enviar_em", "motivo_horario"],
+        "required": ["leitura", "temperatura", "proximo_passo", "opcoes", "canal", "enviar_em", "motivo_horario",
+                     "sem_material"],
         "additionalProperties": False,
     }
 
@@ -86,7 +131,7 @@ def _cliente():
     return anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=2)
 
 
-def gerar(conteudo: str, canais: list[str]) -> tuple[dict, dict]:
+def gerar(conteudo: str, canais: list[str], playbook: str = "") -> tuple[dict, dict]:
     """Manda a situação para o modelo e devolve (resultado, uso). Levanta ErroIA com mensagem amigável."""
     import anthropic
 
@@ -101,7 +146,9 @@ def gerar(conteudo: str, canais: list[str]) -> tuple[dict, dict]:
             thinking={"type": "adaptive"},
             output_config={"effort": settings.IA_ESFORCO,
                            "format": {"type": "json_schema", "schema": esquema(canais)}},
-            system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
+            # Regras fixas e o playbook da empresa mudam pouco: ficam em cache entre as sugestões
+            system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}]
+            + ([{"type": "text", "text": playbook, "cache_control": {"type": "ephemeral"}}] if playbook else []),
             messages=[{"role": "user", "content": conteudo}],
         )
     except anthropic.RateLimitError:

@@ -1,13 +1,17 @@
 """Telas do assistente de IA: lista de sugestões (os "toques"), gerar na hora, usar/lembrar/descartar e a
 configuração da empresa."""
 
+from datetime import timedelta
+
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from assistente import ia, servicos
-from assistente.models import Situacao, Sugestao, Tipo
+from assistente.ia import NOMES_METODOS
+from assistente.models import Material, Situacao, Sugestao, Tipo, TipoMaterial
 from conversas.ouvintes import visiveis
 from nucleo.auth import exige_sessao, pode_agir
 from nucleo.limite import permitir
@@ -46,7 +50,7 @@ def lista(request):
         qs = qs.filter(situacao=Situacao.PENDENTE)
         if ver == "minhas":
             qs = qs.filter(responsavel=u)
-    lista = list(qs[:60])
+    lista = servicos.preparar(list(qs[:60]))
     agora = timezone.now()
     for s in lista:
         s.atrasada = s.situacao == Situacao.PENDENTE and s.enviar_em and s.enviar_em < agora
@@ -57,6 +61,8 @@ def lista(request):
     return render(request, "assistente/lista.html", {
         "lista": lista, "ver": ver, "filtros": FILTROS, "cfg": cfg,
         "usadas": gasto.sugestoes if gasto else 0, "indisponivel": servicos.disponivel(empresa),
+        "resultados": servicos.resultados(empresa), "n_materiais": Material.objects.filter(
+            empresa=empresa, ativo=True).count(),
         "pode_usar": pode_agir(request, "assistente", "usar"),
         "pode_configurar": pode_agir(request, "assistente", "configurar"),
         "erro": request.session.pop("ia_erro", ""), "ok": request.session.pop("ia_ok", ""),
@@ -107,8 +113,7 @@ def acao(request, sid):
     if o == "usar":
         # Leva o texto para a tela de envio: o vendedor revisa e envia (a IA nunca envia sozinha)
         request.session["conversas_rascunho"] = s.opcoes[opcao]["texto"]
-        s.situacao = Situacao.USADA
-        s.save(update_fields=["situacao", "atualizado_em"])
+        servicos.marcar_usada(s, opcao)
         return redirect(servicos.destino_do_texto(s))
     raise Http404
 
@@ -133,6 +138,8 @@ def configurar(request):
         cfg.hora_inicio = numero("hora_inicio", 0, 23, 8)
         cfg.hora_fim = numero("hora_fim", 1, 24, 18)
         cfg.limite_mes = numero("limite_mes", 0, 100000, 300)
+        cfg.modo_estrito = bool(p.get("modo_estrito"))
+        cfg.metodo = p.get("metodo") if p.get("metodo") in dict(NOMES_METODOS) else ""
         cfg.tom = (p.get("tom") or "").strip()[:200]
         cfg.sobre = (p.get("sobre") or "").strip()[:5000]
         if cfg.hora_fim <= cfg.hora_inicio:
@@ -144,5 +151,82 @@ def configurar(request):
     gasto = servicos.uso(empresa)
     return render(request, "assistente/config.html", {
         "cfg": cfg, "erro": erro, "ok": request.session.pop("ia_ok", ""), "uso": gasto,
-        "instalado": ia.configurada(),
+        "instalado": ia.configurada(), "metodos": NOMES_METODOS,
+    })
+
+
+# ---- Playbook comercial ----------------------------------------------------------------------------
+
+def _etapas(empresa) -> list[str]:
+    try:
+        from comercial.models import Etapa
+    except ImportError:
+        return []
+    return sorted(set(Etapa.objects.filter(funil__empresa=empresa).values_list("nome", flat=True)))
+
+
+@exige_sessao("assistente")
+def playbook(request):
+    empresa = request.empresa
+    tipo = request.GET.get("tipo") if request.GET.get("tipo") in dict(TipoMaterial.choices) else ""
+    qs = Material.objects.filter(empresa=empresa)
+    if tipo:
+        qs = qs.filter(tipo=tipo)
+    if request.GET.get("q"):
+        q = request.GET["q"].strip()[:100]
+        qs = qs.filter(Q(titulo__icontains=q) | Q(conteudo__icontains=q) | Q(quando__icontains=q))
+    materiais = list(qs.order_by("-ativo", "tipo", "numero"))
+    res = servicos.resultados(empresa)
+    for m in materiais:
+        m.res = res["materiais"].get(m.numero)
+    grupos = []
+    for k, nome in TipoMaterial.choices:
+        itens = [m for m in materiais if m.tipo == k]
+        if itens:
+            grupos.append((nome, itens))
+    faltas = (Sugestao.objects.filter(empresa=empresa, criado_em__gte=timezone.now() - timedelta(days=30))
+              .exclude(sem_material="").values_list("sem_material", flat=True).order_by("-criado_em")[:8])
+    return render(request, "assistente/playbook.html", {
+        "grupos": grupos, "tipos": TipoMaterial.choices, "tipo": tipo, "q": request.GET.get("q", ""),
+        "total": Material.objects.filter(empresa=empresa).count(), "res": res, "faltas": list(dict.fromkeys(faltas)),
+        "pode_editar": pode_agir(request, "assistente", "configurar"), "cfg": servicos.config(empresa),
+        "ok": request.session.pop("ia_ok", ""),
+    })
+
+
+@exige_sessao("assistente", "configurar")
+def material(request, numero=None):
+    empresa = request.empresa
+    m = None
+    if numero is not None:
+        m = Material.objects.filter(empresa=empresa, numero=numero).first()
+        if m is None:
+            raise Http404
+    erro = ""
+    if request.method == "POST":
+        p = request.POST
+        if m is not None and p.get("acao") == "excluir":
+            m.delete()
+            request.session["ia_ok"] = f"Material nº {numero} excluído."
+            return redirect("/admin/assistente/playbook")
+        dados = {"tipo": p.get("tipo") if p.get("tipo") in dict(TipoMaterial.choices) else TipoMaterial.OBJECAO,
+                 "titulo": (p.get("titulo") or "").strip()[:120], "quando": (p.get("quando") or "").strip()[:300],
+                 "etapa": (p.get("etapa") or "").strip()[:60], "conteudo": (p.get("conteudo") or "").strip()[:8000],
+                 "ativo": bool(p.get("ativo"))}
+        if not dados["titulo"] or not dados["conteudo"]:
+            erro = "Preencha o título e o conteúdo."
+        else:
+            if m is None:
+                m = Material(empresa=empresa, numero=servicos.proximo_numero(empresa), criado_por=request.usuario)
+            for k, v in dados.items():
+                setattr(m, k, v)
+            m.save()
+            request.session["ia_ok"] = f"Material nº {m.numero} salvo."
+            return redirect("/admin/assistente/playbook")
+        v = dados
+    else:
+        v = m or {"tipo": request.GET.get("tipo") or TipoMaterial.OBJECAO, "ativo": True,
+                  "quando": request.GET.get("quando", "")[:300]}
+    return render(request, "assistente/material.html", {
+        "m": m, "v": v, "erro": erro, "tipos": TipoMaterial.choices, "etapas": _etapas(empresa),
     })

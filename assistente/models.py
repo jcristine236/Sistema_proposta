@@ -21,7 +21,43 @@ class ConfigIA(models.Model):
     hora_inicio = models.PositiveSmallIntegerField(default=8)
     hora_fim = models.PositiveSmallIntegerField(default=18)
     limite_mes = models.PositiveIntegerField(default=300)  # sugestões por mês
+    # Modo estrito: a IA só usa argumentos, textos, provas e condições do playbook
+    modo_estrito = models.BooleanField(default=False)
+    metodo = models.CharField(max_length=10, blank=True, default="")  # "", "spin" ou "bant"
     atualizado_em = models.DateTimeField(auto_now=True)
+
+
+class TipoMaterial(models.TextChoices):
+    PITCH = "pitch", "Apresentação / pitch"
+    OBJECAO = "objecao", "Resposta a objeção"
+    PROVA = "prova", "Case / prova"
+    CONDICAO = "condicao", "Preço e condições"
+    FOLLOWUP = "followup", "Modelo de follow-up"
+    ETAPA = "etapa", "Roteiro da etapa"
+    REGRA = "regra", "Regra (o que não dizer)"
+
+
+class Material(models.Model):
+    """Item do playbook comercial: a fonte que a IA segue (e cita) ao sugerir mensagens."""
+    id = models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    numero = models.PositiveIntegerField()  # nº curto que a IA cita e o time reconhece
+    tipo = models.CharField(max_length=10, choices=TipoMaterial.choices, default=TipoMaterial.OBJECAO)
+    titulo = models.CharField(max_length=120)
+    quando = models.CharField(max_length=300, blank=True, default="")  # quando usar (gatilho)
+    etapa = models.CharField(max_length=60, blank=True, default="")  # etapa do funil (vazio = qualquer)
+    conteudo = models.TextField()
+    ativo = models.BooleanField(default=True)
+    criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["tipo", "numero"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "numero"], name="material_numero")]
+
+    def __str__(self):
+        return f"nº {self.numero} · {self.titulo}"
 
 
 class Tipo(models.TextChoices):
@@ -58,6 +94,14 @@ class Sugestao(models.Model):
     # Data da última mensagem que a IA leu: não gera de novo para a mesma situação
     base_em = models.DateTimeField(null=True, blank=True)
     tarefa_id = models.CharField(max_length=32, blank=True, default="")
+    # O que faltou no playbook para esta situação (a IA avisa em vez de improvisar)
+    sem_material = models.CharField(max_length=300, blank=True, default="")
+    estrito = models.BooleanField(default=False)
+    # Medição: qual opção foi usada, quando a mensagem saiu de fato e se o lead respondeu depois
+    opcao_usada = models.SmallIntegerField(null=True, blank=True)
+    usada_em = models.DateTimeField(null=True, blank=True)
+    enviada_em = models.DateTimeField(null=True, blank=True)
+    respondeu_em = models.DateTimeField(null=True, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
 

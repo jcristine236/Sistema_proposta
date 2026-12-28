@@ -15,6 +15,7 @@ def varrer(trabalho=None):
     from nucleo.modulos import ligado
 
     servicos.vencer_superadas()
+    servicos.medir()
     if not ia.configurada():
         return
     for empresa in Empresa.objects.all():

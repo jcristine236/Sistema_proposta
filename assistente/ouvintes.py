@@ -23,6 +23,7 @@ def painel(empresa, conversa, usuario):
         s.situacao = Situacao.VENCIDA
         s.save(update_fields=["situacao", "atualizado_em"])
         s = None
+    servicos.preparar([s])
     return {"sugestao": s, "pode_usar": pode(usuario, "assistente", "usar"),
             "indisponivel": servicos.disponivel(empresa),
             "tipo": "resposta" if conversa.ultima_direcao == "entrada" else "retomada",

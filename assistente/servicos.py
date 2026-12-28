@@ -10,7 +10,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from assistente import ia
-from assistente.models import ConfigIA, Situacao, Sugestao, Tipo, UsoIA
+from assistente.models import ConfigIA, Material, Situacao, Sugestao, Tipo, TipoMaterial, UsoIA
 from conversas import correio
 from conversas.models import Conversa, Direcao, Mensagem
 from nucleo.eventos import consultar
@@ -143,15 +143,19 @@ def canais_do_lead(conversa) -> list[str]:
     return [c for c in canais if c in NOMES_CANAL]
 
 
-def _negocio(conversa) -> str:
+def _negocio_aberto(conversa):
     if not conversa.contato_id:
-        return ""
+        return None
     nid = consultar("comercial.negocio_do_contato", conversa.empresa, padrao=None, contato_id=conversa.contato_id)
     if not nid:
-        return ""
+        return None
     from comercial.models import Negocio
 
-    n = Negocio.objects.filter(id=nid, empresa=conversa.empresa).select_related("etapa").first()
+    return Negocio.objects.filter(id=nid, empresa=conversa.empresa).select_related("etapa").first()
+
+
+def _negocio(conversa) -> str:
+    n = _negocio_aberto(conversa)
     if n is None:
         return ""
     valores = []
@@ -221,6 +225,59 @@ def montar_pedido(conversa, tipo, vendedor, agora=None) -> tuple[str, list[str],
     return "\n".join(linhas), canais, padrao, mensagens
 
 
+# ---- Playbook ------------------------------------------------------------------------------------
+
+LIMITE_PLAYBOOK = 40000  # caracteres do playbook mandados à IA
+
+
+def proximo_numero(empresa) -> int:
+    ultimo = Material.objects.filter(empresa=empresa).order_by("-numero").values_list("numero", flat=True).first()
+    return (ultimo or 0) + 1
+
+
+def texto_playbook(empresa, etapa: str = "") -> tuple[str, set[int]]:
+    """Os materiais ativos em texto para a IA (regras e os da etapa do lead primeiro) e os números enviados."""
+    etapa = (etapa or "").strip().lower()
+    materiais = list(Material.objects.filter(empresa=empresa, ativo=True))
+
+    def ordem(m):
+        da_etapa = not m.etapa or m.etapa.strip().lower() == etapa
+        return (m.tipo != TipoMaterial.REGRA, not da_etapa, m.numero)
+
+    partes, numeros, total = [], set(), 0
+    for m in sorted(materiais, key=ordem):
+        cab = f"[nº {m.numero} · {m.get_tipo_display()} · {m.titulo}"
+        if m.quando:
+            cab += f" · quando usar: {m.quando}"
+        if m.etapa:
+            cab += f" · etapa: {m.etapa}"
+        bloco = f"{cab}]\n{m.conteudo.strip()}"
+        if total + len(bloco) > LIMITE_PLAYBOOK:
+            break
+        partes.append(bloco)
+        numeros.add(m.numero)
+        total += len(bloco)
+    return "\n\n".join(partes), numeros
+
+
+def fontes_de(s: Sugestao) -> dict[int, Material]:
+    nums = {n for o in s.opcoes for n in o.get("fontes", [])}
+    return {m.numero: m for m in Material.objects.filter(empresa=s.empresa, numero__in=nums)} if nums else {}
+
+
+def preparar(sugestoes):
+    """Para as telas: cada opção com os materiais do playbook que a IA citou."""
+    sugestoes = [s for s in sugestoes if s is not None]
+    nums = {n for s in sugestoes for o in s.opcoes for n in o.get("fontes", [])}
+    por_empresa = {}
+    for m in Material.objects.filter(empresa_id__in={s.empresa_id for s in sugestoes}, numero__in=nums):
+        por_empresa[(m.empresa_id, m.numero)] = m
+    for s in sugestoes:
+        s.opcoes_ver = [dict(o, materiais=[por_empresa[(s.empresa_id, n)] for n in o.get("fontes", [])
+                                           if (s.empresa_id, n) in por_empresa]) for o in s.opcoes]
+    return sugestoes
+
+
 # ---- Gerar e acompanhar --------------------------------------------------------------------------
 
 def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
@@ -235,9 +292,16 @@ def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
     pedido, canais, padrao, mensagens = montar_pedido(conversa, tipo, vendedor, agora)
     if not mensagens:
         raise ia.ErroIA("Ainda não há mensagens nesta conversa para a IA ler.")
-    dados, gasto = ia.gerar(pedido, canais)
+    negocio = _negocio_aberto(conversa)
+    materiais, numeros = texto_playbook(empresa, negocio.etapa.nome if negocio else "")
+    playbook = ia.bloco_playbook(materiais, cfg.modo_estrito, cfg.metodo)
+    dados, gasto = ia.gerar(pedido, canais, playbook)
     _contar_uso(empresa, gasto)
-    opcoes = [{"titulo": str(o.get("titulo", ""))[:80], "texto": str(o.get("texto", ""))[:4000]}
+
+    def fontes(o):
+        return sorted({n for n in (o.get("fontes") or []) if isinstance(n, int) and n in numeros})
+
+    opcoes = [{"titulo": str(o.get("titulo", ""))[:80], "texto": str(o.get("texto", ""))[:4000], "fontes": fontes(o)}
               for o in (dados.get("opcoes") or []) if isinstance(o, dict) and str(o.get("texto", "")).strip()][:3]
     if not opcoes:
         raise ia.ErroIA("A IA devolveu uma resposta incompleta. Tente de novo.")
@@ -253,7 +317,8 @@ def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
             enviar_em=_ler_horario(dados.get("enviar_em", ""), cfg, padrao, agora, ja=tipo == Tipo.RESPOSTA),
             motivo_horario=str(dados.get("motivo_horario", ""))[:300],
             dias_sem_resposta=(agora - conversa.ultima_em).days if tipo == Tipo.RETOMADA and conversa.ultima_em else 0,
-            base_em=conversa.ultima_em,
+            base_em=conversa.ultima_em, estrito=cfg.modo_estrito,
+            sem_material=str(dados.get("sem_material") or "")[:300],
         )
 
 
@@ -304,6 +369,59 @@ def destino_do_texto(s: Sugestao) -> str:
     return f"/admin/conversas?c={s.conversa_id}#fim"
 
 
+def marcar_usada(s: Sugestao, opcao: int, situacao=Situacao.USADA):
+    s.situacao, s.opcao_usada, s.usada_em = situacao, opcao, timezone.now()
+    s.save(update_fields=["situacao", "opcao_usada", "usada_em", "tarefa_id", "atualizado_em"])
+
+
+def medir(empresa=None, agora=None):
+    """Mede o resultado das sugestões usadas: a mensagem saiu de fato (uma mensagem nossa ao lead até 3 dias
+    depois de usar) e o lead respondeu (até 7 dias depois do envio)."""
+    agora = agora or timezone.now()
+    qs = Sugestao.objects.filter(usada_em__isnull=False).select_related("conversa")
+    if empresa is not None:
+        qs = qs.filter(empresa=empresa)
+    for s in qs.filter(enviada_em__isnull=True, usada_em__gte=agora - timedelta(days=3)):
+        m = (Mensagem.objects.filter(empresa=s.empresa, conversa__in=conversas_do_lead(s.conversa),
+                                     direcao=Direcao.SAIDA, data__gte=s.usada_em - timedelta(minutes=1),
+                                     data__lte=s.usada_em + timedelta(days=3)).order_by("data").first())
+        if m is not None:
+            s.enviada_em = m.data
+            s.save(update_fields=["enviada_em"])
+    for s in qs.filter(enviada_em__isnull=False, respondeu_em__isnull=True, enviada_em__gte=agora - timedelta(days=8)):
+        m = (Mensagem.objects.filter(empresa=s.empresa, conversa__in=conversas_do_lead(s.conversa),
+                                     direcao=Direcao.ENTRADA, data__gt=s.enviada_em,
+                                     data__lte=s.enviada_em + timedelta(days=7)).order_by("data").first())
+        if m is not None:
+            s.respondeu_em = m.data
+            s.save(update_fields=["respondeu_em"])
+
+
+def resultados(empresa, dias=90) -> dict:
+    """Taxa de resposta das sugestões enviadas, no geral, por tipo e por material do playbook."""
+    desde = timezone.now() - timedelta(days=dias)
+    enviadas = list(Sugestao.objects.filter(empresa=empresa, enviada_em__gte=desde)
+                    .only("opcoes", "opcao_usada", "respondeu_em", "tipo"))
+    por_material, por_tipo = {}, {}
+    for s in enviadas:
+        respondeu = s.respondeu_em is not None
+        t = por_tipo.setdefault(s.tipo, [0, 0])
+        t[0] += 1
+        t[1] += respondeu
+        o = s.opcoes[s.opcao_usada] if s.opcao_usada is not None and 0 <= s.opcao_usada < len(s.opcoes) else {}
+        for n in o.get("fontes", []):
+            m = por_material.setdefault(n, [0, 0])
+            m[0] += 1
+            m[1] += respondeu
+
+    def taxa(par):
+        return {"enviadas": par[0], "respostas": par[1], "taxa": round(100 * par[1] / par[0]) if par[0] else None}
+
+    total = [len(enviadas), sum(1 for s in enviadas if s.respondeu_em)]
+    return {"geral": taxa(total), "tipos": {k: taxa(v) for k, v in por_tipo.items()},
+            "materiais": {k: taxa(v) for k, v in por_material.items()}, "dias": dias}
+
+
 def criar_lembrete(s: Sugestao, opcao: int, usuario) -> str:
     """Cria a tarefa na agenda do vendedor no horário sugerido, com o texto escolhido nas notas."""
     from agenda.models import Tarefa, TipoTarefa
@@ -318,6 +436,6 @@ def criar_lembrete(s: Sugestao, opcao: int, usuario) -> str:
         prazo=s.enviar_em or melhor_horario(config(s.empresa), {}),
         notas=f"{texto}\n\nConversa: /admin/conversas?c={s.conversa_id}"[:5000],
     )
-    s.situacao, s.tarefa_id = Situacao.AGENDADA, t.id
-    s.save(update_fields=["situacao", "tarefa_id", "atualizado_em"])
+    s.tarefa_id = t.id
+    marcar_usada(s, opcao, Situacao.AGENDADA)
     return t.id

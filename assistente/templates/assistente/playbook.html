@@ -1,0 +1,35 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/assistente.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Playbook comercial</h1>
+  <p>O material aprovado do time: é daqui que a IA tira argumentos, respostas a objeções, provas e condições, e cada sugestão mostra em qual item se baseou.{% if cfg.modo_estrito %} <b>Modo estrito ligado:</b> a IA só usa o que está aqui.{% endif %}</p></div>
+  {% if pode_editar %}<a class="btn" href="/admin/assistente/playbook/novo">Novo material</a>{% endif %}</div>
+{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+
+<div class="pb-resumo">
+  <div class="card pb-num"><b>{{ total }}</b><span>materiais</span></div>
+  <div class="card pb-num"><b>{% if res.geral.taxa is not None %}{{ res.geral.taxa }}%{% else %}—{% endif %}</b><span>taxa de resposta das sugestões enviadas ({{ res.geral.enviadas }} nos últimos {{ res.dias }} dias)</span></div>
+  {% for k, t in res.tipos.items %}<div class="card pb-num"><b>{% if t.taxa is not None %}{{ t.taxa }}%{% else %}—{% endif %}</b><span>{% if k == "retomada" %}retomadas{% else %}respostas{% endif %} ({{ t.enviadas }} enviadas)</span></div>{% endfor %}
+</div>
+
+{% if faltas %}<div class="card pb-faltas"><h2>O que a IA sentiu falta (últimos 30 dias)</h2>
+  <p class="muted">Situações em que não havia material aprovado. Cadastrar esses itens deixa as próximas sugestões mais fiéis ao time.</p>
+  <ul>{% for f in faltas %}<li>{{ f }}{% if pode_editar %} · <a href="/admin/assistente/playbook/novo?quando={{ f|urlencode }}">cadastrar</a>{% endif %}</li>{% endfor %}</ul></div>{% endif %}
+
+<form class="ia-filtros" method="get">
+  <a href="?" class="{% if not tipo %}on{% endif %}">Todos</a>
+  {% for k, n in tipos %}<a href="?tipo={{ k }}" class="{% if tipo == k %}on{% endif %}">{{ n }}</a>{% endfor %}
+  <input name="q" value="{{ q }}" placeholder="Buscar no playbook" aria-label="Buscar" class="pb-busca">{% if tipo %}<input type="hidden" name="tipo" value="{{ tipo }}">{% endif %}
+</form>
+
+{% for nome, itens in grupos %}<h2 class="pb-grupo">{{ nome }}</h2>
+  {% for m in itens %}<div class="card pb-item{% if not m.ativo %} inativo{% endif %}" id="m{{ m.numero }}">
+    <div class="pb-cab"><div><span class="pb-n">nº {{ m.numero }}</span> <b>{{ m.titulo }}</b>{% if not m.ativo %} <span class="selo">desativado</span>{% endif %}
+      <div class="muted ia-sub">{% if m.quando %}Quando usar: {{ m.quando }}{% endif %}{% if m.etapa %}{% if m.quando %} · {% endif %}Etapa: {{ m.etapa }}{% endif %}</div></div>
+      <div class="pb-res">{% if m.res %}<b>{{ m.res.taxa }}%</b> de resposta<span class="muted">{{ m.res.enviadas }} envio{{ m.res.enviadas|pluralize }}</span>{% else %}<span class="muted">ainda não usado</span>{% endif %}
+        {% if pode_editar %}<a href="/admin/assistente/playbook/{{ m.numero }}">Editar</a>{% endif %}</div></div>
+    <div class="pb-txt">{{ m.conteudo|linebreaksbr }}</div>
+  </div>{% endfor %}
+{% empty %}<div class="card vazio-ia"><b>{% if q or tipo %}Nada encontrado.{% else %}O playbook está vazio.{% endif %}</b>
+  {% if not q and not tipo %}<p class="muted">Comece pelo que o time mais repete: as 3 objeções mais comuns com a resposta que funciona, o pitch de cada produto, 2 ou 3 cases com números, o que pode ser dito sobre preço e condição, e as regras do que nunca dizer. Sem playbook, a IA usa só boas práticas gerais.</p>{% endif %}</div>{% endfor %}
+{% endblock %}

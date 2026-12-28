@@ -173,6 +173,11 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   lista e no Meu dia ("Toques da IA"); "Usar este texto" leva o rascunho para a tela de envio e "Lembrar no
   horário" cria a tarefa na agenda. A IA nunca envia sozinha. Usa o Claude (Anthropic) com a chave da plataforma
   (`ANTHROPIC_API_KEY`), limite de sugestões por mês por empresa.
+  O **Playbook comercial** (Comercial → Playbook comercial) é a fonte que a IA segue: pitch, respostas a objeções,
+  cases, preços e condições, follow-ups, roteiros por etapa e regras do que não dizer, cada item com um número.
+  Cada opção sugerida mostra em quais itens se baseou, a IA avisa o que faltou no playbook ("O que a IA sentiu
+  falta") e o modo estrito a limita ao material aprovado. Método opcional do time (SPIN ou BANT). O CRM mede se a
+  mensagem sugerida saiu de fato e se o lead respondeu em até 7 dias: taxa de resposta geral, por tipo e por item.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

@@ -9,12 +9,15 @@
 <form method="post" class="card ia-config">{% csrf_token %}
   <label class="check"><input type="checkbox" name="ativo"{% if cfg.ativo %} checked{% endif %}> Assistente ligado para a empresa</label>
   <label class="check"><input type="checkbox" name="sugerir_respostas"{% if cfg.sugerir_respostas %} checked{% endif %}> Quando um lead escrever e ficar sem resposta, já deixar uma resposta pronta</label>
+  <label class="check"><input type="checkbox" name="modo_estrito"{% if cfg.modo_estrito %} checked{% endif %}> Modo estrito: a IA só usa argumentos, provas, preços e condições do <a href="/admin/assistente/playbook">playbook comercial</a></label>
   <div class="ia-grade">
     <div class="campo"><label>Dias sem resposta para avisar</label><input type="number" name="dias_sem_resposta" min="1" max="60" value="{{ cfg.dias_sem_resposta }}"></div>
     <div class="campo"><label>Horário comercial: início</label><input type="number" name="hora_inicio" min="0" max="23" value="{{ cfg.hora_inicio }}"></div>
     <div class="campo"><label>Horário comercial: fim</label><input type="number" name="hora_fim" min="1" max="24" value="{{ cfg.hora_fim }}"></div>
     <div class="campo"><label>Sugestões por mês (limite)</label><input type="number" name="limite_mes" min="0" value="{{ cfg.limite_mes }}"></div>
   </div>
+  <div class="campo"><label>Método de vendas do time</label><select name="metodo">{% for k, n in metodos %}<option value="{{ k }}"{% if cfg.metodo == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <div class="muted ia-dica">SPIN Selling: conduz com perguntas de situação, problema, implicação e necessidade. BANT: ajuda a descobrir orçamento, quem decide, necessidade e prazo, uma coisa por vez.</div></div>
   <div class="campo"><label>Tom de voz</label><input name="tom" maxlength="200" value="{{ cfg.tom }}" placeholder="Ex.: consultivo, próximo e direto"></div>
   <div class="campo"><label>Sobre a empresa e o que vocês vendem</label>
     <textarea name="sobre" rows="8" maxlength="5000" placeholder="Produtos e serviços, diferenciais, para quem é, o que nunca prometer, links úteis (agenda, catálogo)...">{{ cfg.sobre }}</textarea>

@@ -1,0 +1,21 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/assistente.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>{% if m %}Material nº {{ m.numero }}{% else %}Novo material{% endif %}</h1>
+  <p>Escreva como o time realmente fala. A IA adapta ao lead, mas mantém o sentido, os números e as condições.</p></div>
+  <a class="btn claro" href="/admin/assistente/playbook">Voltar ao playbook</a></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+<form method="post" class="card ia-config">{% csrf_token %}
+  <div class="ia-grade">
+    <div class="campo"><label>Tipo</label><select name="tipo">{% for k, n in tipos %}<option value="{{ k }}"{% if v.tipo == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Etapa do funil (opcional)</label><input name="etapa" list="etapas" maxlength="60" value="{{ v.etapa|default:'' }}" placeholder="Qualquer etapa"><datalist id="etapas">{% for e in etapas %}<option value="{{ e }}">{% endfor %}</datalist></div>
+  </div>
+  <div class="campo"><label>Título</label><input name="titulo" required maxlength="120" value="{{ v.titulo|default:'' }}" placeholder="Ex.: Objeção “está caro”"></div>
+  <div class="campo"><label>Quando usar</label><input name="quando" maxlength="300" value="{{ v.quando|default:'' }}" placeholder="Ex.: o lead compara com um concorrente mais barato ou diz que vai pensar no preço"></div>
+  <div class="campo"><label>Conteúdo</label><textarea name="conteudo" required rows="10" maxlength="8000" placeholder="O argumento, a resposta aprovada, o case com números, a condição que pode ser oferecida...">{{ v.conteudo|default:'' }}</textarea>
+    <div class="muted ia-dica">Exemplos de bons conteúdos: “Quando falam em preço, mostramos o custo por loja (R$ 300) e o tempo que o caixa economiza: 2h por dia no case da Padaria X.” · Regra: “Nunca oferecer desconto acima de 10% sem o gerente.”</div></div>
+  <label class="check"><input type="checkbox" name="ativo"{% if v.ativo %} checked{% endif %}> Ativo (a IA pode usar)</label>
+  <div class="pb-botoes"><button class="btn">Salvar</button></div>
+</form>
+{% if m %}<form method="post" class="pb-excluir">{% csrf_token %}<input type="hidden" name="acao" value="excluir"><button class="btn claro pequeno">Excluir este material</button> <span class="muted">Para só tirar de uso, desmarque “Ativo”: o histórico de resultados continua.</span></form>{% endif %}
+{% endblock %}

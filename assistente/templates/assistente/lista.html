@@ -3,11 +3,12 @@
 {% block conteudo %}
 <div class="topo"><div><h1>Sugestões da IA</h1>
   <p>O assistente lê o histórico de cada lead (e-mail, WhatsApp e redes) e avisa quando vale chamar de novo: o que escrever, por onde e quando. Leads sem resposta há {{ cfg.dias_sem_resposta }} dia{{ cfg.dias_sem_resposta|pluralize }} ou mais entram aqui sozinhos.</p></div>
-  {% if pode_configurar %}<a class="btn claro" href="/admin/assistente/config">Configurar</a>{% endif %}</div>
+  <div class="pb-botoes"><a class="btn claro" href="/admin/assistente/playbook">Playbook</a>{% if pode_configurar %}<a class="btn claro" href="/admin/assistente/config">Configurar</a>{% endif %}</div></div>
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
 {% if indisponivel %}<div class="alerta">{{ indisponivel }}</div>{% endif %}
 <div class="ia-filtros">{% for k, n in filtros %}<a href="?ver={{ k }}" class="{% if k == ver %}on{% endif %}">{{ n }}</a>{% endfor %}
-  <span class="muted">{{ usadas }} de {{ cfg.limite_mes }} sugestões usadas neste mês</span></div>
+  <span class="muted">{{ usadas }} de {{ cfg.limite_mes }} sugestões usadas neste mês{% if resultados.geral.enviadas %} · {{ resultados.geral.taxa }}% de resposta nas enviadas{% endif %}</span></div>
+{% if not n_materiais %}<div class="alerta">O playbook comercial está vazio: a IA está usando só boas práticas gerais. <a href="/admin/assistente/playbook">Cadastrar o material do time</a></div>{% endif %}
 
 {% for s in lista %}<div class="card ia-card{% if s.atrasada %} atrasada{% endif %}">
   <div class="ia-card-cab">
@@ -18,9 +19,11 @@
   </div>
   {% if s.leitura %}<p class="ia-linha">{{ s.leitura }}</p>{% endif %}
   {% if s.motivo_horario %}<p class="ia-linha muted">Por que esse horário: {{ s.motivo_horario }}</p>{% endif %}
-  <div class="ia-opcoes">{% for o in s.opcoes %}<div class="ia-opcao">
+  {% if s.sem_material %}<div class="ia-falta">Faltou no playbook: {{ s.sem_material }}</div>{% endif %}
+  <div class="ia-opcoes">{% for o in s.opcoes_ver %}<div class="ia-opcao">
     <div class="ia-titulo">{{ o.titulo|default:"Opção" }}</div>
     <div class="ia-texto">{{ o.texto|linebreaksbr }}</div>
+      {% if o.materiais %}<div class="ia-fontes">Baseado em: {% for m in o.materiais %}<a href="/admin/assistente/playbook#m{{ m.numero }}" title="{{ m.get_tipo_display }}">nº {{ m.numero }} · {{ m.titulo }}</a>{% endfor %}</div>{% else %}<div class="ia-fontes sem">Sem material do playbook</div>{% endif %}
     {% if pode_usar and s.situacao == "pendente" %}<form method="post" action="/admin/assistente/{{ s.id }}" class="ia-botoes">{% csrf_token %}
       <input type="hidden" name="opcao" value="{{ forloop.counter0 }}"><input type="hidden" name="voltar" value="/admin/assistente?ver={{ ver }}">
       <button class="btn pequeno" name="acao" value="usar">Usar este texto</button>
