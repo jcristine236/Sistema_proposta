@@ -1,0 +1,13 @@
+{% load portal %}
+<div class="d-flex justify-content-end gap-2 mb-2">
+  {% if perms.estoque.add_chave %}<a href="{% url 'estoque:compra' %}?cliente={{ cliente.pk }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Cadastrar licenças</a>{% endif %}
+</div>
+{% include "estoque/parciais/filtros_chaves.html" with sem_cliente=True %}
+<div class="cartao mb-3">{% include "estoque/parciais/tabela_chaves.html" with sem_cliente=True %}</div>
+{% if de_outros %}
+<div class="cartao"><div class="cab"><i class="bi bi-info-circle text-2"></i><h2>Ativas nos dispositivos deste cliente, mas de outro dono</h2></div>
+  <table class="tabela"><tbody>{% for a in de_outros %}<tr data-href="{{ a.chave.get_absolute_url }}">
+    <td><a href="{{ a.chave.get_absolute_url }}" class="prod">{{ a.chave.produto }}</a> <span class="serie ms-1">{{ a.chave.chave_curta }}</span></td>
+    <td>em <a href="{{ a.dispositivo.get_absolute_url }}">{{ a.dispositivo.nome }}</a></td><td>dono: {{ a.chave.cliente }}</td></tr>{% endfor %}</tbody></table>
+</div>
+{% endif %}

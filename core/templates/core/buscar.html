@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}
+{% block titulo %}Busca{% endblock %}
+{% block h1 %}Busca{% endblock %}
+{% block sub %}{% if q %}{{ total }} resultado{{ total|pluralize }} para “{{ q }}”{% else %}Digite ao menos 2 caracteres{% endif %}{% endblock %}
+{% block conteudo %}
+<form class="cartao mb-3"><div class="corpo"><div class="input-group"><span class="input-group-text"><i class="bi bi-search"></i></span>
+  <input class="form-control" name="q" value="{{ q }}" placeholder="Cliente, produto, nº de série, hostname, domínio…" autofocus>
+  <button class="btn btn-primary">Buscar</button></div></div></form>
+{% for grupo, itens in grupos.items %}
+<div class="cartao mb-3"><div class="cab"><h2>{{ grupo }}</h2><span class="extra small text-2">{{ itens|length }}</span></div>
+  {% for r in itens %}<a class="resultado" href="{{ r.url }}"><span class="avatar"><i class="bi {{ r.icone }}"></i></span>
+    <span class="min-w-0"><div class="fw-medium text-truncate">{{ r.titulo }}</div><div class="small text-2 text-truncate">{{ r.subtitulo }}</div></span></a>{% endfor %}
+</div>
+{% empty %}{% if q %}<div class="cartao"><div class="vazio"><i class="bi bi-search"></i>Nada encontrado.</div></div>{% endif %}
+{% endfor %}
+{% endblock %}

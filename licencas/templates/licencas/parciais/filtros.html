@@ -1,0 +1,33 @@
+{% load portal %}
+<div class="pilulas mb-3">
+  <a class="pilula {% if not f.situacao %}ativa{% endif %}" href="{% qs_troca situacao='' %}"><i class="bi bi-collection"></i> Ativos</a>
+  <a class="pilula {% if f.situacao == 'pendentes' %}ativa{% endif %}" href="{% qs_troca situacao='pendentes' %}"><i class="bi bi-bell cor-serious"></i> A renovar (vencidos + 30 dias)</a>
+  {% for val, rot in situacoes %}
+  <a class="pilula {% if f.situacao == val %}ativa{% endif %}" href="{% qs_troca situacao=val %}"><i class="bi {% if val == 'vencida' %}bi-x-octagon-fill cor-critical{% elif val == 'critico' %}bi-exclamation-triangle-fill cor-serious{% elif val == 'atencao' %}bi-clock-fill cor-warning{% elif val == 'ok' %}bi-check-circle-fill cor-good{% elif val == 'sem_data' %}bi-question-circle cor-neutral{% else %}bi-pause-circle cor-neutral{% endif %}"></i> {{ rot }}</a>
+  {% endfor %}
+  <a class="pilula {% if f.situacao == 'todas' %}ativa{% endif %}" href="{% qs_troca situacao='todas' %}">Todos</a>
+</div>
+<div class="cartao mb-3"><div class="corpo">
+<form method="get" class="filtros">
+  {% if aba_atual %}<input type="hidden" name="aba" value="{{ aba_atual }}">{% endif %}
+  {% if f.situacao %}<input type="hidden" name="situacao" value="{{ f.situacao }}">{% endif %}
+  {% if f.mes %}<input type="hidden" name="mes" value="{{ f.mes }}">{% endif %}
+  <div class="busca"><label class="form-label">Buscar</label>
+    <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input class="form-control" name="q" value="{{ f.q }}" placeholder="Item, nº de série, fornecedor{% if not sem_cliente %}, cliente{% endif %}…"></div></div>
+  {% if not sem_cliente %}<div><label class="form-label">Cliente</label>
+    <select name="cliente" class="form-select form-select-sm select-largo" onchange="this.form.submit()"><option value="">Todos os clientes</option>
+      {% for c in clientes %}<option value="{{ c.id }}" {% if f.cliente == c.id|stringformat:'s' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>{% endif %}
+  <div><label class="form-label">Categoria</label>
+    <select name="tipo" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">Todas</option>
+      {% for t in tipos %}<option value="{{ t.id }}" {% if f.tipo == t.id|stringformat:'s' %}selected{% endif %}>{{ t.nome }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Vence de</label><input type="date" name="de" value="{{ f.de }}" class="form-control form-control-sm"></div>
+  <div><label class="form-label">até</label><input type="date" name="ate" value="{{ f.ate }}" class="form-control form-control-sm"></div>
+  <div><label class="form-label">Ordenar por</label>
+    <select name="ordem" class="form-select form-select-sm" onchange="this.form.submit()">
+      {% for k, rot in ordenacoes %}<option value="{{ k }}" {% if ordem == k %}selected{% endif %}>{{ rot }}</option>{% endfor %}</select></div>
+  <div class="d-flex gap-2"><button class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+    <a href="?{% if aba_atual %}aba={{ aba_atual }}{% endif %}" class="btn btn-outline-secondary btn-sm">Limpar</a></div>
+</form>
+{% if f.mes %}<div class="mt-2 small">Vencimentos de <b>{{ f.mes }}</b> · <a href="{% qs_troca mes='' %}">remover filtro</a></div>{% endif %}
+</div></div>

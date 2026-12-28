@@ -1,0 +1,45 @@
+{% load portal %}
+{% if cartoes %}
+<div class="row g-3 mb-3">
+  {% for k in cartoes %}<div class="col-6 col-md-4 col-xl">{% kpi k.rotulo k.valor k.classe k.icone k.detalhe k.url %}</div>{% endfor %}
+</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="cartao mb-3"><div class="cab"><i class="bi bi-person-vcard text-2"></i><h2>Dados do cliente</h2></div><div class="corpo">
+      <div class="dl-grid dl-2">
+        <div><div class="k">CNPJ / CPF</div><div class="v">{{ cliente.documento|default:"—" }}</div></div>
+        <div><div class="k">Código</div><div class="v">{{ cliente.codigo|default:"—" }}</div></div>
+        <div><div class="k">Contato principal</div><div class="v">{{ cliente.contato|default:"—" }}</div></div>
+        <div><div class="k">Telefone</div><div class="v">{{ cliente.telefone|default:"—" }}</div></div>
+        <div><div class="k">E-mail</div><div class="v">{% if cliente.email %}<a href="mailto:{{ cliente.email }}">{{ cliente.email }}</a>{% else %}—{% endif %}</div></div>
+        <div><div class="k">Cadastrado em</div><div class="v">{{ cliente.criado_em|date:"d/m/Y" }}</div></div>
+      </div>
+      {% if cliente.observacoes %}<div class="small mt-3 pre">{{ cliente.observacoes }}</div>{% endif %}
+    </div></div>
+    <div class="cartao mb-3">
+      <div class="cab"><i class="bi bi-people text-2"></i><h2>Contatos</h2>
+        {% if perms.cadastros.add_contato %}<a class="extra" href="{% url 'cadastros:contato_novo' cliente.pk %}">+ Contato</a>{% endif %}</div>
+      <ul class="lista-venc lista-contatos">
+        {% for ct in contatos %}
+        <li class="d-flex align-items-center">
+          <div class="d-flex gap-2 align-items-center flex-grow-1 min-w-0 px-3 py-2">
+            <span class="avatar"><i class="bi bi-person"></i></span>
+            <div class="min-w-0"><div class="fw-medium">{{ ct.nome }}{% if ct.principal %} <span class="sit sit-em_uso ms-1"><i class="bi bi-star-fill"></i> Principal</span>{% endif %}</div>
+              <div class="small text-2 text-truncate">{{ ct.cargo }}{% if ct.cargo and ct.email %} · {% endif %}{% if ct.email %}<a href="mailto:{{ ct.email }}">{{ ct.email }}</a>{% endif %}{% if ct.telefone %} · {{ ct.telefone }}{% endif %}</div></div>
+          </div>
+          <div class="pe-3 d-flex gap-1">
+            {% if perms.cadastros.change_contato %}<a href="{% url 'cadastros:contato_editar' ct.pk %}" class="btn btn-link btn-sm text-2 p-0" title="Editar"><i class="bi bi-pencil"></i></a>{% endif %}
+            {% if perms.cadastros.delete_contato %}<form method="post" action="{% url 'cadastros:contato_excluir' ct.pk %}" data-confirmar="Remover o contato {{ ct.nome }}?" data-perigo data-botao="Remover">{% csrf_token %}<button class="btn btn-link btn-sm text-2 p-0" title="Remover"><i class="bi bi-x-lg"></i></button></form>{% endif %}
+          </div>
+        </li>
+        {% empty %}<li class="vazio py-3"><i class="bi bi-people"></i>Nenhum contato cadastrado.</li>{% endfor %}
+      </ul>
+    </div>
+    {% if perms.cadastros.delete_cliente %}
+    <form method="post" action="{% url 'cadastros:cliente_excluir' cliente.pk %}" data-confirmar="Excluir o cliente {{ cliente }}? Só é possível se ele não tiver vencimentos, licenças nem dispositivos." data-perigo data-botao="Excluir">{% csrf_token %}
+      <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Excluir cliente</button></form>
+    {% endif %}
+  </div>
+  <div class="col-lg-7">{% anexos cliente %}</div>
+</div>

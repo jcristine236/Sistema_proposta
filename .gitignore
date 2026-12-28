@@ -5,6 +5,7 @@ __pycache__/
 data/*.sqlite3
 data/*.sqlite3-*
 data/emails/
-data/*.log
+data/anexos/
 data/backup/
+data/*.log
 staticfiles/

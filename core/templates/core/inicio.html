@@ -1,0 +1,15 @@
+{% extends "core/base.html" %}
+{% block titulo %}Início{% endblock %}
+{% block h1 %}Olá, {{ user.first_name|default:user.username }}{% endblock %}
+{% block sub %}{% now "l, d \d\e F \d\e Y" as d %}{{ d|capfirst }}{% endblock %}
+{% block conteudo %}
+{% if ultimo_envio and ultimo_envio.status == 'falha' %}
+<div class="alerta-portal critico"><i class="bi bi-envelope-x"></i>
+  <div class="flex-grow-1"><b>O último envio de avisos por e-mail falhou</b> ({{ ultimo_envio.data|date:"d/m/Y H:i" }}).
+  <div class="small text-2">{{ ultimo_envio.erro|truncatechars:160 }}</div></div>
+  {% if perms.core.gerenciar_portal %}<a href="{% url 'core:notificacoes' %}" class="btn btn-sm btn-outline-danger">Verificar</a>{% endif %}
+</div>
+{% endif %}
+{% for template, ctx in blocos %}{% include template with b=ctx %}{% endfor %}
+{% endblock %}
+{% block scripts %}{% for template, ctx in blocos %}{% if ctx.script %}{% include ctx.script with b=ctx %}{% endif %}{% endfor %}{% endblock %}

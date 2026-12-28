@@ -1,4 +1,4 @@
-"""Configurações do Sistema de Licenças (Django).
+"""Configurações do Portal CADDI (Django).
 
 Tudo que muda entre máquinas fica no arquivo .env (veja .env.example).
 """
@@ -22,6 +22,8 @@ def env_lista(nome, padrao=""):
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-inseguro-troque-no-env")
 DEBUG = env_bool("DEBUG", False)
 ALLOWED_HOSTS = env_lista("ALLOWED_HOSTS", "localhost,127.0.0.1")
+if not DEBUG and SECRET_KEY.startswith("dev-inseguro"):
+    raise RuntimeError("Defina SECRET_KEY no arquivo .env (o instalar.bat gera uma automaticamente).")
 CSRF_TRUSTED_ORIGINS = env_lista("CSRF_TRUSTED_ORIGINS", "")
 
 INSTALLED_APPS = [
@@ -32,6 +34,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
+    "core",
+    "cadastros",
     "licencas",
     "estoque",
 ]
@@ -59,7 +63,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "licencas.context_processors.menu",
+                "core.context_processors.portal",
             ],
         },
     },
@@ -67,12 +71,24 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
+if os.getenv("DB_TIPO", "sqlite").lower() == "postgres":
+    # Requer: pip install "psycopg[binary]"
+    DATABASES = {"default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.getenv("DB_NOME", "portal"),
+        "USER": os.getenv("DB_USUARIO", "portal"),
+        "PASSWORD": os.getenv("DB_SENHA", ""),
+        "HOST": os.getenv("DB_HOST", "localhost"),
+        "PORT": os.getenv("DB_PORTA", "5432"),
+    }}
+else:
+    DATABASES = {"default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / os.getenv("DB_ARQUIVO", "data/licencas.sqlite3"),
-    }
-}
+        "OPTIONS": {"timeout": 20},
+    }}
+
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
@@ -88,6 +104,12 @@ USE_THOUSAND_SEPARATOR = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Anexos: guardados em data/anexos e servidos só para usuários com permissão (nunca públicos)
+MEDIA_ROOT = BASE_DIR / "data" / "anexos"
+MEDIA_URL = "/arquivos/"
+ANEXO_TAMANHO_MAX_MB = int(os.getenv("ANEXO_TAMANHO_MAX_MB", "20"))
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
@@ -96,7 +118,7 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "dashboard"
+LOGIN_REDIRECT_URL = "core:inicio"
 LOGOUT_REDIRECT_URL = "login"
 
 # --- E-mail (Microsoft 365 / SMTP) ---
@@ -113,6 +135,15 @@ DEFAULT_FROM_EMAIL = os.getenv("EMAIL_REMETENTE", EMAIL_HOST_USER or "licencas@l
 LICENCAS_NOTIFICAR_PARA = env_lista("NOTIFICAR_PARA")
 LICENCAS_MARCOS_DIAS = sorted({int(x) for x in env_lista("MARCOS_DIAS", "30,15,7,3,0")}, reverse=True)
 LICENCAS_APP_URL = os.getenv("APP_URL", "http://localhost:8000").rstrip("/")
+
+# --- Segurança ---
+SESSION_COOKIE_AGE = 60 * 60 * 12          # sessão expira após 12h
+SESSION_COOKIE_HTTPONLY = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "SAMEORIGIN"
+if env_bool("HTTPS", False):                # ligue quando houver IIS/Caddy com certificado na frente
+    SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 LOGGING = {
     "version": 1,

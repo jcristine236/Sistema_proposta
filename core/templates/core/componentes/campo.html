@@ -1,0 +1,12 @@
+{% if campo.widget_type == 'checkbox' %}
+<div class="form-check mt-md-4">{{ campo }}<label class="form-check-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+  {% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}</div>
+{% elif campo.widget_type == 'radioselect' %}
+<label class="form-label">{{ campo.label }}</label>
+<div class="opcoes-radio">{% for r in campo %}<div class="form-check">{{ r.tag }}<label class="form-check-label" for="{{ r.id_for_label }}">{{ r.choice_label }}</label></div>{% endfor %}</div>
+{% else %}
+<label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+{{ campo }}
+{% if campo.help_text %}<div class="form-text">{{ campo.help_text }}</div>{% endif %}
+{% endif %}
+{% for e in campo.errors %}<div class="text-danger small mt-1">{{ e }}</div>{% endfor %}

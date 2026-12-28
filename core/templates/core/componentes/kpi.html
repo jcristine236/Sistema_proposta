@@ -1,0 +1,4 @@
+{% if url %}<a href="{{ url }}" class="cartao kpi k-{{ classe }}">{% else %}<div class="cartao kpi k-{{ classe }}">{% endif %}
+  <span class="barra"></span>{% if icone %}<span class="ic"><i class="bi {{ icone }}"></i></span>{% endif %}
+  <div class="rot">{{ rotulo }}</div><div class="valor">{{ valor }}</div>{% if detalhe %}<div class="det">{{ detalhe }}</div>{% endif %}
+{% if url %}</a>{% else %}</div>{% endif %}

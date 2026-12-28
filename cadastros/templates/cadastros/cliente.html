@@ -1,0 +1,17 @@
+{% extends "core/base.html" %}{% load portal %}
+{% block titulo %}{{ cliente }}{% endblock %}
+{% block trilha %}<a href="{% url 'cadastros:clientes' %}">Clientes</a>{% endblock %}
+{% block h1 %}{{ cliente }}{% endblock %}
+{% block sub %}{% if cliente.codigo %}#{{ cliente.codigo }} · {% endif %}{% if cliente.documento %}{{ cliente.documento }} · {% endif %}{% if cliente.ativo %}cliente ativo{% else %}cliente inativo{% endif %}{% endblock %}
+{% block acoes %}
+{% if perms.cadastros.change_cliente %}<a href="{% url 'cadastros:cliente_editar' cliente.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>{% endif %}
+{% endblock %}
+{% block conteudo %}
+<nav class="abas" aria-label="Seções do cliente">
+  {% for a in abas %}
+  <a href="?aba={{ a.chave }}" class="{% if a.chave == aba_atual %}ativa{% endif %}"><i class="bi {{ a.icone }}"></i> {{ a.rotulo }}{% if a.n is not None %} <span class="n">{{ a.n }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+{% include aba.template %}
+{% endblock %}
+{% block scripts %}{% if aba_script %}{% include aba_script %}{% endif %}{% endblock %}

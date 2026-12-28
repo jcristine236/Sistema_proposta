@@ -1,0 +1,42 @@
+{% load static %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+{{ b.grafico|json_script:"dadosMeses" }}
+<script>
+(function () {
+  var dados = JSON.parse(document.getElementById("dadosMeses").textContent);
+  var url = "{% url 'licencas:lista' %}";
+  var tb = document.getElementById("tMeses");
+  dados.labels.forEach(function (l, i) {
+    var tr = document.createElement("tr"), a = document.createElement("a");
+    a.href = url + "?situacao=todas&mes=" + dados.params[i]; a.textContent = l;
+    var td1 = document.createElement("td"); td1.appendChild(a);
+    var td2 = document.createElement("td"); td2.className = "text-end"; td2.textContent = dados.valores[i];
+    tr.appendChild(td1); tr.appendChild(td2); tb.appendChild(tr);
+  });
+  var chart;
+  function cor(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+  function desenhar() {
+    if (chart) chart.destroy();
+    var serie = cor("--app-primary"), txt = cor("--app-text-2"), grade = cor("--app-grid"), sup = cor("--app-surface");
+    chart = new Chart(document.getElementById("gMeses"), {
+      type: "bar",
+      data: { labels: dados.labels, datasets: [{ label: "Vencimentos", data: dados.valores, backgroundColor: serie,
+        hoverBackgroundColor: serie, borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom",
+        maxBarThickness: 34, borderColor: sup, borderWidth: { left: 1, right: 1 } }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+        plugins: { legend: { display: false },
+          tooltip: { displayColors: false, callbacks: { title: function (i) { return dados.labels[i[0].dataIndex]; },
+            label: function (i) { var v = i.parsed.y; return v + (v === 1 ? " vencimento" : " vencimentos"); },
+            footer: function () { return "Clique para ver"; } } } },
+        scales: { x: { grid: { display: false }, ticks: { color: txt }, border: { color: grade } },
+                  y: { beginAtZero: true, ticks: { precision: 0, color: txt }, grid: { color: grade }, border: { display: false } } },
+        onHover: function (e, el) { e.native.target.style.cursor = el.length ? "pointer" : "default"; },
+        onClick: function (e, el) { if (el.length) location.href = url + "?situacao=todas&mes=" + dados.params[el[0].index]; }
+      }
+    });
+  }
+  desenhar();
+  document.addEventListener("tema-mudou", desenhar);
+})();
+</script>

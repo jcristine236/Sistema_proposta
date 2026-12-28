@@ -1,0 +1,25 @@
+{% load portal %}
+<div class="pilulas mb-3">
+  <a class="pilula {% if not f.situacao %}ativa{% endif %}" href="{% qs_troca situacao='' %}"><i class="bi bi-collection"></i> Todas</a>
+  {% for val, rot in situacoes %}
+  <a class="pilula {% if f.situacao == val %}ativa{% endif %}" href="{% qs_troca situacao=val %}"><i class="bi {% if val == 'disponivel' %}bi-box-seam cor-good{% elif val == 'em_uso' %}bi-pc-display cor-primary{% elif val == 'vencida' %}bi-calendar-x cor-serious{% else %}bi-slash-circle cor-critical{% endif %}"></i> {{ rot }}</a>
+  {% endfor %}
+</div>
+<div class="cartao mb-3"><div class="corpo">
+<form method="get" class="filtros">
+  {% if aba_atual %}<input type="hidden" name="aba" value="{{ aba_atual }}">{% endif %}
+  {% if f.situacao %}<input type="hidden" name="situacao" value="{{ f.situacao }}">{% endif %}
+  <div class="busca"><label class="form-label">Buscar</label>
+    <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+    <input class="form-control" name="q" value="{{ f.q }}" placeholder="Chave, produto, nota fiscal, dispositivo…"></div></div>
+  {% if not sem_cliente %}<div><label class="form-label">Cliente (dono)</label><select name="cliente" class="form-select form-select-sm select-largo" onchange="this.form.submit()">
+    <option value="">Todos</option>{% for c in clientes %}<option value="{{ c.pk }}" {% if f.cliente == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.nome }}</option>{% endfor %}</select></div>{% endif %}
+  <div><label class="form-label">Produto</label><select name="produto" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Todos</option>{% for p in produtos %}<option value="{{ p.pk }}" {% if f.produto == p.pk|stringformat:'s' %}selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Modalidade</label><select name="modalidade" class="form-select form-select-sm" onchange="this.form.submit()">
+    <option value="">Todas</option>{% for v, r in modalidades %}<option value="{{ v }}" {% if f.modalidade == v %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Ordenar por</label><select name="ordem" class="form-select form-select-sm" onchange="this.form.submit()">
+    {% for k, r in ordens %}<option value="{{ k }}" {% if ordem == k %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  <div class="d-flex gap-2"><button class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+    <a href="?{% if aba_atual %}aba={{ aba_atual }}{% endif %}" class="btn btn-outline-secondary btn-sm">Limpar</a></div>
+</form></div></div>

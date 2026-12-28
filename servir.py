@@ -1,4 +1,4 @@
-"""Servidor de produção (Waitress) — funciona no Windows.
+"""Servidor de produção do Portal CADDI (Waitress) — funciona no Windows.
 
     python servir.py            # usa HOST/PORTA do .env (padrão 0.0.0.0:8000)
 """
@@ -18,5 +18,5 @@ application = get_wsgi_application()
 if __name__ == "__main__":
     host = os.getenv("HOST", "0.0.0.0")
     porta = int(os.getenv("PORTA", "8000"))
-    print(f"Sistema de Licenças no ar em http://{'localhost' if host == '0.0.0.0' else host}:{porta}  (Ctrl+C para parar)")
+    print(f"Portal CADDI no ar em http://{'localhost' if host == '0.0.0.0' else host}:{porta}  (Ctrl+C para parar)")
     serve(application, host=host, port=porta, threads=8)

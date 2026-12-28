@@ -1,0 +1,86 @@
+{% load static %}<!doctype html>
+<html lang="pt-br" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Portal{% endblock %} · Portal CADDI</title>
+<script>
+  (function () {
+    var t = null; try { t = localStorage.getItem("tema"); } catch (e) {}
+    if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-bs-theme", t);
+  })();
+</script>
+<link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+<link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+<link rel="stylesheet" href="{% static 'core/portal.css' %}">
+{% block head %}{% endblock %}
+</head>
+<body>
+{% block corpo %}
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <a href="{% url 'core:inicio' %}" class="marca">
+      <span class="logo"><i class="bi bi-grid-3x3-gap-fill"></i></span>
+      <span>Portal CADDI<small>gestão interna</small></span>
+    </a>
+    <nav>
+      {% for s in menu_secoes %}
+        {% if s.rotulo %}<div class="rotulo">{{ s.rotulo }}</div>{% endif %}
+        {% for i in s.itens %}
+        <a href="{% url i.url %}" class="{% if i.ativo %}ativo{% endif %}"><i class="bi {{ i.icone }}"></i> {{ i.rotulo }}{% if i.contador %}<span class="contador" title="Vencidos ou a vencer em 30 dias">{{ i.contador }}</span>{% endif %}</a>
+        {% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="rodape">
+      <div class="dropdown dropup">
+        <a href="#" class="d-flex align-items-center gap-2" data-bs-toggle="dropdown">
+          <i class="bi bi-person-circle"></i><span class="text-truncate">{{ user.get_full_name|default:user.username }}</span><i class="bi bi-chevron-up ms-auto small"></i></a>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{% url 'admin:password_change' %}"><i class="bi bi-key me-2"></i>Alterar minha senha</a></li>
+          <li><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="dropdown-item"><i class="bi bi-box-arrow-right me-2"></i>Sair</button></form></li>
+        </ul>
+      </div>
+    </div>
+    <div class="rodape-versao">versão {{ versao }}</div>
+  </aside>
+
+  <div class="conteudo">
+    <header class="topo">
+      <button class="btn btn-outline-secondary btn-sm btn-menu" id="btnMenu" aria-label="Menu"><i class="bi bi-list"></i></button>
+      <div class="min-w-0">
+        <div class="trilha">{% block trilha %}{% endblock %}</div>
+        <h1 class="text-truncate">{% block h1 %}{% endblock %}</h1>
+        <div class="sub">{% block sub %}{% endblock %}</div>
+      </div>
+      <div class="acoes">
+        {% block acoes %}{% endblock %}
+        <form action="{% url 'core:buscar' %}" class="busca-global" role="search">
+          <div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input class="form-control" id="buscaGlobal" name="q" placeholder="Buscar… ( / )" value="{{ request.GET.q|default:'' }}" aria-label="Busca global"></div>
+        </form>
+        <button class="btn btn-outline-secondary btn-sm" id="btnTema" title="Tema claro/escuro"><i class="bi bi-moon-stars"></i></button>
+      </div>
+    </header>
+    <main class="pagina">
+      {% for m in messages %}
+      <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+        <i class="bi {% if m.tags == 'error' %}bi-x-circle-fill{% elif m.tags == 'info' %}bi-info-circle-fill{% else %}bi-check-circle-fill{% endif %}"></i> {{ m }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+      </div>
+      {% endfor %}
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<div class="modal fade" id="modalConfirmar" tabindex="-1" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-body p-4"><div class="d-flex gap-3"><i class="bi bi-question-circle fs-3 text-2"></i><div class="texto pt-1"></div></div></div>
+  <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button><button type="button" class="btn btn-primary confirmar">Confirmar</button></div>
+</div></div></div>
+{% endblock %}
+<script src="{% static 'vendor/bootstrap/bootstrap.bundle.min.js' %}"></script>
+<script src="{% static 'core/portal.js' %}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

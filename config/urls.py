@@ -2,15 +2,23 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
-admin.site.site_header = "Licenças CADDI — Usuários"
-admin.site.site_title = "Licenças CADDI"
+from core.views import LoginView
+
+admin.site.site_header = "Portal CADDI — Usuários"
+admin.site.site_title = "Portal CADDI"
 admin.site.index_title = "Usuários e permissões"
 admin.site.site_url = "/"
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path("entrar/", auth_views.LoginView.as_view(template_name="licencas/login.html"), name="login"),
+    path("entrar/", LoginView.as_view(), name="login"),
     path("sair/", auth_views.LogoutView.as_view(), name="logout"),
-    path("caddi/", include("estoque.urls")),
-    path("", include("licencas.urls")),
+    path("", include("core.urls")),
+    path("", include("cadastros.urls")),
+    path("vencimentos/", include("licencas.urls")),
+    path("licencas/", include("estoque.urls")),
 ]
+
+handler403 = "core.views.erro_403"
+handler404 = "core.views.erro_404"
+handler500 = "core.views.erro_500"

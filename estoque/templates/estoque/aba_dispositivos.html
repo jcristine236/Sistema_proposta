@@ -1,0 +1,5 @@
+{% load portal %}
+<div class="d-flex justify-content-end gap-2 mb-2">
+  {% if perms.estoque.add_dispositivo %}<a href="{% url 'estoque:dispositivo_novo' %}?cliente={{ cliente.pk }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Novo dispositivo</a>{% endif %}
+</div>
+<div class="cartao">{% include "estoque/parciais/tabela_dispositivos.html" with sem_cliente=True %}</div>

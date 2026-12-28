@@ -1,0 +1,11 @@
+{% if registros %}
+<ul class="linha-tempo">
+  {% for r in registros %}
+  <li>
+    <div class="small"><b>{{ r.acao|capfirst }}</b>{% if r.descricao %} · {{ r.descricao }}{% endif %}</div>
+    <div class="small text-2">{{ r.data|date:"d/m/Y H:i" }}{% if r.usuario %} · {{ r.usuario.get_full_name|default:r.usuario.username }}{% endif %}</div>
+    {% if r.alteracoes %}<ul class="alteracoes">{% for campo, par in r.alteracoes.items %}<li>{{ campo }}: <span class="de">{{ par.0 }}</span> → {{ par.1 }}</li>{% endfor %}</ul>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% else %}<div class="vazio py-3"><i class="bi bi-journal-text"></i>Sem registros de alteração.</div>{% endif %}

@@ -1,0 +1,25 @@
+<div class="cartao">
+  <div class="cab"><i class="bi bi-paperclip text-2"></i><h2>Anexos</h2><span class="extra small text-2">{{ lista|length }}</span></div>
+  {% if lista %}
+  <ul class="lista-venc">
+    {% for a in lista %}
+    <li class="d-flex align-items-center">
+      <a href="{% url 'core:anexo_baixar' a.pk %}?ver=1" target="_blank" rel="noopener" class="flex-grow-1 min-w-0">
+        <span class="avatar"><i class="bi {{ a.icone }}"></i></span>
+        <span class="meio"><div class="t">{{ a.nome }}</div><div class="s">{{ a.descricao|default:"" }}{% if a.descricao %} · {% endif %}{{ a.enviado_em|date:"d/m/Y" }}{% if a.enviado_por %} · {{ a.enviado_por }}{% endif %} · {{ a.tamanho|filesizeformat }}</div></span>
+      </a>
+      {% if perms.core.delete_anexo %}<form method="post" action="{% url 'core:anexo_excluir' a.pk %}" class="pe-3" data-confirmar="Remover o anexo “{{ a.nome }}”?" data-perigo data-botao="Remover">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button class="btn btn-link btn-sm text-2 p-0" title="Remover"><i class="bi bi-x-lg"></i></button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<div class="vazio py-3"><i class="bi bi-paperclip"></i>Nenhum arquivo anexado.</div>{% endif %}
+  {% if perms.core.add_anexo %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'core:anexo_enviar' ct.pk obj.pk %}" class="p-3 border-top d-flex gap-2 flex-wrap">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <input type="file" name="arquivo" class="form-control form-control-sm anexo-arquivo" required>
+    <input name="descricao" class="form-control form-control-sm flex-grow-1 anexo-desc" placeholder="Descrição (opcional)">
+    <button class="btn btn-outline-primary btn-sm"><i class="bi bi-upload"></i> Anexar</button>
+  </form>
+  {% endif %}
+</div>

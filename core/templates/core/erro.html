@@ -1,0 +1,10 @@
+{% extends "core/base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block h1 %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+<div class="cartao form-medio"><div class="corpo vazio">
+  <i class="bi {% if codigo == 403 %}bi-shield-lock{% elif codigo == 404 %}bi-signpost-split{% else %}bi-exclamation-octagon{% endif %}"></i>
+  <div class="fs-5 fw-semibold mb-1">{{ titulo }}</div><div>{{ texto }}</div>
+  <a href="{% url 'core:inicio' %}" class="btn btn-primary btn-sm mt-3"><i class="bi bi-house-door"></i> Ir para o início</a>
+</div></div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}{% load portal %}
+{% block titulo %}Vencimentos{% endblock %}
+{% block trilha %}Painel do cliente{% endblock %}
+{% block h1 %}Vencimentos{% endblock %}
+{% block sub %}{{ total }} encontrado{{ total|pluralize }} · assinaturas, domínios, hospedagens e outros itens com renovação{% endblock %}
+{% block acoes %}
+<a href="{% url 'licencas:exportar' %}?{{ querystring }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-filetype-csv"></i> Exportar</a>
+{% if perms.licencas.add_licenca %}<a href="{% url 'licencas:novo' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Novo vencimento</a>{% endif %}
+{% endblock %}
+{% block conteudo %}
+{% include "licencas/parciais/filtros.html" %}
+<div class="cartao">
+  {% include "licencas/parciais/tabela.html" with licencas=pagina %}
+  {% paginacao pagina %}
+</div>
+{% endblock %}

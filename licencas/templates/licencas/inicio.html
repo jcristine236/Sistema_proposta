@@ -1,0 +1,57 @@
+{% load portal %}
+<div class="secao-titulo"><i class="bi bi-calendar-check text-2"></i><h2>Vencimentos</h2>
+  <a class="extra" href="{% url 'licencas:lista' %}?situacao=pendentes">Ver o que renovar <i class="bi bi-arrow-right"></i></a></div>
+{% url 'licencas:lista' as lst %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg">{% kpi "Vencidos" b.cont.vencida "critical" "bi-x-octagon-fill" "aguardando baixa" lst|add:"?situacao=vencida" %}</div>
+  <div class="col-6 col-lg">{% kpi "Até 7 dias" b.cont.critico "serious" "bi-exclamation-triangle-fill" "prioridade máxima" lst|add:"?situacao=critico" %}</div>
+  <div class="col-6 col-lg">{% if b.valor_30 %}{% kpi "8 a 30 dias" b.cont.atencao "warning" "bi-clock-fill" b.valor_30|moeda|add:" a renovar em 30 dias" lst|add:"?situacao=atencao" %}{% else %}{% kpi "8 a 30 dias" b.cont.atencao "warning" "bi-clock-fill" "já em período de aviso" lst|add:"?situacao=atencao" %}{% endif %}</div>
+  <div class="col-6 col-lg">{% kpi "Em dia" b.cont.ok "good" "bi-check-circle-fill" "mais de 30 dias" lst|add:"?situacao=ok" %}</div>
+  <div class="col-6 col-lg">{% kpi "Sem data" b.cont.sem_data "neutral" "bi-question-circle" "corrigir cadastro" lst|add:"?situacao=sem_data" %}</div>
+</div>
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="cartao h-100">
+    <div class="cab"><i class="bi bi-calendar3 text-2"></i><h2>Vencimentos nos próximos 12 meses</h2><span class="extra legenda-mini">Clique numa barra para ver o mês</span></div>
+    <div class="corpo"><div class="grafico-wrap"><canvas id="gMeses" aria-label="Quantidade de vencimentos por mês" role="img"></canvas></div>
+      <details class="mt-2"><summary class="legenda-mini">Ver em tabela</summary>
+        <table class="table table-sm mt-2 mb-0"><thead><tr><th>Mês</th><th class="text-end">Vencimentos</th></tr></thead><tbody id="tMeses"></tbody></table></details></div>
+  </div></div>
+  <div class="col-lg-4"><div class="cartao h-100">
+    <div class="cab"><i class="bi bi-tags text-2"></i><h2>Por categoria</h2>{% if perms.cadastros.view_categoria %}<a class="extra" href="{% url 'cadastros:categorias' %}">Gerenciar</a>{% endif %}</div>
+    <div class="corpo">
+      {% for t in b.tipos %}
+      <a class="barra-tipo" href="{% url 'licencas:lista' %}?tipo={{ t.id }}" style="--tipo:{{ t.cor }}" title="{{ t.nome }}: {{ t.total }} ativos, {{ t.pendentes }} a renovar em 30 dias">
+        {% categoria_chip t %}
+        <span class="n">{{ t.total }}{% if t.pendentes %} <span class="sit sit-critico ms-1" title="Vencidos ou a vencer em 30 dias"><i class="bi bi-bell-fill"></i> {{ t.pendentes }}</span>{% endif %}</span>
+        <span class="trilho"><span style="width:{% widthratio t.total b.maximo 100 %}%"></span></span>
+      </a>
+      {% empty %}<div class="vazio"><i class="bi bi-tags"></i>Nenhum vencimento cadastrado.</div>{% endfor %}
+    </div>
+  </div></div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="cartao h-100">
+    <div class="cab"><i class="bi bi-hourglass-split text-2"></i><h2>Próximos vencimentos</h2><a class="extra" href="{% url 'licencas:lista' %}?ordem=proximo&de={{ b.ref|date:'Y-m-d' }}">Ver todos</a></div>
+    <ul class="lista-venc">
+      {% for l in b.proximos %}
+      <li><a href="{{ l.get_absolute_url }}">
+        <span class="data-box"><div class="m">{{ l.vencimento|date:"M" }}</div><div class="dd">{{ l.vencimento|date:"d" }}</div></span>
+        <span class="meio"><div class="t">{{ l.cliente }}</div><div class="s">{{ l.produto }}</div></span>
+        <span class="dir">{% badge l.situacao l.situacao_label l.situacao_icone %}<div class="d mt-1">{{ l.dias|dias_texto }}</div></span>
+      </a></li>
+      {% empty %}<li class="vazio"><i class="bi bi-emoji-smile"></i>Nada a vencer.</li>{% endfor %}
+    </ul>
+  </div></div>
+  <div class="col-lg-6"><div class="cartao h-100">
+    <div class="cab"><i class="bi bi-x-octagon text-2"></i><h2>Vencidos há mais tempo</h2><a class="extra" href="{% url 'licencas:lista' %}?situacao=vencida">Ver todos ({{ b.cont.vencida }})</a></div>
+    <ul class="lista-venc">
+      {% for l in b.vencidas %}
+      <li><a href="{{ l.get_absolute_url }}">
+        <span class="data-box"><div class="m">{{ l.vencimento|date:"M/y" }}</div><div class="dd">{{ l.vencimento|date:"d" }}</div></span>
+        <span class="meio"><div class="t">{{ l.cliente }}</div><div class="s">{{ l.produto }}</div></span>
+        <span class="dir"><div class="d">{{ l.dias|dias_texto }}</div></span>
+      </a></li>
+      {% empty %}<li class="vazio"><i class="bi bi-check2-all"></i>Nenhum vencimento atrasado.</li>{% endfor %}
+    </ul>
+  </div></div>
+</div>

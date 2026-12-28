@@ -1,0 +1,12 @@
+{# Renderiza um PortalForm em blocos (fieldsets) #}
+{% if form.non_field_errors %}<div class="alert alert-danger">{% for e in form.non_field_errors %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+{% for titulo, campos in form.blocos %}
+<fieldset class="bloco-form">
+  {% if titulo %}<legend>{{ titulo }}</legend>{% endif %}
+  <div class="row g-3">
+  {% for campo in campos %}
+    <div class="{% if campo.widget_type == 'textarea' %}col-12{% else %}col-md-6{% endif %}" id="box_{{ campo.name }}">{% include "core/componentes/campo.html" %}</div>
+  {% endfor %}
+  </div>
+</fieldset>
+{% endfor %}

@@ -1,10 +1,11 @@
-"""Gestão de licenças internas da CADDI: estoque de chaves, dispositivos e histórico de ativações."""
+"""Módulo Licenças: chaves de cada cliente (a CADDI também é cliente), dispositivos e histórico de ativações."""
 from django.conf import settings
 from django.db import models
 from django.db.models import Count, Q
 from django.urls import reverse
 
-from licencas.models import Cliente, TipoLicenca, hoje
+from cadastros.models import Categoria, Cliente
+from core.datas import hoje
 
 
 class Modalidade(models.TextChoices):
@@ -17,8 +18,8 @@ class Modalidade(models.TextChoices):
 
 class Produto(models.Model):
     nome = models.CharField(max_length=120, unique=True, help_text="Ex.: Office 2021 Pro Plus, Windows 11 Pro")
-    tipo = models.ForeignKey(TipoLicenca, on_delete=models.PROTECT, related_name="produtos_caddi",
-                             help_text="Usado para ícone, cor e agrupamento")
+    tipo = models.ForeignKey(Categoria, on_delete=models.PROTECT, related_name="produtos", verbose_name="categoria",
+                             help_text="Usada para ícone, cor e agrupamento")
     fabricante = models.CharField(max_length=80, blank=True)
     modalidade_padrao = models.CharField("modalidade padrão", max_length=10, choices=Modalidade.choices,
                                          default=Modalidade.PERPETUA)
@@ -54,6 +55,8 @@ class ChaveQuerySet(models.QuerySet):
 
 
 class Chave(models.Model):
+    cliente = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name="chaves", verbose_name="cliente (dono)",
+                                help_text="Quem é dono da licença. Licenças compradas para estoque ficam no cliente CADDI.")
     produto = models.ForeignKey(Produto, on_delete=models.PROTECT, related_name="chaves")
     chave = models.CharField("nº de série / chave", max_length=255, blank=True,
                              help_text="Deixe em branco para assinaturas sem chave (vinculadas a conta)")
@@ -66,6 +69,8 @@ class Chave(models.Model):
     fornecedor = models.CharField(max_length=100, blank=True)
     nota_fiscal = models.CharField("nota fiscal / pedido", max_length=60, blank=True)
     valor = models.DecimalField("valor (R$)", max_digits=10, decimal_places=2, null=True, blank=True)
+    avisar = models.BooleanField("enviar avisos de vencimento", default=True,
+                                 help_text="Só vale para assinaturas. Desmarque se renova sozinha.")
     observacoes = models.TextField("observações", blank=True)
     invalida = models.BooleanField("inutilizada", default=False)
     invalida_em = models.DateField("inutilizada em", null=True, blank=True)
@@ -78,12 +83,12 @@ class Chave(models.Model):
 
     class Meta:
         ordering = ["produto__nome", "-data_compra", "id"]
-        verbose_name = "chave de licença"
-        verbose_name_plural = "chaves de licença"
+        verbose_name = "licença"
+        verbose_name_plural = "licenças"
         constraints = [models.UniqueConstraint(fields=["chave"], condition=~Q(chave=""), name="chave_unica")]
 
     def __str__(self):
-        return f"{self.produto} · {self.chave_curta}"
+        return f"{self.produto} · {self.chave_curta} ({self.cliente})"
 
     def get_absolute_url(self):
         return reverse("estoque:chave", args=[self.pk])
@@ -133,6 +138,13 @@ class Chave(models.Model):
     @property
     def situacao_icone(self):
         return self.SITUACOES[self.situacao][1]
+
+    @property
+    def situacao_rotulo(self):
+        rot = self.situacao_label
+        if self.ativacoes_max > 1 and not self.invalida:
+            rot = f"{rot} · {self.uso_atual}/{self.ativacoes_max}"
+        return rot
 
     @property
     def vagas(self):
@@ -227,6 +239,26 @@ class Ativacao(models.Model):
     @property
     def situacao_label(self):
         return {"ativa": "Ativa", "substituida": "Substituída", "desativada": "Desativada"}[self.situacao]
+
+    @property
+    def situacao_icone(self):
+        return {"ativa": "bi-check-circle-fill", "substituida": "bi-arrow-left-right", "desativada": "bi-dash-circle"}[self.situacao]
+
+
+class Transferencia(models.Model):
+    """Mudança de dono de uma chave (ex.: estoque da CADDI → cliente que comprou)."""
+    chave = models.ForeignKey(Chave, on_delete=models.PROTECT, related_name="transferencias")
+    de = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name="+", verbose_name="de")
+    para = models.ForeignKey(Cliente, on_delete=models.PROTECT, related_name="+", verbose_name="para")
+    data = models.DateField(default=hoje)
+    observacao = models.CharField("observação", max_length=255, blank=True)
+    registrado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                       related_name="+")
+    registrado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-data", "-id"]
+        verbose_name = "transferência"
 
 
 class Notificacao(models.Model):

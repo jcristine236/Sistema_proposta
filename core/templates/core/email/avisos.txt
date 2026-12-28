@@ -1,0 +1,7 @@
+Vencimentos e licenças para renovar — {{ ref|date:"d/m/Y" }}
+Os avisos se repetem até a baixa no portal.
+{% for g in grupos %}
+== {{ g.titulo }} ({{ g.itens|length }}) ==
+{% for i in g.itens %}- {{ i.cliente }} | {{ i.titulo }} ({{ i.origem }}) | {{ i.vencimento|date:"d/m/Y" }} | {{ i.dias }} dia(s) | {{ app_url }}{{ i.url }}
+{% endfor %}{% endfor %}
+Abrir o portal: {{ app_url }}

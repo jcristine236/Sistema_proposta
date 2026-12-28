@@ -1,0 +1,25 @@
+{% extends "core/base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block trilha %}<a href="{{ voltar }}">Voltar</a>{% endblock %}
+{% block h1 %}{{ titulo }}{% endblock %}
+{% block sub %}{% if obj.pk %}{{ obj }}{% else %}Preencha os dados abaixo{% endif %}{% endblock %}
+{% block conteudo %}
+<form method="post" class="cartao form-largo" novalidate>{% csrf_token %}<div class="corpo">
+  {% include "core/componentes/form_blocos.html" %}
+  <div class="d-flex gap-2 mt-2"><button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+    <a href="{{ voltar }}" class="btn btn-outline-secondary">Cancelar</a></div>
+</div></form>
+{% endblock %}
+{% block scripts %}
+{% if preview_icone %}
+<script>
+(function () {
+  var ic = document.getElementById("id_icone"); if (!ic) return;
+  var pv = document.createElement("span"); pv.className = "input-group-text"; ic.parentNode.insertBefore(pv, ic);
+  var g = document.createElement("div"); g.className = "input-group"; ic.parentNode.insertBefore(g, pv); g.appendChild(pv); g.appendChild(ic);
+  function up() { pv.innerHTML = '<i class="bi ' + ic.value + '"></i>'; } ic.addEventListener("input", up); up();
+})();
+</script>
+{% endif %}
+{% block scripts_form %}{% endblock %}
+{% endblock %}

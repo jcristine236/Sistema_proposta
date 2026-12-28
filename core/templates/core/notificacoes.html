@@ -1,0 +1,45 @@
+{% extends "core/base.html" %}
+{% block titulo %}Avisos por e-mail{% endblock %}
+{% block trilha %}Configurações{% endblock %}
+{% block h1 %}Avisos por e-mail{% endblock %}
+{% block sub %}E-mail diário com vencimentos e licenças a renovar{% endblock %}
+{% block conteudo %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" class="cartao mb-3">{% csrf_token %}<div class="corpo">
+      {% include "core/componentes/form_blocos.html" %}
+      <button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar</button>
+    </div></form>
+    <div class="cartao"><div class="cab"><i class="bi bi-clock-history text-2"></i><h2>Últimos envios</h2></div>
+      <div class="table-responsive"><table class="tabela"><thead><tr><th>Quando</th><th>Tipo</th><th>Resultado</th><th>Detalhes</th></tr></thead><tbody>
+      {% for e in envios %}<tr>
+        <td class="data">{{ e.data|date:"d/m/Y H:i" }}</td><td>{{ e.tipo|capfirst }}</td>
+        <td>{% if e.status == 'ok' %}<span class="sit sit-ok"><i class="bi bi-check-circle-fill"></i> Enviado</span>{% elif e.status == 'falha' %}<span class="sit sit-vencida"><i class="bi bi-x-octagon-fill"></i> Falhou</span>{% else %}<span class="sit sit-sem_data"><i class="bi bi-dash-circle"></i> Nada a enviar</span>{% endif %}</td>
+        <td class="small">{% if e.quantidade %}{{ e.quantidade }} item(ns) · {% endif %}{{ e.destinatarios|truncatechars:60 }}{% if e.erro %}<div class="text-danger">{{ e.erro|truncatechars:200 }}</div>{% endif %}</td>
+      </tr>{% empty %}<tr><td colspan="4"><div class="vazio py-3"><i class="bi bi-envelope"></i>Nenhum envio ainda.</div></td></tr>{% endfor %}
+      </tbody></table></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="cartao mb-3"><div class="corpo">
+      <div class="rotulo-k mb-1">E-mail de hoje</div>
+      <div class="fs-5 fw-semibold mb-1">{% if previa_qtd %}{{ previa_qtd }} {% if previa_qtd == 1 %}item{% else %}itens{% endif %} a avisar{% else %}Nada a avisar hoje{% endif %}</div>
+      {% if previa_assunto %}<div class="small text-2 mb-3">{{ previa_assunto }}</div>{% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'core:notificacoes_previa' %}" target="_blank" rel="noopener" class="btn btn-outline-secondary btn-sm"><i class="bi bi-eye"></i> Ver prévia</a>
+        <form method="post" action="{% url 'core:notificacoes_acao' 'enviar' %}" data-confirmar="Enviar agora o e-mail de avisos para {{ cfg.lista_destinatarios|join:', ' }}?" data-botao="Enviar">{% csrf_token %}<button class="btn btn-primary btn-sm" {% if not previa_qtd %}disabled{% endif %}><i class="bi bi-send"></i> Enviar agora</button></form>
+        <form method="post" action="{% url 'core:notificacoes_acao' 'teste' %}">{% csrf_token %}<button class="btn btn-outline-primary btn-sm"><i class="bi bi-envelope-check"></i> Enviar e-mail de teste</button></form>
+      </div>
+    </div></div>
+    <div class="cartao"><div class="corpo small">
+      <div class="rotulo-k mb-2">Como funciona</div>
+      <ul class="ps-3 mb-2">
+        <li>O envio automático roda 1x por dia pelo Agendador de Tarefas (<code>notificar.bat</code>).</li>
+        <li>Cada item avisa nos marcos configurados e, depois de vencido, todo dia até alguém dar baixa.</li>
+        <li>Itens marcados como “não avisar” ficam de fora (ex.: renovação automática no cartão).</li>
+      </ul>
+      <div class="text-2">Destinatários atuais: <b>{{ cfg.lista_destinatarios|join:", "|default:"nenhum" }}</b><br>Marcos: <b>{{ cfg.lista_marcos|join:", " }}</b> dias</div>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

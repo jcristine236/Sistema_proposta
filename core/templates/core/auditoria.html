@@ -1,0 +1,26 @@
+{% extends "core/base.html" %}{% load portal %}
+{% block titulo %}Auditoria{% endblock %}
+{% block trilha %}Configurações{% endblock %}
+{% block h1 %}Auditoria{% endblock %}
+{% block sub %}Quem fez o quê e quando — os registros não podem ser alterados{% endblock %}
+{% block conteudo %}
+<div class="cartao mb-3"><div class="corpo">
+<form class="filtros">
+  <div class="busca"><label class="form-label">Buscar</label><input class="form-control form-control-sm" name="q" value="{{ f.q }}" placeholder="Objeto ou descrição"></div>
+  <div><label class="form-label">Usuário</label><select name="usuario" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">Todos</option>
+    {% for u in usuarios %}<option value="{{ u.pk }}" {% if f.usuario == u.pk|stringformat:'s' %}selected{% endif %}>{{ u.username }}</option>{% endfor %}</select></div>
+  <div><label class="form-label">Ação</label><select name="acao" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">Todas</option>
+    {% for a in acoes %}<option {% if f.acao == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+  <button class="btn btn-primary btn-sm"><i class="bi bi-funnel"></i> Filtrar</button>
+</form></div></div>
+<div class="cartao"><div class="table-responsive"><table class="tabela">
+  <thead><tr><th>Quando</th><th>Usuário</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr></thead>
+  <tbody>{% for r in pagina %}<tr>
+    <td class="data">{{ r.data|date:"d/m/Y H:i" }}</td>
+    <td>{{ r.usuario.username|default:"sistema" }}</td>
+    <td><span class="fw-medium">{{ r.acao|capfirst }}</span></td>
+    <td>{{ r.objeto }}{% if r.cliente %}<div class="mini"><a href="{% url 'cadastros:cliente' r.cliente_id %}">{{ r.cliente }}</a></div>{% endif %}</td>
+    <td class="small">{{ r.descricao }}{% if r.alteracoes %}<ul class="alteracoes">{% for campo, par in r.alteracoes.items %}<li>{{ campo }}: <span class="de">{{ par.0 }}</span> → {{ par.1 }}</li>{% endfor %}</ul>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="5"><div class="vazio"><i class="bi bi-journal-text"></i>Nenhum registro.</div></td></tr>{% endfor %}</tbody>
+</table></div>{% paginacao pagina %}</div>
+{% endblock %}

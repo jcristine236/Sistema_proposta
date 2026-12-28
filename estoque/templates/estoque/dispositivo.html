@@ -1,15 +1,16 @@
-{% extends "licencas/base.html" %}{% load licencas_tags %}
+{% extends "core/base.html" %}{% load portal %}
 {% block titulo %}{{ d.nome }}{% endblock %}
+{% block trilha %}<a href="{% url 'cadastros:clientes' %}">Clientes</a><span class="sep">›</span><a href="{{ d.cliente.get_absolute_url }}?aba=dispositivos">{{ d.cliente }}</a>{% endblock %}
 {% block h1 %}<i class="bi {{ d.icone }}"></i> {{ d.nome }}{% endblock %}
-{% block sub %}<a href="{{ d.cliente.get_absolute_url }}">{{ d.cliente }}</a> · {{ d.get_tipo_display }}{% if not d.ativo %} · inativo{% endif %}{% endblock %}
+{% block sub %}{{ d.get_tipo_display }}{% if d.usuario %} · {{ d.usuario }}{% endif %}{% if not d.ativo %} · inativo{% endif %}{% endblock %}
 {% block acoes %}
-<a href="{% url 'estoque:dispositivo_editar' d.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>
-{% if not historico %}<form method="post" action="{% url 'estoque:dispositivo_excluir' d.pk %}" onsubmit="return confirm('Excluir este dispositivo?')">{% csrf_token %}<button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button></form>{% endif %}
+{% if perms.estoque.change_dispositivo %}<a href="{% url 'estoque:dispositivo_editar' d.pk %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-pencil"></i> Editar</a>{% endif %}
+{% if not historico and perms.estoque.delete_dispositivo %}<form method="post" action="{% url 'estoque:dispositivo_excluir' d.pk %}" data-confirmar="Excluir este dispositivo?" data-perigo data-botao="Excluir">{% csrf_token %}<button class="btn btn-outline-danger btn-sm" title="Excluir"><i class="bi bi-trash"></i></button></form>{% endif %}
 {% endblock %}
 {% block conteudo %}
 <div class="row g-3 mb-3">
   <div class="col-lg-4"><div class="cartao h-100"><div class="corpo">
-    <div class="dl-grid" style="grid-template-columns:1fr 1fr">
+    <div class="dl-grid dl-2">
       <div><div class="k">Cliente</div><div class="v"><a href="{{ d.cliente.get_absolute_url }}">{{ d.cliente }}</a></div></div>
       <div><div class="k">Tipo</div><div class="v">{{ d.get_tipo_display }}</div></div>
       <div><div class="k">Usuário</div><div class="v">{{ d.usuario|default:"—" }}</div></div>
@@ -17,32 +18,37 @@
       <div><div class="k">Nº série equip.</div><div class="v">{{ d.serial_equipamento|default:"—" }}</div></div>
       <div><div class="k">Sistema</div><div class="v">{{ d.sistema_operacional|default:"—" }}</div></div>
     </div>
-    {% if d.observacoes %}<div class="small mt-3" style="white-space:pre-wrap">{{ d.observacoes }}</div>{% endif %}
+    {% if d.observacoes %}<div class="small mt-3 pre">{{ d.observacoes }}</div>{% endif %}
   </div></div></div>
   <div class="col-lg-8"><div class="cartao h-100">
     <div class="cab"><i class="bi bi-key-fill text-2"></i><h2>Licenças ativas neste dispositivo</h2></div>
     {% if ativas %}
     <table class="tabela"><tbody>
     {% for a in ativas %}<tr>
-      <td>{% tipo_chip a.chave.produto.tipo False %} <a href="{{ a.chave.get_absolute_url }}" class="prod">{{ a.chave.produto }}</a>
-        <div><span class="serie">{{ a.chave.chave|default:"(sem chave)" }}</span></div></td>
+      <td><div class="d-flex gap-2 align-items-start">{% categoria_chip a.chave.produto.tipo False %}<div><a href="{{ a.chave.get_absolute_url }}" class="prod">{{ a.chave.produto }}</a>
+        <div><span class="serie">{{ a.chave.chave|default:"(sem chave)" }}</span></div></div></div></td>
       <td class="data small">desde {{ a.ativada_em|date:"d/m/Y" }}</td>
-      <td class="text-end text-nowrap">
+      <td class="text-end text-nowrap">{% if perms.estoque.change_ativacao %}
         <a href="{% url 'estoque:trocar' a.pk %}" class="btn btn-primary btn-sm"><i class="bi bi-arrow-left-right"></i> Trocar licença</a>
-        <a href="{% url 'estoque:desativar' a.pk %}?next={{ request.path|urlencode }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-power"></i> Desativar</a>
+        <a href="{% url 'estoque:desativar' a.pk %}?next={{ request.path|urlencode }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-power"></i> Desativar</a>{% endif %}
       </td></tr>{% endfor %}
     </tbody></table>
     {% else %}<div class="vazio py-3"><i class="bi bi-key"></i>Nenhuma licença ativa.</div>{% endif %}
-    {% if d.ativo %}
+    {% if d.ativo and perms.estoque.add_ativacao %}
     <form method="post" action="{% url 'estoque:dispositivo_ativar' d.pk %}" class="row g-2 align-items-end p-3 border-top">{% csrf_token %}
-      <div class="col-md-6"><label class="form-label">Ativar chave do estoque</label>{{ form_ativar.chave }}</div>
-      <div class="col-md-3"><label class="form-label">Data</label>{{ form_ativar.data }}</div>
+      <div class="col-md-6"><label class="form-label" for="{{ form_ativar.chave.id_for_label }}">Ativar licença disponível</label>{{ form_ativar.chave }}</div>
+      <div class="col-md-3"><label class="form-label" for="{{ form_ativar.data.id_for_label }}">Data</label>{{ form_ativar.data }}</div>
       <div class="col-md-3"><button class="btn btn-outline-primary w-100"><i class="bi bi-plug"></i> Ativar</button></div>
-      {% if not form_ativar.fields.chave.queryset %}<div class="col-12 small text-2">Sem chaves disponíveis — <a href="{% url 'estoque:compra' %}">registre uma compra</a>.</div>{% endif %}
+      <div class="col-12 form-text mt-1">Aparecem as licenças disponíveis de {{ d.cliente }} e do estoque da CADDI (estas são transferidas ao ativar).
+        {% if perms.estoque.add_chave %}Não tem? <a href="{% url 'estoque:compra' %}?cliente={{ d.cliente_id }}">Cadastrar licenças</a>.{% endif %}</div>
     </form>{% endif %}
   </div></div>
 </div>
-<div class="cartao"><div class="cab"><i class="bi bi-clock-history text-2"></i><h2>Histórico de ativações do dispositivo</h2><span class="extra small text-2">inclui licenças desativadas e substituídas</span></div>
+<div class="cartao mb-3"><div class="cab"><i class="bi bi-clock-history text-2"></i><h2>Histórico de ativações</h2><span class="extra small text-2">inclui licenças desativadas e substituídas</span></div>
   {% include "estoque/parciais/historico.html" with modo="dispositivo" %}
+</div>
+<div class="row g-3">
+  <div class="col-lg-6">{% anexos d %}</div>
+  <div class="col-lg-6"><div class="cartao"><div class="cab"><i class="bi bi-journal-text text-2"></i><h2>Alterações</h2></div><div class="corpo">{% historico d %}</div></div></div>
 </div>
 {% endblock %}
