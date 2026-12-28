@@ -145,6 +145,12 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   (`/api/conversas/whatsapp/<token>`) traz respostas, mídias, o que foi mandado pelo celular e o status
   (entregue, lida). Uma conversa por número (com e sem o 9); número desconhecido vira lead (opcional) e
   fica na fila "Sem responsável", que todos os vendedores veem e podem assumir. Grupos ficam fora.
+  **Facebook e Instagram** (`conversas/social.py`, Configurações → Facebook e Instagram): login da
+  Meta, escolha das páginas (o Instagram profissional ligado vem junto), token de cada página no
+  cofre. Messenger e Direct entram pelo webhook `/api/conversas/meta` (assinado), com mídias pela fila,
+  ecos do app da Meta e leitura. Resposta livre até 24 h, como atendimento humano até 7 dias; arquivos
+  vão por link assinado de 1 hora. Quem escreve vira lead (opcional) ou é vinculado a uma pessoa
+  pela Caixa de entrada; a conversa então aparece no negócio e no Chamar.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

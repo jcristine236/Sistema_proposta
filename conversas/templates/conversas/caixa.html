@@ -2,7 +2,7 @@
 {% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
 {% block conteudo %}
 <div class="topo">
-  <div><h1>Caixa de entrada</h1><p>E-mails trocados com seus contatos: os enviados pelo CRM, as respostas e, se você sincronizar, os do seu Outlook.{% if nao_lidas %} <b>{{ nao_lidas }} não lida{{ nao_lidas|pluralize }}.</b>{% endif %}</p></div>
+  <div><h1>Caixa de entrada</h1><p>E-mail, WhatsApp, Facebook e Instagram num lugar só: as mensagens com seus contatos, enviadas e recebidas.{% if nao_lidas %} <b>{{ nao_lidas }} não lida{{ nao_lidas|pluralize }}.</b>{% endif %}</p></div>
   <div class="acoes-linha">{% if pode_responder %}<a class="btn claro pequeno" href="/admin/conversas/caixa">Sincronizar meu e-mail</a><a class="btn destaque pequeno" href="/admin/conversas/novo">Escrever e-mail</a>{% endif %}</div>
 </div>
 {% if not configurado %}<div class="alerta">O envio de e-mail da empresa ainda não foi configurado. Peça a um administrador para configurar em Configurações → Envio de e-mail.</div>{% endif %}
@@ -26,10 +26,10 @@
         <div>
           <a class="muted" href="/admin/conversas{% if qs_lista %}?{{ qs_lista }}{% endif %}">← Conversas</a>
           <h2>{{ atual.assunto|default:"(sem assunto)" }}</h2>
-          <div class="muted" style="font-size:13px">{{ atual.nome|default:atual.email }} &lt;{{ atual.email }}&gt;
+          <div class="muted" style="font-size:13px"><span class="selo canal-{{ atual.canal }}">{{ atual.get_canal_display }}</span> {{ atual.nome|default:atual.email }}{% if atual.canal == "email" %} &lt;{{ atual.email }}&gt;{% elif atual.canal == "whatsapp" %} · +{{ atual.email }}{% elif atual.email %} · {{ atual.email }}{% endif %}
             {% if atual.pessoa %} · <a href="/admin/contatos/pessoas/{{ atual.pessoa.id }}">ver pessoa</a>{% endif %}
             {% if atual.contato %} · <a href="/admin/contatos/empresas/{{ atual.contato.id }}">{{ atual.contato.organizacao }}</a>{% endif %}
-            · pela caixa {{ atual.caixa }} · responsável: {{ atual.responsavel.nome|default:"ninguém" }}</div>
+            {% if atual.canal == "email" %}· pela caixa {{ atual.caixa }}{% endif %} · responsável: {{ atual.responsavel.nome|default:"ninguém" }}</div>
         </div>
         <div class="acoes-linha">
           {% if pode_gerenciar %}<form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="atribuir"><select name="responsavel" class="input-inline" aria-label="Responsável"><option value="">Sem responsável</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == atual.responsavel_id %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select><button class="btn claro pequeno">Atribuir</button></form>
@@ -38,16 +38,35 @@
           <form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}{% if atual.arquivada %}<input type="hidden" name="acao" value="desarquivar"><button class="btn claro pequeno">Desarquivar</button>{% else %}<input type="hidden" name="acao" value="arquivar"><input type="hidden" name="lista" value="{{ qs_lista }}"><button class="btn claro pequeno">Arquivar</button>{% endif %}</form>
         </div>
       </div>
+      {% if not atual.pessoa and atual.canal != "email" and pode_responder %}<div class="cx-vincular">
+        <span>Quem é? Ligue esta conversa a uma pessoa do CRM para ela aparecer no negócio e no perfil.</span>
+        <form method="post" action="/admin/conversas/{{ atual.id }}/acao" class="js-vincular">{% csrf_token %}<input type="hidden" name="acao" value="vincular">
+          <input type="search" class="input-inline js-busca" placeholder="Buscar pessoa por nome, e-mail ou empresa" aria-label="Buscar pessoa" autocomplete="off">
+          <select name="pessoa" class="input-inline js-opcoes" required aria-label="Pessoa"><option value="">Digite para buscar...</option></select>
+          <button class="btn claro pequeno">Vincular</button></form>
+        {% if atual.canal == "messenger" or atual.canal == "instagram" %}<form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="criar_lead"><button class="btn claro pequeno">Criar lead</button></form>{% endif %}
+      </div>
+      <script nonce="{{ request.csp_nonce }}">
+        (function () { var f = document.querySelector(".js-vincular"); if (!f) return;
+          var b = f.querySelector(".js-busca"), sel = f.querySelector(".js-opcoes"), t;
+          b.addEventListener("input", function () { clearTimeout(t); t = setTimeout(function () {
+            fetch("/admin/conversas/pessoas?q=" + encodeURIComponent(b.value)).then(function (r) { return r.json(); }).then(function (d) {
+              sel.textContent = ""; var o0 = document.createElement("option"); o0.value = "";
+              o0.textContent = d.pessoas.length ? "Escolha..." : "Ninguém encontrado"; sel.appendChild(o0);
+              d.pessoas.forEach(function (p) { var o = document.createElement("option"); o.value = p.id;
+                o.textContent = p.nome + (p.empresa ? " · " + p.empresa : "") + (p.email ? " · " + p.email : ""); sel.appendChild(o); });
+              if (d.pessoas.length === 1) sel.value = d.pessoas[0].id; }); }, 250); }); })();
+      </script>{% endif %}
       <div class="cx-msgs">
         {% for m in mensagens %}<div class="cx-msg {{ m.direcao }}">
           <div class="cab"><b>{% if m.direcao == "saida" %}{{ m.autor.nome|default:m.de }}{% else %}{{ atual.nome|default:m.de }}{% endif %}</b><span>{{ m.data|data_hora_br }}</span>
             {% if m.origem != "recebida" %}<span class="selo">{{ m.get_origem_display }}</span>{% endif %}
             {% if m.aberto_em %}<span class="selo ok" title="Aberturas podem não ser contadas quando o leitor bloqueia imagens">Aberto em {{ m.aberto_em|data_hora_br }}</span>{% endif %}
-            {% if atual.canal == "whatsapp" %}<span class="selo canal-whatsapp">WhatsApp</span>{% endif %}
+            {% if atual.canal != "email" %}<span class="selo canal-{{ atual.canal }}">{{ atual.get_canal_display }}</span>{% endif %}
             {% if m.situacao %}<span class="situacao {{ m.situacao }}">{% if m.situacao == "lida" %}✓✓ lida{% elif m.situacao == "entregue" %}✓✓ entregue{% elif m.situacao == "falhou" %}não entregue{% else %}✓ enviada{% endif %}</span>{% endif %}</div>
           {% if m.novo or not m.arquivos.all %}<div class="corpo">{{ m.novo|default:"(mensagem sem texto)" }}</div>{% endif %}
           {% if m.arquivos.all %}<div class="arquivos">{% for a in m.arquivos.all %}<a href="/admin/conversas/anexos/{{ a.id }}">📎 {{ a.nome }}</a> <span class="muted">({{ a.tamanho|filesizeformat }})</span>{% endfor %}</div>{% endif %}
-          {% if m.anexos_obs %}<div class="muted" style="font-size:12.5px;margin-top:4px">{% if m.anexos_obs == "baixando" %}{% if atual.canal == "whatsapp" %}Trazendo o arquivo do WhatsApp...{% else %}Trazendo os anexos do Outlook...{% endif %} recarregue em instantes.{% else %}{{ m.anexos_obs }}{% endif %}</div>{% elif m.anexos and not m.arquivos.all %}<div class="muted" style="font-size:12.5px;margin-top:4px">Tinha anexo, que ficou na caixa de e-mail.</div>{% endif %}
+          {% if m.anexos_obs %}<div class="muted" style="font-size:12.5px;margin-top:4px">{% if m.anexos_obs == "baixando" %}{% if atual.canal == "whatsapp" %}Trazendo o arquivo do WhatsApp...{% elif atual.canal != "email" %}Trazendo o arquivo...{% else %}Trazendo os anexos do Outlook...{% endif %} recarregue em instantes.{% else %}{{ m.anexos_obs }}{% endif %}</div>{% elif m.anexos and not m.arquivos.all %}<div class="muted" style="font-size:12.5px;margin-top:4px">Tinha anexo, que ficou na caixa de e-mail.</div>{% endif %}
           {% if m.tem_historico %}<details><summary>Ver mensagem completa</summary><div class="corpo">{{ m.texto }}</div></details>{% endif %}
         </div>{% endfor %}
       </div>
@@ -66,6 +85,13 @@
         <input type="hidden" name="numero" value="{{ atual.chave }}">{% if atual.pessoa_id %}<input type="hidden" name="pessoa" value="{{ atual.pessoa_id }}">{% elif atual.contato_id %}<input type="hidden" name="contato" value="{{ atual.contato_id }}">{% endif %}
         <textarea name="texto" required placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem"></textarea>
         <div class="rodape"><span class="muted" style="font-size:12.5px">Fica registrada aqui e abre o WhatsApp com o texto pronto. As respostas ainda não voltam para o CRM.</span><button class="btn destaque">Abrir no WhatsApp</button></div>
+      </form>
+      {% elif pode_responder and prazo_social == "fechada" %}<div class="cx-resposta"><div class="alerta">Passaram mais de 7 dias desde a última mensagem do cliente: a Meta não deixa responder pelo {{ atual.get_canal_display }} até ele escrever de novo. Tente outro canal pelo negócio (botão Chamar).</div></div>
+      {% elif pode_responder and prazo_social %}<form class="cx-resposta" method="post" action="/admin/conversas/{{ atual.id }}/responder" enctype="multipart/form-data" data-enviando="Enviando...">{% csrf_token %}
+        {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+        {% if prazo_social == "humano" %}<div class="alerta" style="font-size:13px">Mais de 24 h desde a última mensagem do cliente: a resposta vai como atendimento humano (vale até 7 dias). Evite promoções.</div>{% endif %}
+        <textarea name="texto" placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem" maxlength="2000">{{ rascunho }}</textarea>
+        <div class="rodape"><label class="anexar">📎 Anexar <input type="file" name="anexos" multiple></label><span class="muted" style="font-size:12.5px">Sai pela página da empresa no {{ atual.get_canal_display }}.</span><button class="btn destaque">Enviar</button></div>
       </form>
       {% elif pode_responder %}<form class="cx-resposta" method="post" action="/admin/conversas/{{ atual.id }}/responder" enctype="multipart/form-data" data-enviando="Enviando...">{% csrf_token %}
         {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}

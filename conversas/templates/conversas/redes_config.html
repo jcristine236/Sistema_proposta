@@ -1,0 +1,69 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Facebook e Instagram</h1>
+  <p>Liga a página da empresa no Facebook e o Instagram profissional dela: as mensagens do Messenger e do Direct caem na Caixa de entrada, e a equipe responde pelo CRM.</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+
+<div class="card">
+  <h2>Páginas ligadas</h2>
+  {% for c in contas %}<div class="rede-conta">
+    <div><b>{{ c.page_nome|default:c.page_id }}</b> <span class="selo canal-messenger">Facebook</span>
+      {% if c.ig_id %}· <b>@{{ c.ig_usuario }}</b> <span class="selo canal-instagram">Instagram</span>{% else %}<span class="muted">· sem Instagram profissional ligado à página</span>{% endif %}
+      <div class="muted" style="font-size:12.5px">Ligada em {{ c.conectado_em|data_hora_br }}{% if c.ultimo_evento_em %} · último evento {{ c.ultimo_evento_em|data_hora_br }}{% else %} · nenhum evento ainda{% endif %}{% if c.app_proprio %} · app próprio{% endif %}</div>
+      {% if c.app_proprio %}<div class="muted" style="font-size:12.5px">Webhook do app (objetos Page e Instagram, campo messages): <code style="overflow-wrap:anywhere">{{ c.webhook }}</code> · token de verificação <code>{{ c.token_webhook }}</code></div>{% endif %}
+      {% if c.erro %}<div class="alerta erro" style="margin-top:6px">{{ c.erro }}</div>{% endif %}</div>
+    <form method="post" class="rede-opcoes">{% csrf_token %}<input type="hidden" name="acao" value="opcoes"><input type="hidden" name="conta" value="{{ c.id }}">
+      <label class="check-inline"><input type="checkbox" name="messenger" value="1"{% if c.messenger %} checked{% endif %}> Mensagens do Facebook</label>
+      {% if c.ig_id %}<label class="check-inline"><input type="checkbox" name="instagram" value="1"{% if c.instagram %} checked{% endif %}> Direct do Instagram</label>{% endif %}
+      <label class="check-inline"><input type="checkbox" name="criar_leads" value="1"{% if c.criar_leads %} checked{% endif %}> Quem escrever vira lead</label>
+      <button class="btn claro pequeno">Salvar</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="remover"><input type="hidden" name="conta" value="{{ c.id }}"><button class="btn claro pequeno" data-confirmar="Desligar esta página do CRM? As mensagens param de chegar; as conversas já trazidas continuam.">Desligar</button></form>
+  </div>{% empty %}<p class="muted">Nenhuma página ligada ainda.</p>{% endfor %}
+
+  {% if plataforma %}<div style="margin-top:14px"><button type="button" class="btn destaque" id="rd-login">Conectar com o Facebook</button>
+    <p class="muted" style="font-size:12.5px">Entre com o Facebook de quem administra a página. Na janela da Meta, escolha as páginas e os Instagrams que o CRM pode atender; depois, escolha aqui quais ligar.</p>
+    <div class="alerta erro" id="rd-erro" hidden></div></div>
+  {% else %}<div class="alerta" style="margin-top:12px">Conexão pelo Facebook ainda não disponível nesta plataforma. Dá para ligar com um app próprio da Meta (abaixo).</div>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Como funciona</h2>
+  <ul style="font-size:13.5px;line-height:1.7;margin:0;padding-left:18px">
+    <li>O Instagram precisa ser <b>profissional</b> (comercial ou criador) e estar <b>ligado à página</b> do Facebook. No app do Instagram, ative também "Permitir acesso às mensagens" (Configurações → Mensagens → Ferramentas conectadas).</li>
+    <li>Só dá para responder quem escreveu antes: livre até 24 h depois da última mensagem do cliente e, como atendimento humano, até 7 dias. Depois disso, só quando ele escrever de novo.</li>
+    <li>Quem escreve não informa telefone nem e-mail: o CRM cria o lead com o nome do perfil (se marcado) ou você vincula a conversa a uma pessoa já cadastrada.</li>
+    <li>Respostas dadas pelo app do Instagram ou pela Caixa de entrada da Meta também aparecem aqui.</li>
+  </ul>
+</div>
+
+<details class="card"><summary><b>Avançado</b> <span class="muted">· ligar com app próprio da Meta</span></summary>
+  <form method="post" style="margin-top:12px;max-width:560px">{% csrf_token %}<input type="hidden" name="acao" value="manual">
+    <div class="campo"><label>ID da página</label><input name="page_id" inputmode="numeric"></div>
+    <div class="campo"><label>Token da página (permanente)</label><input name="token" type="password" autocomplete="off"></div>
+    <div class="campo"><label>Chave secreta do app</label><input name="app_secret" type="password" autocomplete="off"></div>
+    <button class="btn claro">Ligar com app próprio</button>
+  </form>
+</details>
+
+{% if plataforma %}
+<form id="rd-form" method="post" hidden>{% csrf_token %}<input type="hidden" name="acao" value="login"><input type="hidden" name="token" id="rd-token"></form>
+<script nonce="{{ request.csp_nonce }}">
+  (function () {
+    var botao = document.getElementById("rd-login"), erro = document.getElementById("rd-erro");
+    function falhou(t) { erro.textContent = t; erro.hidden = false; botao.disabled = false; botao.textContent = "Conectar com o Facebook"; }
+    window.fbAsyncInit = function () { FB.init({ appId: "{{ meta_app_id|escapejs }}", xfbml: false, version: "{{ meta_versao|escapejs }}" }); };
+    botao.addEventListener("click", function () {
+      if (!window.FB) { falhou("O login da Meta não carregou. Verifique bloqueadores de anúncio e tente de novo."); return; }
+      botao.disabled = true; botao.textContent = "Aguardando a Meta...";
+      FB.login(function (r) {
+        var t = r && r.authResponse && r.authResponse.accessToken;
+        if (!t) { falhou("O login na Meta não terminou."); return; }
+        document.getElementById("rd-token").value = t; document.getElementById("rd-form").submit();
+      }, {% if config_id %}{ config_id: "{{ config_id|escapejs }}" }{% else %}{ scope: "{{ escopos|escapejs }}", return_scopes: true }{% endif %});
+    });
+  })();
+</script>
+<script async defer crossorigin="anonymous" src="https://connect.facebook.net/pt_BR/sdk.js" nonce="{{ request.csp_nonce }}"></script>
+{% endif %}
+{% endblock %}

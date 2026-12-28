@@ -1,0 +1,13 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/conversas/redes" class="muted">← Facebook e Instagram</a><h1>Escolha as páginas</h1>
+  <p>Marque as páginas que a equipe vai atender pelo CRM. O Instagram ligado a cada página vem junto.</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+<form method="post" class="card" style="max-width:720px">{% csrf_token %}
+  {% for p in paginas %}<label class="rede-pagina"><input type="checkbox" name="pagina" value="{{ p.id }}"{% if p.ligada or paginas|length == 1 %} checked{% endif %}>
+    <span><b>{{ p.nome }}</b> <span class="selo canal-messenger">Facebook</span>{% if p.ig_id %} · @{{ p.ig_usuario }} <span class="selo canal-instagram">Instagram</span>{% else %} <span class="muted">· sem Instagram profissional</span>{% endif %}{% if p.ligada %} <span class="selo ok">já ligada</span>{% endif %}</span></label>
+  {% empty %}<p class="muted">Nenhuma página apareceu. Confira se a sua conta administra a página e se você marcou as páginas na janela da Meta; depois, conecte de novo.</p>{% endfor %}
+  {% if paginas %}<div style="margin-top:12px"><button class="btn destaque">Ligar páginas marcadas</button></div>{% endif %}
+</form>
+{% endblock %}

@@ -37,7 +37,27 @@ servidor, chave nem webhook; isso é da plataforma.
 - **Interno / enquanto o app não é aprovado:** dá para ligar pela opção "app próprio" (Avançado),
   com um app da própria CADDI e um token permanente de usuário do sistema.
 
+## Facebook e Instagram (Conversas)
+
+O cliente clica em **Configurações → Facebook e Instagram → Conectar com o Facebook**, escolhe as
+páginas e pronto. Usa o **mesmo app da Meta** do WhatsApp oficial (não precisa criar outro), mas pede
+mais permissões na revisão:
+
+- `pages_show_list`, `pages_messaging`, `pages_manage_metadata`, `pages_read_engagement`,
+  `instagram_basic`, `instagram_manage_messages`, `business_management`.
+- Para responder entre 24 h e 7 dias: recurso **Human Agent** (pedido junto da revisão do app).
+- Webhooks do app: objetos **Page** e **Instagram**, campo `messages` (e `messaging_postbacks`,
+  `message_echoes`, `message_reads`, `message_deliveries` para a página), endereço
+  `https://<domínio público do CRM>/api/conversas/meta`, com o mesmo `META_WEBHOOK_VERIFY_TOKEN`.
+- Opcional: configuração do "Login do Facebook para Empresas" → `META_SOCIAL_CONFIG_ID` (sem ela, o
+  login pede as permissões pela lista acima).
+- O CRM entrega à Meta os arquivos enviados por um link temporário (1 hora) em
+  `/api/conversas/arquivo/...`, que precisa ser acessível pela internet.
+- **Não precisa de servidor extra.**
+- **Interno / antes da aprovação:** "Avançado → app próprio" com o token permanente da página da
+  CADDI (o app em modo de desenvolvimento já atende quem administra a página).
+
 ### 3. Endereço público
 
-Os dois webhooks chegam pelo domínio público (o mesmo das propostas ou `PUBLIC_BASE_URL`). O painel
+Os webhooks (WhatsApp, Facebook e Instagram) chegam pelo domínio público (o mesmo das propostas ou `PUBLIC_BASE_URL`). O painel
 pode continuar restrito, mas `/api/conversas/` precisa ser acessível pela internet.

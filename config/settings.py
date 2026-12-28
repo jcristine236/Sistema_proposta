@@ -79,6 +79,9 @@ META_APP_SECRET = env("META_APP_SECRET", default="")
 META_WA_CONFIG_ID = env("META_WA_CONFIG_ID", default="")
 META_WEBHOOK_VERIFY_TOKEN = env("META_WEBHOOK_VERIFY_TOKEN", default="")
 META_GRAPH_VERSION = env("META_GRAPH_VERSION", default="v23.0")
+# Facebook e Instagram (Direct/Messenger) pelo mesmo app; configuração do "Login do Facebook para Empresas"
+# (opcional: sem ela, o login pede as permissões pela lista de escopos)
+META_SOCIAL_CONFIG_ID = env("META_SOCIAL_CONFIG_ID", default="")
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",

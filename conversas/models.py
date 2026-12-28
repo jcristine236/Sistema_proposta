@@ -14,6 +14,8 @@ def _id():
 class Canal(models.TextChoices):
     EMAIL = "email", "E-mail"
     WHATSAPP = "whatsapp", "WhatsApp"
+    MESSENGER = "messenger", "Facebook"
+    INSTAGRAM = "instagram", "Instagram"
 
 
 class Conversa(models.Model):
@@ -56,6 +58,7 @@ class Origem(models.TextChoices):
     RECEBIDA = "recebida", "Recebida"
     WHATSAPP_WEB = "wa_web", "Pelo WhatsApp Web"
     CELULAR = "celular", "Pelo celular"
+    APP_META = "app_meta", "Pelo app da Meta"
 
 
 class Mensagem(models.Model):
@@ -136,3 +139,30 @@ class ConfigWhatsapp(models.Model):
     @property
     def oficial(self) -> bool:
         return self.provedor == self.Provedor.OFICIAL
+
+
+class ContaSocial(models.Model):
+    """Página do Facebook (Messenger) e, se tiver, o Instagram profissional ligado a ela. O token da página
+    fica no cofre (provedor "meta.pagina.<page_id>")."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    page_id = models.CharField(max_length=40, unique=True)
+    page_nome = models.CharField(max_length=200, blank=True, default="")
+    ig_id = models.CharField(max_length=40, blank=True, default="", db_index=True)
+    ig_usuario = models.CharField(max_length=100, blank=True, default="")
+    messenger = models.BooleanField(default=True)  # recebe as mensagens da página
+    instagram = models.BooleanField(default=True)  # recebe o Direct do Instagram
+    criar_leads = models.BooleanField(default=True)
+    app_proprio = models.BooleanField(default=False)
+    token_webhook = models.CharField(max_length=64, unique=True)
+    conectado_em = models.DateTimeField(auto_now_add=True)
+    ultimo_evento_em = models.DateTimeField(null=True, blank=True)
+    erro = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        ordering = ["page_nome"]
+
+    @property
+    def cofre(self) -> str:
+        return f"meta.pagina.{self.page_id}"

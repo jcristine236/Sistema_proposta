@@ -93,4 +93,16 @@ def canais(empresa, contato_id=None, pessoa_id=None):
         alvo = f"pessoa={o['pessoa'].id}" if o["pessoa"] else f"contato={o['contato'].id}"
         saida.append({"canal": "whatsapp", "rotulo": "WhatsApp", "nome": o["nome"], "destino": f"+{o['numero']}",
                       "url": f"/admin/conversas/whatsapp?{alvo}&numero={o['numero']}"})
+    # Facebook e Instagram: só dá para responder quem já escreveu (a conversa precisa existir)
+    from django.db.models import Q
+
+    from conversas.models import Conversa
+
+    filtro = Q(pessoa_id__in=[p.id for p in pessoas]) if pessoas else Q()
+    if contato is not None:
+        filtro |= Q(contato=contato)
+    if filtro:
+        for c in Conversa.objects.filter(filtro, empresa=empresa, canal__in=["messenger", "instagram"])[:10]:
+            saida.append({"canal": c.canal, "rotulo": c.get_canal_display(), "nome": c.nome, "destino": c.email or "",
+                          "url": f"/admin/conversas?c={c.id}#fim"})
     return saida

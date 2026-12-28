@@ -45,7 +45,7 @@ DEPARTAMENTOS = [
     Departamento("leads", "Leads", '<path d="M3 4h18l-7 8v6l-4 2v-8z"></path>'),
     Departamento("comercial", "Comercial", '<path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path>'),
     Departamento("conversas", "Conversas", '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"></path>',
-                 em_breve=["Instagram e Facebook"]),
+                 em_breve=[]),
     Departamento("propostas", "Propostas", '<path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path>'),
     Departamento("marketing", "Marketing", '<path d="M3 11v2a1 1 0 001 1h3l5 4V6L7 10H4a1 1 0 00-1 1z"></path><path d="M16 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"></path>',
                  em_breve=["Redes sociais"]),

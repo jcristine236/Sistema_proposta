@@ -73,3 +73,32 @@ def baixar_midia_wa(trabalho, mensagem_id, midia_id, arquivo_nome, mime):
             raise
         Mensagem.objects.filter(pk=m.pk).update(anexos_obs="Não foi possível trazer o arquivo: veja no WhatsApp")
         return {"erro": str(e)[:200]}
+
+
+@tarefa("conversas.perfil_social", modulo="conversas", max_tentativas=4)
+def perfil_social(trabalho, conversa_id):
+    from conversas.models import Conversa
+    from conversas.social import completar_perfil
+
+    c = Conversa.objects.select_related("empresa").filter(pk=conversa_id).first()
+    if c is not None:
+        completar_perfil(c)
+    return {"ok": bool(c)}
+
+
+@tarefa("conversas.baixar_midia_social", modulo="conversas", max_tentativas=4)
+def baixar_midia_social(trabalho, mensagem_id, midias):
+    from conversas.meta import ErroMeta
+    from conversas.models import Mensagem
+    from conversas.social import baixar_midias
+
+    m = Mensagem.objects.select_related("empresa").filter(pk=mensagem_id).first()
+    if m is None:
+        return {"trazidos": 0}
+    try:
+        return {"trazidos": baixar_midias(m, [tuple(x) for x in midias])}
+    except ErroMeta as e:
+        if e.temporario:
+            raise
+        Mensagem.objects.filter(pk=m.pk).update(anexos_obs="Não foi possível trazer o arquivo: veja no app")
+        return {"erro": str(e)[:200]}

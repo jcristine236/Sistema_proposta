@@ -94,6 +94,7 @@ def caixa(request):
         "rascunho": request.session.pop("conversas_rascunho", ""),
         **(_contexto_modelos(empresa, atual, wa_ligado(empresa)) if atual and atual.canal == "whatsapp"
            else {"precisa_modelo": False}),
+        "prazo_social": _prazo_social(atual),
     })
 
 
@@ -111,6 +112,16 @@ def responder(request, cid):
         except (wa.ErroEnvio, correio.ErroEnvio) as e:
             request.session["conversas_erro"] = str(e)
             request.session["conversas_rascunho"] = request.POST.get("texto", "")[:4000]
+        return redirect(destino)
+    if c.canal in ("messenger", "instagram"):
+        from conversas import social
+
+        try:
+            social.enviar(request, c, request.POST.get("texto", ""),
+                          correio.ler_uploads(request.FILES.getlist("anexos"), whatsapp=True))
+        except (social.ErroEnvio, correio.ErroEnvio) as e:
+            request.session["conversas_erro"] = str(e)
+            request.session["conversas_rascunho"] = request.POST.get("texto", "")[:2000]
         return redirect(destino)
     try:
         anexos = correio.ler_uploads(request.FILES.getlist("anexos"))
@@ -139,6 +150,24 @@ def acao(request, cid):
         c.responsavel = next((x for x in _usuarios(request.empresa) if x.id == rid), None)
     elif a == "assumir" and pode_agir(request, "conversas", "responder"):
         c.responsavel = u
+    elif a == "vincular" and pode_agir(request, "conversas", "responder"):
+        p = Pessoa.objects.filter(empresa=request.empresa, id=request.POST.get("pessoa", ""),
+                                  excluido_em__isnull=True).select_related("organizacao").first()
+        if p is not None:
+            c.pessoa, c.contato = p, p.organizacao
+            c.nome = p.nome[:200] if c.canal == "whatsapp" or c.nome in ("Facebook", "Instagram") else c.nome
+            c.save(update_fields=["pessoa", "contato", "nome"])
+            from conversas import social
+
+            social.ligar_na_linha_do_tempo(c, autor=u)
+    elif a == "criar_lead" and pode_agir(request, "conversas", "responder") and c.pessoa_id is None:
+        from conversas import social
+
+        if c.canal in social.SOCIAIS:
+            c.contato, c.pessoa = social.novo_lead(request.empresa, c.canal, c.nome if c.nome not in (
+                "Facebook", "Instagram") else "", c.email.lstrip("@"))
+            c.save(update_fields=["pessoa", "contato"])
+            social.ligar_na_linha_do_tempo(c, autor=u)
     c.save(update_fields=["arquivada", "nao_lida", "responsavel"])
     if a in ("arquivar", "nao_lida"):
         return redirect(f"/admin/conversas?{request.POST.get('lista', '')}")
@@ -313,6 +342,14 @@ def whatsapp(request):
     })
 
 
+def _prazo_social(c):
+    if c is None or c.canal not in ("messenger", "instagram"):
+        return ""
+    from conversas import social
+
+    return social.prazo(c)
+
+
 def _valores(request) -> list:
     return [request.POST.get(f"v{i}", "") for i in range(1, 21) if f"v{i}" in request.POST]
 
@@ -341,6 +378,21 @@ def whatsapp_modelo(request):
     except wa.ErroEnvio as e:
         request.session["conversas_erro"] = str(e)
     return redirect(f"{correio.link(c)}#fim")
+
+
+@exige_sessao("conversas", "responder")
+def buscar_pessoas(request):
+    """Para vincular uma conversa a uma pessoa do CRM: busca por nome, e-mail ou empresa."""
+    from django.http import JsonResponse
+
+    q = (request.GET.get("q") or "").strip()[:80]
+    if len(q) < 2:
+        return JsonResponse({"pessoas": []})
+    qs = Pessoa.objects.filter(empresa=request.empresa, excluido_em__isnull=True).filter(
+        Q(nome__icontains=q) | Q(email__icontains=q) | Q(organizacao__organizacao__icontains=q)
+    ).select_related("organizacao").order_by("nome")[:10]
+    return JsonResponse({"pessoas": [{"id": p.id, "nome": p.nome, "empresa": p.organizacao.organizacao if p.organizacao
+                                      else "", "email": p.email or ""} for p in qs]})
 
 
 def wa_ligado(empresa) -> bool:

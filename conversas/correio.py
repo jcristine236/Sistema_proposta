@@ -201,6 +201,20 @@ def guardar_arquivos(mensagem, arquivos: list[dict]) -> int:
     return len(arquivos)
 
 
+def apagar_mensagem(m) -> None:
+    """Desfaz uma mensagem que não chegou a sair (arquivos e resumo da conversa)."""
+    pasta = pasta_arquivos()
+    for a in m.arquivos.all():
+        (pasta / a.arquivo).unlink(missing_ok=True)
+    c = m.conversa
+    m.delete()
+    ultima = c.mensagens.order_by("-data").first()
+    c.ultima_em = ultima.data if ultima else None
+    c.ultima_direcao = ultima.direcao if ultima else ""
+    c.previa = re.sub(r"\s+", " ", texto_novo(ultima.texto) or ultima.texto)[:200] if ultima else ""
+    c.save(update_fields=["ultima_em", "ultima_direcao", "previa"])
+
+
 def _anexos_recebidos(m, arquivos: list[dict]) -> None:
     """IMAP já traz os arquivos; do Microsoft 365 a fila baixa depois (não atrasa a leitura da caixa)."""
     from fila.tarefas import enfileirar
