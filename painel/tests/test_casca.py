@@ -24,7 +24,7 @@ class CascaTest(Base):
             menu, ["Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
                    "Contatos duplicados", "Painel do comercial", "Relatórios do comercial", "Modelos de proposta", "Produtos e planos",
                    "Criar proposta", "Consultar propostas", "Painel de propostas", "Modelos de e-mail", "Cadências",
-                   "Campanhas de e-mail", "Descadastros", "Painel de marketing", "Minha conta"]
+                   "Busca de leads", "Campanhas de e-mail", "Descadastros", "Painel de marketing", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):
@@ -39,7 +39,7 @@ class CascaTest(Base):
         self.login()
         html = self.client.get("/admin/conta?trocar=1").content.decode()
         # Igual ao Next: "Empresas" depende só de superAdmin (Lateral.tsx), por isso continua
-        self.assertEqual(rotulos_menu(html), ["Empresas", "Tarefas em segundo plano", "Minha conta"])
+        self.assertEqual(rotulos_menu(html), ["Empresas", "Tarefas em segundo plano", "Base de CNPJ", "Minha conta"])
         Usuario.objects.filter(pk=self.admin.pk).update(super_admin=False)
         self.login()
         self.assertEqual(rotulos_menu(self.client.get("/admin/conta").content.decode()), ["Minha conta"])

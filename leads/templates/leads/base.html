@@ -1,0 +1,26 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Base de CNPJ</h1><p>Dados abertos da Receita Federal usados pela Busca de leads. A mesma base atende todas as empresas do sistema.</p></div></div>
+<div class="grade" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start">
+<div class="card"><h2>O que está na base</h2>
+  <p><b>{{ n_estab }}</b> estabelecimento(s) · {{ n_empresas }} empresa(s) · {{ n_socios }} sócio(s) · {{ n_cnaes }} atividade(s) CNAE</p>
+  {% if por_uf %}<div class="tabela-wrap"><table class="tabela"><thead><tr><th>UF</th><th>Estabelecimentos</th></tr></thead><tbody>{% for u in por_uf %}<tr><td>{{ u.uf }}</td><td>{{ u.n }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="muted">Vazia. Faça a primeira importação.</p>{% endif %}
+</div>
+<div class="card"><h2>Como atualizar</h2>
+  <ol style="padding-left:18px;line-height:1.6">
+    <li>No site de dados abertos da Receita Federal (CNPJ), abra a pasta do mês mais recente e baixe os arquivos <span class="mono">.zip</span> para uma pasta do servidor, por exemplo <span class="mono">C:\cnpj\2026-11</span>. Ou deixe o comando baixar, com <span class="mono">--baixar</span> e o endereço da pasta.</li>
+    <li>No servidor, na pasta do sistema, com o ambiente ativo:
+      <pre class="mono" style="white-space:pre-wrap;background:#f1f5f9;padding:10px;border-radius:8px;font-size:12.5px">python manage.py importar_cnpj C:\cnpj\2026-11 --uf SP,MG --cnae 62,63</pre></li>
+    <li>Filtre por UF e/ou CNAE: o Brasil inteiro tem dezenas de milhões de empresas ativas. Use <span class="mono">--secundario</span> para considerar também as atividades secundárias.</li>
+    <li>A Receita atualiza a base todo mês. Cada importação substitui a anterior (o que saiu do filtro ou foi baixado some da busca). Dá para agendar no Agendador de Tarefas do Windows.</li>
+  </ol>
+</div>
+</div>
+<h2 style="margin-top:18px">Importações</h2>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Mês</th><th>Situação</th><th>Filtros</th><th>Resultado</th><th>Quando</th></tr></thead><tbody>
+{% for i in importacoes %}<tr><td>{{ i.competencia }}</td><td>{{ i.get_estado_display }}{% if i.erro %}<div class="muted" style="font-size:12px">{{ i.erro|truncatechars:160 }}</div>{% endif %}</td>
+<td class="muted" style="font-size:12.5px">UF: {{ i.filtros.ufs|join:", "|default:"todas" }} · CNAE: {{ i.filtros.cnaes|join:", "|default:"todos" }}{% if i.filtros.secundario %} (com secundário){% endif %}</td>
+<td class="muted" style="font-size:12.5px">{% for k, v in i.contagens.items %}{{ k }}: {{ v }}{% if not forloop.last %} · {% endif %}{% endfor %}</td><td class="muted">{{ i.iniciada_em|data_hora_br }}</td></tr>
+{% empty %}<tr><td colspan="5" class="vazio">Nenhuma importação ainda.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Busca de leads</h1><p>Empresas da base aberta do CNPJ (Receita Federal){% if ultima %}, atualizada em {{ ultima.competencia }}{% endif %}. Filtre por atividade e região e leve as que interessam para os contatos.</p></div></div>
+{% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
+{% if base_vazia %}<div class="alerta aviso">A base do CNPJ ainda não foi importada neste servidor. {% if request.usuario.super_admin %}Veja como em <a href="/admin/sistema/cnpj">Configurações → Base de CNPJ</a>.{% else %}Peça ao administrador do sistema.{% endif %}</div>{% endif %}
+<form method="get" class="card filtros-leads">
+  <div class="fl-linha">
+    <div class="campo"><label>Atividade (CNAE)</label><input name="cnae" value="{{ b.cnae }}" placeholder="Ex.: 62 ou desenvolvimento de software"></div>
+    <div class="campo fl-uf"><label>UF</label><select name="uf"><option value="">Todas</option>{% for u in ufs %}<option{% if b.uf == u %} selected{% endif %}>{{ u }}</option>{% endfor %}</select></div>
+    <div class="campo"><label>Cidade</label><input name="cidade" value="{{ b.cidade }}" placeholder="Ex.: Campinas"></div>
+    <div class="campo"><label>Porte</label><select name="porte"><option value="">Qualquer</option>{% for k, r in portes %}<option value="{{ k }}"{% if b.porte == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  </div>
+  <details class="fl-mais"{% if b.aberta_de or b.aberta_ate or b.capital_min or b.texto or b.so_matriz %} open{% endif %}><summary>Mais filtros</summary>
+  <div class="fl-linha">
+    <div class="campo"><label>Aberta a partir de</label><input type="date" name="aberta_de" value="{{ b.aberta_de|date:'Y-m-d' }}"></div>
+    <div class="campo"><label>Aberta até</label><input type="date" name="aberta_ate" value="{{ b.aberta_ate|date:'Y-m-d' }}"></div>
+    <div class="campo"><label>Capital social mínimo (R$)</label><input name="capital_min" inputmode="decimal" value="{{ b.capital_min|default_if_none:'' }}"></div>
+    <div class="campo"><label>Nome ou CNPJ</label><input name="q" value="{{ b.texto }}"></div>
+  </div></details>
+  <div class="fl-checks">
+    <label class="check-inline"><input type="checkbox" name="secundario" value="1"{% if b.secundario %} checked{% endif %}> Incluir CNAE secundário</label>
+    <label class="check-inline"><input type="checkbox" name="sem_mei" value="1"{% if b.sem_mei %} checked{% endif %}> Sem MEI</label>
+    <label class="check-inline"><input type="checkbox" name="so_matriz" value="1"{% if b.so_matriz %} checked{% endif %}> Só matriz</label>
+    <label class="check-inline"><input type="checkbox" name="com_email" value="1"{% if b.com_email %} checked{% endif %}> Com e-mail</label>
+    <label class="check-inline"><input type="checkbox" name="com_telefone" value="1"{% if b.com_telefone %} checked{% endif %}> Com telefone</label>
+    <span style="flex:1"></span>
+    <select name="ordem" class="input-inline" aria-label="Ordenar">{% for k, r in ordens %}<option value="{{ k }}"{% if b.ordem == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+    <button class="btn destaque">Buscar</button>
+  </div>
+  {% if cnaes_achados %}<div class="muted fl-cnaes">Atividades: {% for c in cnaes_achados %}<span class="chip">{{ c.codigo }} · {{ c.descricao|truncatechars:60 }}</span>{% endfor %}</div>{% endif %}
+</form>
+
+{% if b.vazia %}
+<div class="card vazio-leads"><b>Comece pela atividade ou pela região.</b><p class="muted">Ex.: CNAE <span class="mono">62</span> (tecnologia da informação) em <b>SP</b>, cidade <b>Campinas</b>, só com e-mail.</p></div>
+{% else %}
+<form method="post" action="/admin/leads/adicionar" data-form-leads>{% csrf_token %}<input type="hidden" name="voltar" value="{{ qs_base }}">
+<div class="barra-leads">
+  <div><b>{% if mais %}Mais de {{ total }}{% else %}{{ total }}{% endif %}</b> empresa(s){% if total %} · página {{ pagina }}{% endif %}</div>
+  {% if pode_adicionar and resultados %}<div class="acoes-leads">
+    <label class="check-inline"><input type="checkbox" data-todos> Selecionar a página</label>
+    <select name="etiqueta" class="input-inline" aria-label="Etiqueta"><option value="">Sem etiqueta</option>{% for e in etiquetas %}<option value="{{ e.id }}">{{ e.nome }}</option>{% endfor %}</select>
+    <input name="nova_etiqueta" class="input-inline" placeholder="ou nova etiqueta" maxlength="40" style="width:150px">
+    <label class="check-inline" title="Nomes dos sócios que são pessoas físicas, como pessoas do contato"><input type="checkbox" name="socios" value="1"> Com sócios</label>
+    <button class="btn pequeno" data-adicionar disabled>Adicionar aos contatos (<span data-n>0</span>)</button>
+  </div>{% endif %}
+</div>
+<div class="lista-leads">
+{% for e in resultados %}<div class="lead{% if e.ja_contato %} ja{% endif %}">
+  {% if pode_adicionar %}<input type="checkbox" name="cnpj" value="{{ e.cnpj }}" aria-label="Selecionar {{ e.nome }}"{% if e.ja_contato %} disabled{% endif %}>{% endif %}
+  <div class="lead-corpo">
+    <div class="lead-topo"><b>{{ e.nome|title }}</b>{% if e.ja_contato %} <span class="status ACEITA">Já nos contatos</span>{% endif %}{% if e.empresa.mei %} <span class="status RASCUNHO">MEI</span>{% endif %}{% if not e.matriz %} <span class="status RASCUNHO">Filial</span>{% endif %}</div>
+    <div class="muted lead-linha">{% if e.razao and e.nome_fantasia %}{{ e.razao|title }} · {% endif %}<span class="mono">{{ e.cnpj_fmt }}</span> · {{ e.cidade }}/{{ e.uf }}{% if e.inicio %} · aberta em {{ e.inicio|date:"d/m/Y" }}{% endif %}</div>
+    <div class="lead-linha">{{ e.cnae }} · {{ e.cnae_desc }}</div>
+    <div class="lead-linha lead-info">{% if e.empresa.get_porte_display and e.empresa.porte != "00" %}<span>{{ e.empresa.get_porte_display }}</span>{% endif %}{% if e.empresa.capital %}<span>Capital R$ {{ e.empresa.capital|floatformat:"0g" }}</span>{% endif %}{% if e.telefone_fmt %}<span>☎ {{ e.telefone_fmt }}</span>{% endif %}{% if e.email %}<span>✉ {{ e.email }}</span>{% endif %}</div>
+    {% if e.socios %}<div class="lead-linha muted">Sócios: {% for s in e.socios|slice:":4" %}{{ s.0|title }}{% if s.1 %} ({{ s.1 }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}{% if e.socios|length > 4 %} e mais {{ e.socios|length|add:"-4" }}{% endif %}</div>{% endif %}
+  </div>
+</div>{% empty %}<div class="card vazio-leads">Nenhuma empresa com esses filtros.</div>{% endfor %}
+</div>
+</form>
+{% if tem_anterior or tem_proxima %}<nav class="paginacao-leads">{% if tem_anterior %}<a class="btn claro pequeno" href="?{{ qs_base }}&pagina={{ pagina|add:'-1' }}">← Anterior</a>{% endif %}{% if tem_proxima %}<a class="btn claro pequeno" href="?{{ qs_base }}&pagina={{ pagina|add:'1' }}">Próxima →</a>{% endif %}</nav>{% endif %}
+<p class="muted" style="font-size:12.5px;margin-top:14px">Dados públicos da Receita Federal. Os contatos entram com base legal "legítimo interesse" e <b>sem</b> aceite de marketing: só passam a receber campanhas quando a pessoa concordar. O telefone e o e-mail cadastrados na Receita às vezes são do escritório de contabilidade.</p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var f = document.querySelector("[data-form-leads]");
+  if (!f) return;
+  var botao = f.querySelector("[data-adicionar]"), n = f.querySelector("[data-n]"), todos = f.querySelector("[data-todos]");
+  function caixas() { return f.querySelectorAll('input[name=cnpj]:not(:disabled)'); }
+  function contar() {
+    var k = f.querySelectorAll('input[name=cnpj]:checked').length;
+    if (n) n.textContent = k;
+    if (botao) botao.disabled = k === 0;
+  }
+  f.addEventListener("change", function (ev) {
+    if (ev.target === todos) caixas().forEach(function (c) { c.checked = todos.checked; });
+    contar();
+  });
+  contar();
+})();
+</script>{% endblock %}

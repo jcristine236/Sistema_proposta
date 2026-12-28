@@ -83,6 +83,12 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   token de cada envio; quem sai entra em `Supressao` e perde o "aceita marketing". O envio usa
   SMTP de um provedor (Amazon SES, Brevo, SendGrid, Mailgun...) cuja senha fica no cofre; o modo
   teste não envia nada. Tudo sai pelo trabalhador (fila).
+- **Busca de leads** (`leads/`): empresas da base aberta do CNPJ (Receita Federal), filtradas por
+  CNAE (código ou palavra), UF, cidade, porte, abertura, capital, e-mail/telefone. As selecionadas
+  viram contatos (com etiqueta e, se pedido, os sócios pessoa física), com base legal "legítimo
+  interesse" e **sem** aceite de marketing. A base é da plataforma (não de uma empresa) e é carregada
+  pelo comando `importar_cnpj` (`leads/receita.py`), que lê os ZIPs da Receita filtrando por UF/CNAE.
+  CPFs não são guardados (nem o que a Receita põe no nome do MEI).
 - **Multiempresa**: todo dado pertence a uma empresa; usuários podem atuar em mais de
   uma; o campo `super_admin` prepara o uso futuro como produto.
 
@@ -96,6 +102,7 @@ Sistema_proposta/
   painel/                    telas do painel (/admin)
   publico/                   proposta pública (/p/<link>), rastreio, aceite, webhook D4Sign
   marketing/                 modelos de e-mail, campanhas, cadências, descadastros
+  leads/                     base aberta do CNPJ e busca de leads (comando importar_cnpj)
   fila/                      tarefas em segundo plano (comando trabalhador)
   integracoes/               D4Sign, cofre de credenciais, webhooks
   seed/                      empresas e modelos iniciais (comando semear)

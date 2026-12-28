@@ -1,0 +1,25 @@
+/* Busca de leads */
+.filtros-leads { margin-bottom: 14px !important; }
+.fl-linha { display: grid; grid-template-columns: 2fr .8fr 1.4fr 1.2fr; gap: 12px; }
+.fl-linha .campo { margin-bottom: 8px; }
+.fl-mais summary { cursor: pointer; font-weight: 600; font-size: 13px; margin: 2px 0 8px; color: var(--muted); }
+.fl-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 4px; }
+.fl-checks .check-inline { margin: 0; }
+.fl-cnaes { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; }
+.fl-cnaes .chip { cursor: default; }
+.chip { font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: #fff; }
+.barra-leads { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 10px; }
+.acoes-leads { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.acoes-leads .check-inline { margin: 0; }
+.lista-leads { display: grid; gap: 8px; }
+.lead { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.lead input[type="checkbox"] { margin-top: 4px; }
+.lead.ja { opacity: .7; }
+.lead-corpo { min-width: 0; flex: 1; }
+.lead-topo { font-size: 15px; }
+.lead-linha { font-size: 13px; margin-top: 3px; overflow-wrap: anywhere; }
+.lead-info { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.vazio-leads { text-align: center; padding: 28px !important; }
+.paginacao-leads { display: flex; gap: 8px; justify-content: center; margin-top: 14px; }
+.status.RASCUNHO { background: #f1f5f9; color: #64748b; }
+@media (max-width: 900px) { .fl-linha { grid-template-columns: 1fr 1fr; } }

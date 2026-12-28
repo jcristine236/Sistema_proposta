@@ -8,5 +8,6 @@ urlpatterns = [
     path("", include("agenda.urls")),
     path("", include("comercial.urls")),
     path("", include("marketing.urls")),
+    path("", include("leads.urls")),
     path("", include("propostas.urls")),
 ]

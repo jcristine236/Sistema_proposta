@@ -188,6 +188,19 @@ primeiro envio, cadastre no DNS do domínio do remetente os registros **SPF**, *
 **DMARC** que o provedor indicar; sem eles os e-mails caem no spam. Os links de abertura, clique
 e descadastro usam o domínio das propostas da empresa (`/e/...`), que o Caddy já deixa público.
 
+**Base do CNPJ (Busca de leads).** Baixe os `.zip` do mês no site de dados abertos do CNPJ da
+Receita Federal para uma pasta (ex.: `C:\cnpj\2026-11`) e importe filtrando pelo que interessa:
+
+```powershell
+python manage.py importar_cnpj C:\cnpj\2026-11 --uf SP,MG --cnae 62,63
+```
+
+O Brasil inteiro, sem filtro, passa de 60 milhões de linhas e ocupa dezenas de GB no banco.
+A importação leva de minutos a horas, conforme o filtro; rode fora do horário de uso. Para
+atualizar todo mês, agende o mesmo comando no Agendador de Tarefas do Windows (com `--baixar` e o
+endereço da pasta do mês, se preferir que ele baixe sozinho). O andamento aparece em
+**Configurações → Sistema → Base de CNPJ**.
+
 Os webhooks das integrações chegam em `https://<painel>/webhooks/<provedor>`. Se o painel
 estiver restrito ao IP do escritório, use o domínio das propostas
 (`https://propostas.caddi.com.br/webhooks/<provedor>`): o Caddy já libera esse caminho lá.
