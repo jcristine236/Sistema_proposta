@@ -2,6 +2,7 @@
 configuração da empresa."""
 
 from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 
 from django.db.models import Q
 from django.http import Http404
@@ -11,7 +12,8 @@ from django.views.decorators.http import require_POST
 
 from assistente import ia, servicos
 from assistente.ia import NOMES_METODOS
-from assistente.models import Material, Situacao, Sugestao, Tipo, TipoMaterial
+from assistente.models import (Material, ModeloIA, PacoteIA, PlanoIA, Situacao, SituacaoPacote, Sugestao,
+                               Tipo, TipoMaterial)
 from conversas.ouvintes import visiveis
 from nucleo.auth import exige_sessao, pode_agir
 from nucleo.limite import permitir
@@ -57,10 +59,9 @@ def lista(request):
         s.nome = (s.pessoa.nome if s.pessoa else s.conversa.nome) or s.conversa.email or "Lead"
         s.canal_nome = servicos.NOMES_CANAL.get(s.canal, s.canal)
     cfg = servicos.config(empresa)
-    gasto = servicos.uso(empresa)
     return render(request, "assistente/lista.html", {
         "lista": lista, "ver": ver, "filtros": FILTROS, "cfg": cfg,
-        "usadas": gasto.sugestoes if gasto else 0, "indisponivel": servicos.disponivel(empresa),
+        "cota": servicos.cota(empresa), "indisponivel": servicos.disponivel(empresa),
         "resultados": servicos.resultados(empresa), "n_materiais": Material.objects.filter(
             empresa=empresa, ativo=True).count(),
         "pode_usar": pode_agir(request, "assistente", "usar"),
@@ -137,7 +138,8 @@ def configurar(request):
         cfg.dias_sem_resposta = numero("dias_sem_resposta", 1, 60, 3)
         cfg.hora_inicio = numero("hora_inicio", 0, 23, 8)
         cfg.hora_fim = numero("hora_fim", 1, 24, 18)
-        cfg.limite_mes = numero("limite_mes", 0, 100000, 300)
+        if request.usuario.super_admin:  # a cota é do plano contratado: o cliente não muda a própria
+            cfg.limite_mes = numero("limite_mes", 0, 100000, 300)
         cfg.modo_estrito = bool(p.get("modo_estrito"))
         cfg.metodo = p.get("metodo") if p.get("metodo") in dict(NOMES_METODOS) else ""
         cfg.intervalos = servicos.ler_intervalos(p.get(f"toque{i}") for i in range(2, servicos.MAX_TOQUES + 1))
@@ -160,7 +162,8 @@ def configurar(request):
     return render(request, "assistente/config.html", {
         "cfg": cfg, "erro": erro, "ok": request.session.pop("ia_ok", ""), "uso": gasto,
         "instalado": ia.configurada(), "metodos": NOMES_METODOS,
-        "toques": _campos_toques(cfg), "regras": servicos.regras_time(cfg),
+        "toques": _campos_toques(cfg), "regras": servicos.regras_time(cfg), "cota": servicos.cota(empresa),
+        "super": request.usuario.super_admin,
         "n_materiais": Material.objects.filter(empresa=empresa, ativo=True).count(),
     })
 
@@ -256,4 +259,101 @@ def material(request, numero=None):
                   "quando": request.GET.get("quando", "")[:300]}
     return render(request, "assistente/material.html", {
         "m": m, "v": v, "erro": erro, "tipos": TipoMaterial.choices, "etapas": _etapas(empresa),
+    })
+
+
+@exige_sessao("assistente", "configurar")
+@require_POST
+def pacote(request):
+    if not servicos.config(request.empresa).plano_id:
+        request.session["ia_ok"] = "Uso interno, sem plano: o limite é ajustado em Planos da IA."
+        return redirect("/admin/assistente/config")
+    p = servicos.pedir_pacote(request.empresa, request.usuario)
+    request.session["ia_ok"] = (f"Pedido de +{p.sugestoes} sugestões enviado. Assim que for liberado, elas entram na "
+                                "cota deste mês.")
+    return redirect("/admin/assistente/config")
+
+
+# ---- Planos da IA (superadministrador) ---------------------------------------------------------------
+
+def _dinheiro(valor) -> Decimal:
+    """Aceita "1997", "1997.50" e "1.997,50"."""
+    texto = str(valor or "0").strip().replace("R$", "").strip()
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")
+    try:
+        return max(Decimal(texto or "0"), Decimal(0)).quantize(Decimal("0.01"))
+    except InvalidOperation:
+        return Decimal(0)
+
+
+def _inteiro(valor, padrao=0, maximo=1_000_000) -> int:
+    try:
+        return min(max(int(valor), 0), maximo)
+    except (TypeError, ValueError):
+        return padrao
+
+
+@exige_sessao()
+def planos(request):
+    if not request.usuario.super_admin:
+        return redirect("/admin/sem-permissao")
+    from nucleo.models import Empresa
+
+    if request.method == "POST":
+        p, acao = request.POST, request.POST.get("acao")
+        if acao == "plano":
+            plano = PlanoIA.objects.filter(id=p.get("id")).first() if p.get("id") else PlanoIA()
+            nome = (p.get("nome") or "").strip()[:60]
+            if not nome:
+                request.session["ia_erro"] = "Dê um nome ao plano."
+                return redirect("/admin/assistente/planos")
+            plano.nome = nome
+            plano.sugestoes_mes = _inteiro(p.get("sugestoes_mes"), 100)
+            plano.modelo = p.get("modelo") if p.get("modelo") in dict(ModeloIA.choices) else ModeloIA.PADRAO
+            plano.preco_mensal = _dinheiro(p.get("preco_mensal"))
+            plano.pacote_sugestoes = _inteiro(p.get("pacote_sugestoes"), 100) or 100
+            plano.pacote_preco = _dinheiro(p.get("pacote_preco"))
+            plano.ativo = bool(p.get("ativo"))
+            plano.ordem = _inteiro(p.get("ordem"), 0, 999)
+            plano.save()
+            request.session["ia_ok"] = f"Plano {plano.nome} salvo."
+        elif acao == "empresa":
+            e = Empresa.objects.filter(id=p.get("empresa")).first()
+            if e is not None:
+                cfg = servicos.config(e)
+                cfg.plano = PlanoIA.objects.filter(id=p.get("plano")).first() if p.get("plano") else None
+                if not cfg.plano:
+                    cfg.limite_mes = _inteiro(p.get("limite_mes"), cfg.limite_mes, 100000)
+                cfg.save(update_fields=["plano", "limite_mes", "atualizado_em"])
+                request.session["ia_ok"] = f"{e.nome}: " + (f"plano {cfg.plano.nome}." if cfg.plano else
+                                                            f"sem plano, limite interno de {cfg.limite_mes}.")
+        elif acao == "lancar":
+            e = Empresa.objects.filter(id=p.get("empresa")).first()
+            qtd = _inteiro(p.get("sugestoes"))
+            if e is not None and qtd:
+                pac = PacoteIA.objects.create(empresa=e, mes=servicos.mes_atual(), sugestoes=qtd,
+                                              preco=_dinheiro(p.get("preco")), pedido_por=request.usuario)
+                servicos.liberar_pacote(pac, request.usuario)
+                request.session["ia_ok"] = f"+{qtd} sugestões liberadas para {e.nome} neste mês."
+        elif acao in ("liberar", "recusar"):
+            pac = PacoteIA.objects.filter(id=p.get("pacote"), situacao=SituacaoPacote.PEDIDO).first()
+            if pac is not None:
+                servicos.liberar_pacote(pac, request.usuario, liberar=acao == "liberar")
+                request.session["ia_ok"] = (f"Pacote de {pac.empresa.nome} " +
+                                            ("liberado." if acao == "liberar" else "recusado."))
+        return redirect("/admin/assistente/planos")
+
+    mes = request.GET.get("mes") or servicos.mes_atual()
+    if len(mes) != 7 or mes[4] != "-":
+        mes = servicos.mes_atual()
+    linhas = servicos.painel_plataforma(mes)
+    soma = {"custo": sum((li["custo"] for li in linhas), Decimal(0)),
+            "receita": sum((li["receita"] for li in linhas if li["cota"]["plano"]), Decimal(0)),
+            "margem": sum((li["margem"] for li in linhas if li["cota"]["plano"]), Decimal(0))}
+    return render(request, "assistente/planos.html", {
+        "planos": PlanoIA.objects.all(), "modelos": ModeloIA.choices, "linhas": linhas, "soma": soma, "mes": mes,
+        "pedidos": PacoteIA.objects.filter(situacao=SituacaoPacote.PEDIDO).select_related("empresa", "pedido_por"),
+        "cotacao": servicos.cotacao(), "ok": request.session.pop("ia_ok", ""),
+        "erro": request.session.pop("ia_erro", ""),
     })

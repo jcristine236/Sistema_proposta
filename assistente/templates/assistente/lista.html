@@ -5,9 +5,9 @@
   <p>O assistente lê o histórico de cada lead (e-mail, WhatsApp e redes) e avisa quando vale chamar de novo: o que escrever, por onde e quando. Leads sem resposta há {{ cfg.dias_sem_resposta }} dia{{ cfg.dias_sem_resposta|pluralize }} ou mais entram aqui sozinhos.</p></div>
   <div class="pb-botoes"><a class="btn claro" href="/admin/assistente/playbook">Playbook</a>{% if pode_configurar %}<a class="btn claro" href="/admin/assistente/config">Configurar</a>{% endif %}</div></div>
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
-{% if indisponivel %}<div class="alerta">{{ indisponivel }}</div>{% endif %}
+{% if indisponivel %}<div class="alerta">{{ indisponivel }}</div>{% elif cota.pct >= 80 %}<div class="alerta">Já foram usadas {{ cota.usadas }} de {{ cota.total }} sugestões deste mês.{% if pode_configurar %} <a href="/admin/assistente/config#consumo">Pedir pacote extra</a>{% endif %}</div>{% endif %}
 <div class="ia-filtros">{% for k, n in filtros %}<a href="?ver={{ k }}" class="{% if k == ver %}on{% endif %}">{{ n }}</a>{% endfor %}
-  <span class="muted">{{ usadas }} de {{ cfg.limite_mes }} sugestões usadas neste mês{% if resultados.geral.enviadas %} · {{ resultados.geral.taxa }}% de resposta nas enviadas{% endif %}</span></div>
+  <span class="muted">{{ cota.usadas }} de {{ cota.total }} sugestões usadas neste mês{% if resultados.geral.enviadas %} · {{ resultados.geral.taxa }}% de resposta nas enviadas{% endif %}</span></div>
 {% if not n_materiais %}<div class="alerta">O playbook comercial está vazio: a IA está usando só boas práticas gerais. <a href="/admin/assistente/playbook">Cadastrar o material do time</a></div>{% endif %}
 
 {% for s in lista %}<div class="card ia-card{% if s.atrasada %} atrasada{% endif %}">

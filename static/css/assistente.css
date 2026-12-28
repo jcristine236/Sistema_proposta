@@ -67,3 +67,18 @@
 .ia-manual h3 { font-size: .95rem; margin: 16px 0 4px; }
 .ia-manual ul { margin: 0; padding-left: 20px; }
 .ia-manual li { margin: 3px 0; line-height: 1.45; }
+.ia-barra { height: 10px; border-radius: 6px; background: #e2e8f0; overflow: hidden; margin: 8px 0; }
+.ia-barra span { display: block; height: 100%; background: #16a34a; }
+.ia-barra.quase span { background: #ca8a04; }
+.ia-barra.cheia span { background: #dc2626; }
+.ia-planos table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.ia-planos th, .ia-planos td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+.ia-planos td.num, .ia-planos th.num { text-align: right; white-space: nowrap; }
+.ia-planos input, .ia-planos select { padding: 6px 8px; font-size: .88rem; max-width: 100%; }
+.ia-planos input[type=number] { width: 90px; }
+.ia-planos form.linha { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0; }
+.ia-planos .neg { color: #dc2626; font-weight: 600; }
+.ia-planos .pos { color: #16a34a; font-weight: 600; }
+.ia-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ia-resumo .card { margin: 0; }
+.ia-resumo b { font-size: 1.4rem; display: block; }

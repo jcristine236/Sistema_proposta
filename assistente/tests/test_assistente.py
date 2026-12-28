@@ -507,3 +507,140 @@ class RegrasTest(AssistenteBase):
         self.assertContains(r, "daqui a 45 dias")
         self.assertContains(r, 'name="toque2" min="1" max="60" value="4"')
         self.assertContains(r, 'name="toque3" min="1" max="60" value=""')
+
+
+@override_settings(IA_MODELO_INTERMEDIARIO="modelo-medio", IA_MODELO_LEVE="claude-haiku-5-5", IA_AVISO_EMAIL="dono@plataforma.com",
+                   IA_COTACAO_DOLAR="5.00")
+class PlanosTest(AssistenteBase):
+    def plano(self, **kw):
+        from assistente.models import PlanoIA
+
+        dados = {"nome": "Teste", "sugestoes_mes": 5, "modelo": "intermediario", "preco_mensal": "300",
+                 "pacote_sugestoes": 10, "pacote_preco": "50"}
+        dados.update(kw)
+        p = PlanoIA.objects.create(**dados)
+        ConfigIA.objects.update_or_create(empresa=self.caddi, defaults={"plano": p})
+        return p
+
+    def admin_cliente(self):
+        from nucleo.models import Membro
+        from nucleo.permissoes import PERFIS
+
+        u = Usuario.objects.create_user("gestor@cliente.com", "senha-forte-123", nome="Gestor",
+                                        permissoes=PERFIS["administrador"]["permissoes"])
+        u.trocar_senha = False
+        u.save()
+        Membro.objects.create(usuario=u, empresa=self.caddi)
+        return u
+
+    def test_cota_do_plano_modelo_e_custo(self):
+        self.plano(sugestoes_mes=2)
+        c = cliente()
+        with mock.patch.object(ia, "_cliente", return_value=c):
+            servicos.gerar(self.wa, "retomada")
+            servicos.gerar(self.wa, "retomada")
+        kw = c.beta.messages.create.call_args.kwargs
+        self.assertEqual(kw["model"], "modelo-medio")
+        self.assertEqual(kw["fallbacks"], "default")
+        self.assertIn("As 2 sugestões do mês acabaram", servicos.disponivel(self.caddi))
+        u = servicos.uso(self.caddi)
+        self.assertEqual(u.sugestoes, 2)
+        self.assertGreater(u.custo_usd, 0)
+        # Modelo leve: sem troca automática no servidor
+        self.plano(modelo="leve")
+        with mock.patch.object(ia, "_cliente", return_value=cliente()) as fab:
+            servicos.gerar(self.wa, "retomada")
+        kw = fab.return_value.beta.messages.create.call_args.kwargs
+        self.assertEqual(kw["model"], "claude-haiku-5-5")
+        self.assertNotIn("fallbacks", kw)
+        self.assertNotIn("betas", kw)
+
+    def test_custo_pela_tabela(self):
+        uso = {"modelo": "claude-opus-5-6", "entrada": 1_000_000, "saida": 100_000, "cache_leitura": 1_000_000,
+               "cache_escrita": 0}
+        self.assertEqual(str(ia.custo_usd(uso)), "6.2000")  # 4 + 2 + 0,20
+        self.assertEqual(str(ia.custo_usd(dict(uso, modelo="desconhecido"))), "8.0000")  # o mais caro
+
+    def test_falha_cobrada_nao_gasta_cota(self):
+        with mock.patch.object(ia, "_cliente", return_value=cliente(falsa_resposta(stop="refusal"))):
+            with self.assertRaises(ia.ErroIA):
+                servicos.gerar(self.wa, "retomada")
+        u = servicos.uso(self.caddi)
+        self.assertEqual((u.sugestoes, u.falhas), (0, 1))
+        self.assertGreater(u.custo_usd, 0)
+
+    def test_avisos_80_e_100(self):
+        from django.core import mail
+
+        self.caddi.email_notificacao = "comercial@caddi.com"
+        self.caddi.save()
+        self.plano(sugestoes_mes=5)
+        with mock.patch.object(ia, "_cliente", return_value=cliente()):
+            for _ in range(4):
+                servicos.gerar(self.wa, "retomada")
+        self.assertEqual([m.subject for m in mail.outbox], ["Assistente de IA: 80% da cota do mês"])
+        with mock.patch.object(ia, "_cliente", return_value=cliente()):
+            servicos.gerar(self.wa, "retomada")
+        assuntos = [m.subject for m in mail.outbox]
+        self.assertIn("Assistente de IA: a cota do mês acabou", assuntos)
+        self.assertIn("[CADDI] cota de IA esgotada", assuntos)
+        self.assertEqual(len(assuntos), 3)  # cada aviso uma vez só
+
+    def test_pacote_pedido_e_liberado(self):
+        from django.core import mail
+
+        from assistente.models import PacoteIA
+
+        self.plano(sugestoes_mes=1)
+        UsoIA.objects.create(empresa=self.caddi, mes=servicos.mes_atual(), sugestoes=1)
+        g = self.admin_cliente()
+        self.login(email=g.email, senha="senha-forte-123")
+        r = self.client.get("/admin/assistente/config")
+        self.assertContains(r, "Plano <b>Teste</b>")
+        self.assertContains(r, "Pedir pacote extra (+10 sugestões · R$ 50,00)")
+        self.assertNotContains(r, 'name="limite_mes"')  # o cliente não muda a própria cota
+        self.client.post("/admin/assistente/pacote")
+        self.client.post("/admin/assistente/pacote")  # não duplica o pedido
+        self.assertEqual(PacoteIA.objects.filter(empresa=self.caddi).count(), 1)
+        self.assertIn("[CADDI] pedido de pacote extra de IA", [m.subject for m in mail.outbox])
+        self.assertContains(self.client.get("/admin/assistente/config"), "Aguardando liberação")
+        self.assertRedirects(self.client.get("/admin/assistente/planos"), "/admin/sem-permissao",
+                             fetch_redirect_response=False)
+        self.assertTrue(servicos.disponivel(self.caddi))
+        # O superadministrador libera
+        self.client.logout()
+        self.login()
+        r = self.client.get("/admin/assistente/planos")
+        self.assertContains(r, "Pedidos de pacote extra")
+        pac = PacoteIA.objects.get(empresa=self.caddi)
+        self.client.post("/admin/assistente/planos", {"acao": "liberar", "pacote": pac.id})
+        self.assertEqual(servicos.cota(self.caddi)["total"], 11)
+        self.assertEqual(servicos.disponivel(self.caddi), "")
+
+    def test_tela_de_planos(self):
+        from assistente.models import PlanoIA
+
+        self.login()
+        self.assertEqual(PlanoIA.objects.count(), 3)  # planos de partida
+        self.client.post("/admin/assistente/planos", {
+            "acao": "plano", "nome": "Turbo", "sugestoes_mes": "800", "modelo": "padrao", "preco_mensal": "1.297,50",
+            "pacote_sugestoes": "200", "pacote_preco": "199", "ativo": "on", "ordem": "4"})
+        turbo = PlanoIA.objects.get(nome="Turbo")
+        self.assertEqual(str(turbo.preco_mensal), "1297.50")
+        self.client.post("/admin/assistente/planos", {"acao": "empresa", "empresa": self.caddi.id, "plano": turbo.id})
+        self.assertEqual(servicos.config(self.caddi).plano, turbo)
+        self.client.post("/admin/assistente/planos", {"acao": "lancar", "empresa": self.caddi.id, "sugestoes": "50",
+                                                      "preco": "80"})
+        UsoIA.objects.update_or_create(empresa=self.caddi, mes=servicos.mes_atual(),
+                                       defaults={"sugestoes": 10, "custo_usd": "1.0000"})
+        linha = next(li for li in servicos.painel_plataforma() if li["empresa"] == self.caddi)
+        self.assertEqual(linha["cota"]["total"], 850)
+        self.assertEqual(str(linha["receita"]), "1377.50")
+        self.assertEqual(str(linha["custo"]), "5.00")
+        self.assertEqual(str(linha["por_sugestao"]), "0.50")
+        r = self.client.get("/admin/assistente/planos")
+        self.assertContains(r, "R$ 1372,50")
+        # Sem plano: volta ao limite interno
+        self.client.post("/admin/assistente/planos", {"acao": "empresa", "empresa": self.caddi.id, "plano": "",
+                                                      "limite_mes": "40"})
+        self.assertEqual(servicos.cota(self.caddi)["base"], 40)

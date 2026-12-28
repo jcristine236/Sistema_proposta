@@ -132,6 +132,21 @@ Cuidados:
 - A chamada pede ao servidor da Anthropic para tentar outro modelo se o primeiro recusar (fallback automático).
 - A IA nunca envia nada: o vendedor revisa o texto e envia pela tela de sempre.
 
+**Planos e cotas (venda da IA).** Em Configurações → **Planos da IA** (só o superadministrador vê) ficam os planos
+vendidos aos clientes: sugestões por mês, modelo (avançado, intermediário ou leve), preço mensal e o pacote extra.
+Partida: Essencial (100/mês, intermediário, embutido no CRM), Profissional (500/mês, R$ 497) e Empresa (2.000/mês,
+R$ 1.997), pacotes de R$ 149 e R$ 597; ajuste à vontade. Na mesma tela:
+- o plano de cada empresa (sem plano = uso interno, com limite próprio: CADDI, KOLP e FASE);
+- os pedidos de pacote extra dos clientes (liberar ou recusar) e o lançamento de pacote avulso;
+- por mês e por empresa: uso, custo real da IA (tokens × tabela da Anthropic, em US$ e em reais pela
+  `IA_COTACAO_DOLAR`), custo por sugestão, receita (plano + pacotes) e margem.
+
+O cliente vê o consumo em Configurações → Assistente de IA, recebe e-mail (em "e-mail de notificação" da empresa)
+aos 80% e aos 100% da cota e pede pacote extra por um botão; o pedido chega no `IA_AVISO_EMAIL`. Esgotada a cota, as
+sugestões param até o mês seguinte ou até um pacote ser liberado. Chamada cobrada que não vira sugestão (recusa,
+resposta incompleta) entra no custo, mas não gasta a cota do cliente. A cobrança em si (boleto, cartão) continua
+fora do sistema: a tela mostra o valor de cada cliente no mês.
+
 **Playbook de partida.** CADDI, KOLP e FASE já têm um playbook inicial tirado dos próprios modelos de proposta
 (pitch de cada produto, objeções do FAQ, provas, condições, roteiros e regras).
 Para carregar: botão **Carregar material de partida** em Comercial → Playbook comercial, ou

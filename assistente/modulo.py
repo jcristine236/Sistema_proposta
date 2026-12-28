@@ -22,6 +22,8 @@ MODULO = Modulo(
                  departamento="comercial", ordem=40),
         ItemMenu("/admin/assistente/config", "Assistente de IA", ICONE_CONF, "assistente", acao="configurar",
                  departamento="config", secao="Integrações", ordem=98),
+        ItemMenu("/admin/assistente/planos", "Planos da IA", ICONE_IA, "super", departamento="config",
+                 secao="Integrações", ordem=99),
     ],
     perfis={
         "administrador": {"assistente": "*"},

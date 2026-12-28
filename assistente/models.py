@@ -1,11 +1,39 @@
 """Assistente de IA: configuração por empresa, sugestões geradas e consumo do mês."""
 
+from decimal import Decimal
+
 from django.db import models
 
 from contatos.models import Contato, Pessoa
 from conversas.models import Conversa
 from nucleo.ids import novo_id
 from nucleo.models import Empresa, Usuario
+
+
+class ModeloIA(models.TextChoices):
+    PADRAO = "padrao", "Avançado (melhor qualidade)"
+    INTERMEDIARIO = "intermediario", "Intermediário (metade do custo)"
+    LEVE = "leve", "Leve (custo mínimo)"
+
+
+class PlanoIA(models.Model):
+    """Plano de IA vendido aos clientes (da plataforma, não de uma empresa): cota mensal, modelo e preço."""
+    id = models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
+    nome = models.CharField(max_length=60)
+    sugestoes_mes = models.PositiveIntegerField(default=100)
+    modelo = models.CharField(max_length=15, choices=ModeloIA.choices, default=ModeloIA.PADRAO)
+    preco_mensal = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0"))  # 0 = embutido no plano do CRM
+    pacote_sugestoes = models.PositiveIntegerField(default=100)  # tamanho do pacote extra
+    pacote_preco = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0"))
+    ativo = models.BooleanField(default=True)
+    ordem = models.PositiveSmallIntegerField(default=0)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ordem", "sugestoes_mes"]
+
+    def __str__(self):
+        return self.nome
 
 
 class ConfigIA(models.Model):
@@ -35,6 +63,8 @@ class ConfigIA(models.Model):
     # "Vai ficar para depois"
     depois_dias = models.PositiveSmallIntegerField(default=30)  # data sugerida quando o lead não diz quando
     uma_pergunta = models.BooleanField(default=True)  # no máximo uma pergunta por mensagem
+    # Plano contratado (definido pelo superadministrador). Sem plano: vale `limite_mes` (uso interno).
+    plano = models.ForeignKey(PlanoIA, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     atualizado_em = models.DateTimeField(auto_now=True)
 
 
@@ -133,9 +163,38 @@ class UsoIA(models.Model):
     sugestoes = models.PositiveIntegerField(default=0)
     tokens_entrada = models.PositiveBigIntegerField(default=0)
     tokens_saida = models.PositiveBigIntegerField(default=0)
+    tokens_cache_leitura = models.PositiveBigIntegerField(default=0)
+    tokens_cache_escrita = models.PositiveBigIntegerField(default=0)
+    custo_usd = models.DecimalField(max_digits=12, decimal_places=4, default=Decimal("0"))  # o que a IA nos custou
+    falhas = models.PositiveIntegerField(default=0)  # chamadas cobradas que não viraram sugestão
+    avisou_80 = models.BooleanField(default=False)
+    avisou_100 = models.BooleanField(default=False)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["empresa", "mes"], name="uso_ia_mes")]
+
+
+class SituacaoPacote(models.TextChoices):
+    PEDIDO = "pedido", "Pedido"
+    LIBERADO = "liberado", "Liberado"
+    RECUSADO = "recusado", "Recusado"
+
+
+class PacoteIA(models.Model):
+    """Sugestões extras de um mês: pedidas pelo cliente e liberadas pelo superadministrador (ou lançadas direto)."""
+    id = models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    mes = models.CharField(max_length=7)
+    sugestoes = models.PositiveIntegerField()
+    preco = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal("0"))
+    situacao = models.CharField(max_length=10, choices=SituacaoPacote.choices, default=SituacaoPacote.PEDIDO)
+    pedido_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    liberado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    liberado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
 
 
 class FimSequencia(models.Model):

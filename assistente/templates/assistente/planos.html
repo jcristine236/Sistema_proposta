@@ -1,0 +1,65 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/assistente.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Planos da IA</h1>
+  <p>O que cada cliente contratou de IA, quanto usou e quanto custou: só você (superadministrador) vê esta página.</p></div>
+  <form method="get" class="pb-acoes"><input type="month" name="mes" value="{{ mes }}"><button class="btn claro">Ver mês</button></form></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+
+<div class="ia-resumo">
+  <div class="card"><b>R$ {{ soma.receita|floatformat:2 }}</b><span class="muted">receita de IA em {{ mes }} (planos + pacotes)</span></div>
+  <div class="card"><b>R$ {{ soma.custo|floatformat:2 }}</b><span class="muted">custo real da IA, todas as empresas (US$ × {{ cotacao }})</span></div>
+  <div class="card"><b class="{% if soma.margem < 0 %}neg{% else %}pos{% endif %}">R$ {{ soma.margem|floatformat:2 }}</b><span class="muted">margem do mês nos clientes com plano</span></div>
+</div>
+
+{% if pedidos %}<div class="card ia-planos"><h2>Pedidos de pacote extra</h2>
+  <table><thead><tr><th>Empresa</th><th>Pedido por</th><th class="num">Sugestões</th><th class="num">Preço</th><th>Quando</th><th></th></tr></thead><tbody>
+  {% for p in pedidos %}<tr><td>{{ p.empresa.nome }}</td><td>{{ p.pedido_por.nome|default:"—" }}</td><td class="num">+{{ p.sugestoes }}</td><td class="num">R$ {{ p.preco }}</td><td>{{ p.criado_em|date:"d/m H:i" }}</td>
+    <td><form method="post" class="linha">{% csrf_token %}<input type="hidden" name="pacote" value="{{ p.id }}">
+      <button class="btn pequeno" name="acao" value="liberar">Liberar</button><button class="btn claro pequeno" name="acao" value="recusar">Recusar</button></form></td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+
+<div class="card ia-planos"><h2>Clientes em {{ mes }}</h2>
+  <table><thead><tr><th>Empresa</th><th>Plano</th><th class="num">Uso</th><th class="num">Custo IA</th><th class="num">Por sugestão</th><th class="num">Receita</th><th class="num">Margem</th><th>Pacote avulso</th></tr></thead><tbody>
+  {% for l in linhas %}<tr>
+    <td><b>{{ l.empresa.nome }}</b>{% if l.falhas %}<div class="muted">{{ l.falhas }} chamada(s) sem sugestão</div>{% endif %}</td>
+    <td><form method="post" class="linha">{% csrf_token %}<input type="hidden" name="acao" value="empresa"><input type="hidden" name="empresa" value="{{ l.empresa.id }}">
+      <select name="plano"><option value="">Sem plano (uso interno)</option>{% for p in planos %}<option value="{{ p.id }}"{% if l.cota.plano and l.cota.plano.id == p.id %} selected{% endif %}>{{ p.nome }}{% if not p.ativo %} (inativo){% endif %}</option>{% endfor %}</select>
+      {% if not l.cota.plano %}<input type="number" name="limite_mes" min="0" value="{{ l.cota.base }}" title="Limite interno por mês">{% endif %}
+      <button class="btn claro pequeno">Salvar</button></form></td>
+    <td class="num">{{ l.cota.usadas }} / {{ l.cota.total }}<div class="ia-barra{% if l.cota.pct >= 100 %} cheia{% elif l.cota.pct >= 80 %} quase{% endif %}"><span style="width: {{ l.cota.pct }}%"></span></div></td>
+    <td class="num">R$ {{ l.custo|floatformat:2 }}<div class="muted">US$ {{ l.custo_usd|floatformat:2 }}</div></td>
+    <td class="num">{% if l.por_sugestao %}R$ {{ l.por_sugestao }}{% else %}—{% endif %}</td>
+    <td class="num">R$ {{ l.receita|floatformat:2 }}</td>
+    <td class="num">{% if not l.cota.plano %}<span class="muted">uso interno</span>{% elif l.receita or l.custo %}<span class="{% if l.margem < 0 %}neg{% else %}pos{% endif %}">R$ {{ l.margem|floatformat:2 }}</span>{% if l.margem_pct is not None %}<div class="muted">{{ l.margem_pct }}%</div>{% endif %}{% else %}—{% endif %}</td>
+    <td><form method="post" class="linha">{% csrf_token %}<input type="hidden" name="acao" value="lancar"><input type="hidden" name="empresa" value="{{ l.empresa.id }}">
+      <input type="number" name="sugestoes" min="1" placeholder="qtd"><input name="preco" placeholder="R$" size="6"><button class="btn claro pequeno">Liberar</button></form></td>
+  </tr>{% endfor %}
+  </tbody></table>
+  <p class="muted">Sem plano = uso interno (CADDI, KOLP e FASE): vale o limite ao lado e não entra receita. O custo é calculado pela tabela de preços da Anthropic com os tokens de cada chamada, inclusive as que falharam; o real cobrado aparece no console da Anthropic.</p></div>
+
+<div class="card ia-planos"><h2>Planos</h2>
+  <table><thead><tr><th>Nome</th><th class="num">Sugestões/mês</th><th>Modelo</th><th class="num">Preço/mês (R$)</th><th class="num">Pacote extra</th><th class="num">Preço do pacote (R$)</th><th>Ordem</th><th>Ativo</th><th></th></tr></thead><tbody>
+  {% for p in planos %}<tr>
+    <td><input form="pl-{{ p.id }}" name="nome" value="{{ p.nome }}" maxlength="60"></td>
+    <td class="num"><input form="pl-{{ p.id }}" type="number" name="sugestoes_mes" min="0" value="{{ p.sugestoes_mes }}"></td>
+    <td><select form="pl-{{ p.id }}" name="modelo">{% for k, n in modelos %}<option value="{{ k }}"{% if p.modelo == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></td>
+    <td class="num"><input form="pl-{{ p.id }}" name="preco_mensal" value="{{ p.preco_mensal }}" size="8"></td>
+    <td class="num"><input form="pl-{{ p.id }}" type="number" name="pacote_sugestoes" min="1" value="{{ p.pacote_sugestoes }}"></td>
+    <td class="num"><input form="pl-{{ p.id }}" name="pacote_preco" value="{{ p.pacote_preco }}" size="8"></td>
+    <td><input form="pl-{{ p.id }}" type="number" name="ordem" min="0" value="{{ p.ordem }}"></td>
+    <td><input form="pl-{{ p.id }}" type="checkbox" name="ativo"{% if p.ativo %} checked{% endif %}></td>
+    <td><form method="post" id="pl-{{ p.id }}">{% csrf_token %}<input type="hidden" name="acao" value="plano"><input type="hidden" name="id" value="{{ p.id }}"><button class="btn claro pequeno">Salvar</button></form></td></tr>{% endfor %}
+  <tr>
+    <td><input form="pl-novo" name="nome" placeholder="Novo plano" maxlength="60"></td>
+    <td class="num"><input form="pl-novo" type="number" name="sugestoes_mes" min="0" value="300"></td>
+    <td><select form="pl-novo" name="modelo">{% for k, n in modelos %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></td>
+    <td class="num"><input form="pl-novo" name="preco_mensal" placeholder="0,00" size="8"></td>
+    <td class="num"><input form="pl-novo" type="number" name="pacote_sugestoes" min="1" value="100"></td>
+    <td class="num"><input form="pl-novo" name="pacote_preco" placeholder="0,00" size="8"></td>
+    <td><input form="pl-novo" type="number" name="ordem" min="0" value="9"></td>
+    <td><input form="pl-novo" type="checkbox" name="ativo" checked></td>
+    <td><form method="post" id="pl-novo">{% csrf_token %}<input type="hidden" name="acao" value="plano"><button class="btn pequeno">Criar</button></form></td></tr>
+  </tbody></table>
+  <p class="muted">Preço/mês 0 = a IA vem embutida no plano do CRM. Modelo avançado: melhor texto, custo cheio. Intermediário: cerca de metade do custo. Leve: custo mínimo, texto mais simples. Uma sugestão sai em torno de US$ 0,03 a 0,10 no avançado; confira o "por sugestão" real na tabela de clientes.</p></div>
+{% endblock %}

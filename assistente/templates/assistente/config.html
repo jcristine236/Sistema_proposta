@@ -13,7 +13,7 @@
   <div class="ia-grade">
     <div class="campo"><label>Horário comercial: início</label><input type="number" name="hora_inicio" min="0" max="23" value="{{ cfg.hora_inicio }}"></div>
     <div class="campo"><label>Horário comercial: fim</label><input type="number" name="hora_fim" min="1" max="24" value="{{ cfg.hora_fim }}"></div>
-    <div class="campo"><label>Sugestões por mês (limite)</label><input type="number" name="limite_mes" min="0" value="{{ cfg.limite_mes }}"></div>
+    {% if super and not cota.plano %}<div class="campo"><label>Limite interno (sem plano)</label><input type="number" name="limite_mes" min="0" value="{{ cfg.limite_mes }}"></div>{% endif %}
   </div>
 
   <h2>Sequência de retomada (lead que parou de responder)</h2>
@@ -70,7 +70,12 @@
   <h3>Como medir</h3>
   <p>No playbook aparece a taxa de resposta das sugestões enviadas, no geral e por material, para o time manter o que funciona e trocar o que não funciona.</p>
 </div>
-<div class="card ia-config"><h2>Uso neste mês</h2>
-  <p>{{ uso.sugestoes|default:0 }} sugestões geradas de {{ cfg.limite_mes }}.</p>
-  <p class="muted">O histórico do lead é enviado à IA só para gerar a sugestão. Nada é enviado ao lead sem um vendedor revisar e clicar em enviar.</p></div>
+<div class="card ia-config" id="consumo"><h2>Consumo deste mês</h2>
+  <p>{% if cota.plano %}Plano <b>{{ cota.plano.nome }}</b>: {{ cota.base }} sugestões por mês{% else %}{{ cota.base }} sugestões por mês{% endif %}{% if cota.extras %} + {{ cota.extras }} de pacotes extras{% endif %}.</p>
+  <div class="ia-barra{% if cota.pct >= 100 %} cheia{% elif cota.pct >= 80 %} quase{% endif %}"><span style="width: {{ cota.pct }}%"></span></div>
+  <p><b>{{ cota.usadas }}</b> de {{ cota.total }} usadas · restam {{ cota.restam }}.{% if cota.pct >= 100 %} As sugestões automáticas e os botões de sugerir ficam parados até o próximo mês ou até um pacote extra.{% elif cota.pct >= 80 %} Já passou de 80% da cota.{% endif %}</p>
+  {% if cota.pedido %}<div class="alerta">Pedido de +{{ cota.pedido.sugestoes }} sugestões enviado em {{ cota.pedido.criado_em|date:"d/m H:i" }}. Aguardando liberação.</div>
+  {% elif not cota.plano %}<p class="muted">Uso interno, sem plano: o limite é ajustado pelo superadministrador em Planos da IA.</p>
+  {% else %}<form method="post" action="/admin/assistente/pacote">{% csrf_token %}<button class="btn claro">Pedir pacote extra{% if cota.plano %} (+{{ cota.plano.pacote_sugestoes }} sugestões{% if cota.plano.pacote_preco %} · R$ {{ cota.plano.pacote_preco }}{% endif %}){% endif %}</button></form>{% endif %}
+  <p class="muted">Conta uma sugestão cada vez que a IA entrega opções de mensagem, pedida no botão ou automática. Para gastar menos, ajuste a sequência de retomada e a opção de resposta automática acima. O histórico do lead é enviado à IA só para gerar a sugestão; nada é enviado ao lead sem um vendedor revisar e clicar em enviar.</p></div>
 {% endblock %}

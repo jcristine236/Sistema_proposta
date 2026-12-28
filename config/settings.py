@@ -103,6 +103,11 @@ THREADS_APP_SECRET = env("THREADS_APP_SECRET", default="")
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
 IA_MODELO = env("IA_MODELO", default="claude-opus-5-6")
 IA_ESFORCO = env("IA_ESFORCO", default="medium")  # low | medium | high
+# Modelos dos planos de IA "intermediário" e "leve" (o "avançado" é o IA_MODELO)
+IA_MODELO_INTERMEDIARIO = env("IA_MODELO_INTERMEDIARIO", default="claude-sonnet-5-6")
+IA_MODELO_LEVE = env("IA_MODELO_LEVE", default="claude-haiku-5-5")
+IA_COTACAO_DOLAR = env("IA_COTACAO_DOLAR", default="5.80")  # para mostrar o custo da IA em reais (com IOF/folga)
+IA_AVISO_EMAIL = env("IA_AVISO_EMAIL", default="")  # quem recebe os pedidos de pacote extra (o dono da plataforma)
 
 INSTALLED_APPS = [
     "django.contrib.contenttypes",

@@ -6,6 +6,8 @@ Tudo o que vem do lead entra como dado, nunca como instrução, e o resultado s�
 
 import json
 import logging
+from decimal import Decimal
+
 
 from django.conf import settings
 
@@ -90,7 +92,35 @@ def bloco_playbook(materiais: str, estrito: bool, metodo: str, regras: list[str]
 
 
 class ErroIA(Exception):
-    """Falha ao gerar a sugestão (sem chave, limite, recusa ou erro da API); a mensagem já é para o usuário."""
+    """Falha ao gerar a sugestão (sem chave, limite, recusa ou erro da API); a mensagem já é para o usuário.
+    `uso` vem preenchido quando a chamada chegou a ser cobrada."""
+
+    def __init__(self, mensagem, uso=None):
+        super().__init__(mensagem)
+        self.uso = uso
+
+
+# US$ por milhão de tokens: entrada, saída, leitura do cache, gravação do cache (tabela da Anthropic)
+PRECOS = {
+    "claude-opus-5-6": (4, 20, 0.20, 5), "claude-opus-5-5": (4, 20, 0.20, 5), "claude-opus-5": (5, 25, 0.50, 6.25),
+    "claude-opus-4-8": (5, 25, 0.50, 6.25), "claude-sonnet-5-6": (2, 10, 0.10, 2.50),
+    "claude-sonnet-5-5": (2, 10, 0.10, 2.50), "claude-sonnet-5": (2, 10, 0.20, 2.50),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
+}
+SEM_FALLBACK = ("claude-haiku",)  # modelos sem troca automática no servidor quando recusam
+
+
+def modelo_do_plano(tipo: str) -> str:
+    return {"intermediario": settings.IA_MODELO_INTERMEDIARIO, "leve": settings.IA_MODELO_LEVE}.get(
+        tipo, settings.IA_MODELO)
+
+
+def custo_usd(uso: dict) -> Decimal:
+    """Quanto a chamada custou, pela tabela (modelo desconhecido: preço do mais caro, para não subestimar)."""
+    p = PRECOS.get(uso.get("modelo", ""), (5, 25, 0.50, 6.25))
+    total = (uso.get("entrada", 0) * p[0] + uso.get("saida", 0) * p[1] + uso.get("cache_leitura", 0) * p[2]
+             + uso.get("cache_escrita", 0) * p[3])
+    return (Decimal(str(total)) / Decimal(1_000_000)).quantize(Decimal("0.0001"))
 
 
 def configurada() -> bool:
@@ -136,18 +166,21 @@ def _cliente():
     return anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY, timeout=120.0, max_retries=2)
 
 
-def gerar(conteudo: str, canais: list[str], playbook: str = "") -> tuple[dict, dict]:
+def gerar(conteudo: str, canais: list[str], playbook: str = "", modelo: str = "") -> tuple[dict, dict]:
     """Manda a situação para o modelo e devolve (resultado, uso). Levanta ErroIA com mensagem amigável."""
     import anthropic
 
     if not configurada():
         raise ErroIA("O assistente de IA ainda não foi ligado nesta instalação.")
+    modelo = modelo or settings.IA_MODELO
+    # Se o modelo recusar, o servidor tenta outro (onde há essa opção)
+    troca = {} if modelo.startswith(SEM_FALLBACK) else {"betas": ["server-side-fallback-2026-07-01"],
+                                                         "fallbacks": "default"}
     try:
         r = _cliente().beta.messages.create(
-            model=settings.IA_MODELO,
+            model=modelo,
             max_tokens=16000,
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **troca,
             thinking={"type": "adaptive"},
             output_config={"effort": settings.IA_ESFORCO,
                            "format": {"type": "json_schema", "schema": esquema(canais)}},
@@ -163,19 +196,20 @@ def gerar(conteudo: str, canais: list[str], playbook: str = "") -> tuple[dict, d
         raise ErroIA("A IA não respondeu agora. Tente de novo em alguns minutos.")
     except anthropic.APIConnectionError:
         raise ErroIA("Não foi possível falar com a IA agora. Tente de novo em alguns minutos.")
-    uso = {"entrada": (r.usage.input_tokens or 0) + (getattr(r.usage, "cache_read_input_tokens", 0) or 0)
-           + (getattr(r.usage, "cache_creation_input_tokens", 0) or 0),
-           "saida": r.usage.output_tokens or 0}
+    uso = {"modelo": str(getattr(r, "model", "") or modelo), "entrada": r.usage.input_tokens or 0,
+           "saida": r.usage.output_tokens or 0,
+           "cache_leitura": getattr(r.usage, "cache_read_input_tokens", 0) or 0,
+           "cache_escrita": getattr(r.usage, "cache_creation_input_tokens", 0) or 0}
     if r.stop_reason == "refusal":
-        raise ErroIA("A IA preferiu não sugerir nada para esta conversa.")
+        raise ErroIA("A IA preferiu não sugerir nada para esta conversa.", uso)
     if r.stop_reason != "end_turn":
         log.warning("IA: parou com %s", r.stop_reason)
-        raise ErroIA("A IA não conseguiu montar a sugestão desta vez. Tente de novo.")
+        raise ErroIA("A IA não conseguiu montar a sugestão desta vez. Tente de novo.", uso)
     texto = next((b.text for b in reversed(r.content) if b.type == "text"), "")
     try:
         dados = json.loads(texto)
     except ValueError:
-        raise ErroIA("A IA devolveu uma resposta incompleta. Tente de novo.")
+        raise ErroIA("A IA devolveu uma resposta incompleta. Tente de novo.", uso)
     if not isinstance(dados, dict) or not dados.get("opcoes"):
-        raise ErroIA("A IA devolveu uma resposta incompleta. Tente de novo.")
+        raise ErroIA("A IA devolveu uma resposta incompleta. Tente de novo.", uso)
     return dados, uso

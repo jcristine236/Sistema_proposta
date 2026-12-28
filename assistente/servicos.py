@@ -1,8 +1,10 @@
 """Regras do assistente: junta o histórico do lead em todos os canais, calcula quando ele costuma responder,
 pede a sugestão à IA, guarda e acompanha (vence quando a conversa anda)."""
 
+import logging
 from collections import Counter
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from statistics import median
 
 from django.db import transaction
@@ -10,10 +12,13 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from assistente import ia
-from assistente.models import ConfigIA, FimSequencia, Material, Situacao, Sugestao, Tipo, TipoMaterial, UsoIA
+from assistente.models import (ConfigIA, FimSequencia, Material, PacoteIA, Situacao, SituacaoPacote, Sugestao, Tipo,
+                               TipoMaterial, UsoIA)
 from conversas import correio
 from conversas.models import Conversa, Direcao, Mensagem
 from nucleo.eventos import consultar
+
+log = logging.getLogger(__name__)
 
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 NOMES_CANAL = {"email": "E-mail", "whatsapp": "WhatsApp", "messenger": "Facebook Messenger",
@@ -41,11 +46,41 @@ def uso(empresa) -> UsoIA | None:
     return UsoIA.objects.filter(empresa=empresa, mes=mes_atual()).first()
 
 
-def _contar_uso(empresa, gasto: dict):
+def _contar_uso(empresa, gasto: dict, sugestao: bool = True):
+    """Soma tokens e custo do mês; `sugestao=False` para chamada cobrada que não virou sugestão (não gasta cota)."""
     UsoIA.objects.get_or_create(empresa=empresa, mes=mes_atual())
-    UsoIA.objects.filter(empresa=empresa, mes=mes_atual()).update(
-        sugestoes=F("sugestoes") + 1, tokens_entrada=F("tokens_entrada") + gasto.get("entrada", 0),
-        tokens_saida=F("tokens_saida") + gasto.get("saida", 0))
+    campos = {"tokens_entrada": F("tokens_entrada") + gasto.get("entrada", 0),
+              "tokens_saida": F("tokens_saida") + gasto.get("saida", 0),
+              "tokens_cache_leitura": F("tokens_cache_leitura") + gasto.get("cache_leitura", 0),
+              "tokens_cache_escrita": F("tokens_cache_escrita") + gasto.get("cache_escrita", 0),
+              "custo_usd": F("custo_usd") + ia.custo_usd(gasto)}
+    if sugestao:
+        campos["sugestoes"] = F("sugestoes") + 1
+    else:
+        campos["falhas"] = F("falhas") + 1
+    UsoIA.objects.filter(empresa=empresa, mes=mes_atual()).update(**campos)
+    if sugestao:
+        avisar_consumo(empresa)
+
+
+def cota(empresa, mes: str | None = None) -> dict:
+    """Cota do mês: a do plano (ou o limite interno, sem plano) mais os pacotes liberados."""
+    mes = mes or mes_atual()
+    cfg = config(empresa)
+    base = cfg.plano.sugestoes_mes if cfg.plano_id else cfg.limite_mes
+    extras = sum(PacoteIA.objects.filter(empresa=empresa, mes=mes, situacao=SituacaoPacote.LIBERADO)
+                 .values_list("sugestoes", flat=True))
+    u = UsoIA.objects.filter(empresa=empresa, mes=mes).first()
+    usadas = u.sugestoes if u else 0
+    total = base + extras
+    return {"plano": cfg.plano, "base": base, "extras": extras, "total": total, "usadas": usadas,
+            "restam": max(total - usadas, 0), "pct": min(round(usadas * 100 / total), 100) if total else 100,
+            "uso": u, "pedido": PacoteIA.objects.filter(empresa=empresa, situacao=SituacaoPacote.PEDIDO).first()}
+
+
+def modelo_da_empresa(empresa) -> str:
+    cfg = config(empresa)
+    return ia.modelo_do_plano(cfg.plano.modelo if cfg.plano_id else "padrao")
 
 
 def disponivel(empresa) -> str:
@@ -55,10 +90,103 @@ def disponivel(empresa) -> str:
     cfg = config(empresa)
     if not cfg.ativo:
         return "O assistente de IA está desligado para esta empresa (Configurações → Assistente de IA)."
-    u = uso(empresa)
-    if (u.sugestoes if u else 0) >= cfg.limite_mes:
-        return f"A empresa já usou as {cfg.limite_mes} sugestões do mês."
+    c = cota(empresa)
+    if c["usadas"] >= c["total"]:
+        return (f"As {c['total']} sugestões do mês acabaram. Peça um pacote extra em "
+                "Configurações → Assistente de IA.")
     return ""
+
+
+def _enviar(para, assunto, texto):
+    from django.conf import settings
+    from django.core.mail import send_mail
+
+    destinos = [d.strip() for d in (para or "").replace(";", ",").split(",") if d.strip()]
+    if destinos:
+        try:
+            send_mail(assunto, texto, settings.DEFAULT_FROM_EMAIL, destinos, fail_silently=True)
+        except Exception:  # aviso por e-mail nunca derruba a sugestão
+            log.exception("Assistente: falha ao avisar consumo")
+
+
+def avisar_consumo(empresa):
+    """Avisa a empresa (uma vez por mês) aos 80% e aos 100% da cota; aos 100%, também a plataforma."""
+    from django.conf import settings
+
+    c = cota(empresa)
+    u = c["uso"]
+    if u is None or not c["total"]:
+        return
+    if c["usadas"] >= c["total"] and not u.avisou_100:
+        if UsoIA.objects.filter(id=u.id, avisou_100=False).update(avisou_100=True, avisou_80=True):
+            texto = (f"As {c['total']} sugestões de IA de {mes_atual()} acabaram. Para continuar recebendo sugestões "
+                     "neste mês, peça um pacote extra em Configurações → Assistente de IA.")
+            _enviar(empresa.email_notificacao, "Assistente de IA: a cota do mês acabou", texto)
+            _enviar(settings.IA_AVISO_EMAIL, f"[{empresa.nome}] cota de IA esgotada",
+                    f"{empresa.nome} usou as {c['total']} sugestões de {mes_atual()}. Oportunidade de pacote extra.")
+    elif c["usadas"] * 100 >= c["total"] * 80 and not u.avisou_80:
+        if UsoIA.objects.filter(id=u.id, avisou_80=False).update(avisou_80=True):
+            _enviar(empresa.email_notificacao, "Assistente de IA: 80% da cota do mês",
+                    f"Vocês já usaram {c['usadas']} de {c['total']} sugestões de IA em {mes_atual()}. "
+                    "Se precisar de mais, peça um pacote extra em Configurações → Assistente de IA.")
+
+
+def pedir_pacote(empresa, usuario) -> PacoteIA:
+    """O cliente pede mais sugestões; fica pendente até o superadministrador liberar."""
+    from django.conf import settings
+
+    pendente = PacoteIA.objects.filter(empresa=empresa, situacao=SituacaoPacote.PEDIDO).first()
+    if pendente:
+        return pendente
+    cfg = config(empresa)
+    qtd, preco = (cfg.plano.pacote_sugestoes, cfg.plano.pacote_preco) if cfg.plano_id else (100, 0)
+    p = PacoteIA.objects.create(empresa=empresa, mes=mes_atual(), sugestoes=qtd, preco=preco, pedido_por=usuario)
+    _enviar(settings.IA_AVISO_EMAIL, f"[{empresa.nome}] pedido de pacote extra de IA",
+            f"{usuario.nome if usuario else 'Alguém'} pediu +{qtd} sugestões de IA para {empresa.nome} "
+            f"(R$ {preco}). Libere em Configurações → Planos da IA.")
+    return p
+
+
+def liberar_pacote(pacote: PacoteIA, usuario, liberar: bool = True) -> PacoteIA:
+    pacote.situacao = SituacaoPacote.LIBERADO if liberar else SituacaoPacote.RECUSADO
+    pacote.liberado_por, pacote.liberado_em = usuario, timezone.now()
+    if liberar:
+        pacote.mes = mes_atual()
+    pacote.save()
+    if liberar:
+        UsoIA.objects.filter(empresa=pacote.empresa, mes=pacote.mes).update(avisou_100=False, avisou_80=False)
+    return pacote
+
+
+def cotacao() -> Decimal:
+    from django.conf import settings
+
+    try:
+        return Decimal(str(settings.IA_COTACAO_DOLAR or "0"))
+    except ArithmeticError:
+        return Decimal(0)
+
+
+def painel_plataforma(mes: str | None = None) -> list[dict]:
+    """Por empresa: plano, cota, uso, custo real da IA e receita do mês (para ver a margem)."""
+    from nucleo.models import Empresa
+
+    mes = mes or mes_atual()
+    dolar = cotacao()
+    linhas = []
+    for e in Empresa.objects.order_by("nome"):
+        c = cota(e, mes)
+        u = c["uso"]
+        custo = ((u.custo_usd if u else Decimal(0)) * dolar).quantize(Decimal("0.01"))
+        pacotes = sum(PacoteIA.objects.filter(empresa=e, mes=mes, situacao=SituacaoPacote.LIBERADO)
+                      .values_list("preco", flat=True)) or Decimal(0)
+        receita = (c["plano"].preco_mensal if c["plano"] else Decimal(0)) + pacotes
+        linhas.append({"empresa": e, "cota": c, "custo_usd": u.custo_usd if u else Decimal(0), "custo": custo,
+                       "receita": receita, "margem": receita - custo,
+                       "margem_pct": round((receita - custo) * 100 / receita) if receita else None,
+                       "por_sugestao": (custo / u.sugestoes).quantize(Decimal("0.01")) if u and u.sugestoes else None,
+                       "falhas": u.falhas if u else 0})
+    return linhas
 
 
 # ---- Leitura do lead ------------------------------------------------------------------------------
@@ -372,8 +500,12 @@ def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
     negocio = _negocio_aberto(conversa)
     materiais, numeros = texto_playbook(empresa, negocio.etapa.nome if negocio else "")
     playbook = ia.bloco_playbook(materiais, cfg.modo_estrito, cfg.metodo, regras_time(cfg))
-    dados, gasto = ia.gerar(pedido, canais, playbook)
-    _contar_uso(empresa, gasto)
+    try:
+        dados, gasto = ia.gerar(pedido, canais, playbook, modelo_da_empresa(empresa))
+    except ia.ErroIA as e:
+        if e.uso:
+            _contar_uso(empresa, e.uso, sugestao=False)
+        raise
 
     def fontes(o):
         return sorted({n for n in (o.get("fontes") or []) if isinstance(n, int) and n in numeros})
@@ -381,7 +513,9 @@ def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
     opcoes = [{"titulo": str(o.get("titulo", ""))[:80], "texto": str(o.get("texto", ""))[:4000], "fontes": fontes(o)}
               for o in (dados.get("opcoes") or []) if isinstance(o, dict) and str(o.get("texto", "")).strip()][:3]
     if not opcoes:
+        _contar_uso(empresa, gasto, sugestao=False)
         raise ia.ErroIA("A IA devolveu uma resposta incompleta. Tente de novo.")
+    _contar_uso(empresa, gasto)
     canal = dados.get("canal") if dados.get("canal") in canais else conversa.canal
     with transaction.atomic():
         Sugestao.objects.filter(empresa=empresa, conversa=conversa, situacao=Situacao.PENDENTE) \
