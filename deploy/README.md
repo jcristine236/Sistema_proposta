@@ -213,8 +213,14 @@ antes de vencer (o erro aparece em Saúde do envio, na coluna "Leitura da caixa"
 
 **Limites de envio.** Cadências pelo Microsoft 365: o limite da Microsoft é 10.000 destinatários por
 dia (janela de 24 h) e 30 e-mails por minuto por caixa; o sistema nunca passa de 80% disso e, no modo
-automático, aquece cada caixa (20 por dia na primeira semana, +10 por semana até o teto) e corta pela
-metade se a devolução passar de 2%. Campanhas: informe a cota diária e por segundo do plano do
+automático, corta pela metade o limite da caixa se a devolução passar de 2%. O aquecimento (20 por dia
+na primeira semana, +10 por semana até o teto) é opcional: desligue para caixas antigas que já mandam
+e-mails todo dia.
+
+**Tarja "Sem e-mail para marketing".** Quando um e-mail sai da lista (descadastro, devolução,
+reclamação ou verificação inválida) e a empresa do contato não tem outro e-mail que funcione, a empresa
+e as pessoas dela ganham essa etiqueta laranja e uma nota na linha do tempo. Ela sai sozinha (revisão
+a cada hora) quando alguém cadastra um e-mail válido. Campanhas: informe a cota diária e por segundo do plano do
 provedor; o sistema usa até 80% e joga o excedente para as próximas 24 h.
 
 **Verificação antes de enviar.** Todo e-mail passa por uma verificação básica (formato, erro de

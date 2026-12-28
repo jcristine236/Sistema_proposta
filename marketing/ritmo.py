@@ -53,9 +53,13 @@ def limite_do_dia(empresa, caixa: str, config) -> dict:
         valor = min(teto_usuario, teto_provedor)
         return {"valor": valor, "motivo": "limite fixo" + (" (cortado pelo limite do provedor)" if valor < teto_usuario else "")}
     por_aquecimento, semana = aquecimento(empresa, caixa)
-    valor, motivo = min(por_aquecimento, teto_usuario, teto_provedor), f"aquecimento, semana {semana}"
-    if valor == teto_usuario and por_aquecimento > teto_usuario:
-        motivo = "teto definido"
+    if config is not None and not config.aquecimento:
+        valor = min(teto_usuario, teto_provedor)
+        motivo = "teto definido, sem aquecimento" + (" (cortado pelo limite do provedor)" if valor < teto_usuario else "")
+    else:
+        valor, motivo = min(por_aquecimento, teto_usuario, teto_provedor), f"aquecimento, semana {semana}"
+        if valor == teto_usuario and por_aquecimento > teto_usuario:
+            motivo = "teto definido"
     s = saude(empresa, caixa)
     if s["enviados"] >= MINIMO_PARA_AVALIAR and s["taxa_devolucao"] > 2:
         valor, motivo = max(valor // 2, 5), f"reduzido pela metade: {s['taxa_devolucao']}% de devolução"

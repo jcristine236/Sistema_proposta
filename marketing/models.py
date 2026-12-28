@@ -34,6 +34,8 @@ class ConfigEnvio(models.Model):
     token_avisos = models.CharField(max_length=64, blank=True, default="")
     # Limite automático das cadências: aquece a caixa e respeita o limite do provedor com margem
     limite_automatico = models.BooleanField(default=True)
+    # Aquecimento: caixas novas (ou que nunca mandaram prospecção) começam devagar. Opcional.
+    aquecimento = models.BooleanField(default=True)
     # Cota do plano do provedor das campanhas (SMTP): por dia e por segundo. Vazio = sem cota informada
     cota_diaria = models.PositiveIntegerField(null=True, blank=True)
     cota_por_segundo = models.PositiveIntegerField(null=True, blank=True)

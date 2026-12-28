@@ -322,3 +322,67 @@ class VerificacaoTest(Base):
         self.client.post("/admin/marketing/envio", {"acao": "verificacao", "servico": ""})
         self.assertIsNone(cofre.ler(self.caddi, verificacao.COFRE))
 
+
+
+class AquecimentoOpcionalTest(Base):
+    def test_sem_aquecimento_usa_o_teto_desde_o_primeiro_dia(self):
+        self.config.limite_diario_caixa, self.config.aquecimento = 70, False
+        lim = ritmo.limite_do_dia(self.caddi, "vend@caddi.com.br", self.config)
+        self.assertEqual(lim["valor"], 70)
+        self.assertIn("sem aquecimento", lim["motivo"])
+        self.config.aquecimento = True
+        self.assertEqual(ritmo.limite_do_dia(self.caddi, "vend@caddi.com.br", self.config)["valor"], 20)
+
+    def test_tela_salva_a_opcao(self):
+        self.login()
+        self.client.post("/admin/marketing/envio", {"acao": "cadencias", "canal_cadencias": "smtp",
+                                                    "limite_automatico": "1", "limite_diario_caixa": "60"})
+        self.config.refresh_from_db()
+        self.assertFalse(self.config.aquecimento)
+        self.assertTrue(self.config.limite_automatico)
+
+
+class TarjaLaranjaTest(Base):
+    def etiquetados(self):
+        from marketing.alertas import ETIQUETA
+
+        return sorted([c.organizacao for c in self.org.__class__.objects.filter(etiquetas__nome=ETIQUETA)] +
+                      [p.nome for p in self.ana.__class__.objects.filter(etiquetas__nome=ETIQUETA)])
+
+    def test_descadastro_sem_substituto_marca_empresa_e_pessoa(self):
+        from contatos.models import Atividade
+
+        self.org.email = ""
+        self.org.save()
+        self.client.post(f"/e/sair/{self.envio_para(self.ana).token}")
+        self.assertEqual(self.etiquetados(), ["ACME", "Ana Souza"])
+        from marketing.alertas import COR, ETIQUETA
+        from contatos.models import Etiqueta
+
+        self.assertEqual(Etiqueta.objects.get(nome=ETIQUETA).cor, COR)
+        self.assertTrue(Atividade.objects.filter(contato=self.org, titulo=ETIQUETA).exists())
+        # alguém cadastra outro e-mail da empresa: a tarja sai na revisão
+        from contatos.models import Pessoa
+
+        Pessoa.objects.create(empresa=self.caddi, nome="Carlos", email="carlos@acme.com", organizacao=self.org)
+        from marketing import alertas
+
+        self.assertEqual(alertas.reavaliar(self.caddi), 1)
+        self.assertEqual(self.etiquetados(), [])
+
+    def test_com_outro_email_na_empresa_nao_marca(self):
+        sv.suprimir(self.caddi, "ana@acme.com", Supressao.Motivo.DEVOLUCAO)
+        self.assertEqual(self.etiquetados(), [])  # geral@acme.com ainda serve
+
+    @override_settings(VERIFICAR_DNS_EMAIL=False)
+    def test_email_invalido_na_verificacao_marca(self):
+        from contatos.models import Pessoa
+
+        p = Pessoa.objects.create(empresa=self.caddi, nome="Zé", email="ze@gmial.com")
+        verificacao.verificar(self.caddi, "ze@gmial.com")
+        p.refresh_from_db()
+        self.assertTrue(p.etiquetas.filter(nome="Sem e-mail para marketing").exists())
+
+    def envio_para(self, pessoa):
+        return Envio.objects.create(empresa=self.caddi, pessoa=pessoa, contato=pessoa.organizacao, email=pessoa.email.lower(),
+                                    token=sv.novo_token(), estado=EstadoEnvio.ENVIADO, enviado_em=timezone.now())

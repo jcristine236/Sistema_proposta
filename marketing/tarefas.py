@@ -108,6 +108,15 @@ def verificar_email(trabalho, email):
     return {"situacao": r.situacao, "motivo": r.motivo}
 
 
+@periodica("marketing.reavaliar_alertas", a_cada=timedelta(hours=1), modulo=None)
+def reavaliar_alertas(trabalho):
+    """Tira a tarja "Sem e-mail para marketing" de quem ganhou um e-mail que funciona."""
+    from marketing import alertas
+    from marketing.models import ConfigEnvio
+
+    return {"liberados": sum(alertas.reavaliar(c.empresa) for c in ConfigEnvio.objects.select_related("empresa"))}
+
+
 @periodica("marketing.campanhas_agendadas", a_cada=timedelta(minutes=1), modulo=None)
 def campanhas_agendadas(trabalho):
     n = 0

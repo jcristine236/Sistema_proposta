@@ -64,6 +64,9 @@ def suprimir(empresa, email: str, motivo: str, envio=None) -> bool:
     for M in (Contato, Pessoa):
         M.objects.filter(empresa=empresa, email__iexact=email, aceita_marketing=True).update(
             aceita_marketing=False, consentimento_em=agora)
+    from marketing import alertas
+
+    alertas.avaliar_email(empresa, email, f"O e-mail {email} saiu da lista ({Supressao.Motivo(motivo).label.lower()}).")
     return True
 
 

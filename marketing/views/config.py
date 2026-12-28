@@ -145,6 +145,7 @@ def _cadencias(request, config):
             return redirect("/admin/marketing/envio/microsoft365")  # liga só depois de validado
     config.canal_cadencias = canal
     config.limite_automatico = bool(f.get("limite_automatico"))
+    config.aquecimento = bool(f.get("aquecimento"))
     config.limite_diario_caixa = _numero(f, "limite_diario_caixa", 40, 5, ritmo.teto_provedor_caixa(config))
     config.intervalo_min_seg = _numero(f, "intervalo_min_seg", 90, 30, 3600)
     config.intervalo_max_seg = max(config.intervalo_min_seg, _numero(f, "intervalo_max_seg", 300, 30, 7200))

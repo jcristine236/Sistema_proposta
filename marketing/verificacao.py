@@ -219,9 +219,14 @@ def _guardado(empresa, email: str, profunda: bool) -> Resultado | None:
 
 
 def _guardar(empresa, email: str, r: Resultado) -> Resultado:
+    antes = VerificacaoEmail.objects.filter(empresa=empresa, email=email).values_list("situacao", flat=True).first()
     VerificacaoEmail.objects.update_or_create(empresa=empresa, email=email, defaults={
         "situacao": r.situacao, "motivo": r.motivo[:200], "sugestao": r.sugestao[:160], "fonte": r.fonte,
         "profunda": r.profunda})
+    if r.situacao == S.INVALIDO and antes != S.INVALIDO:
+        from marketing import alertas
+
+        alertas.avaliar_email(empresa, email, f"O e-mail {email} é inválido: {explicar(r)}")
     return r
 
 

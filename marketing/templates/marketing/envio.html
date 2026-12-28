@@ -50,9 +50,11 @@
   <h2 style="margin-top:8px">Ritmo de cada caixa</h2>
   <div class="alerta" style="font-size:13px;background:#f8fafc;border:1px solid #e2e8f0">
     <b>Limite do Microsoft 365:</b> {{ limites.microsoft365.nota }} O sistema nunca passa de {{ margem }}% disso ({{ teto_m365 }} por dia).
-    Mas, em prospecção, o que protege o domínio é o ritmo: no modo automático a caixa <b>aquece</b> — começa com {{ aq_inicio }} por dia e sobe {{ aq_semana }} por semana até o teto abaixo — e cai pela metade se a devolução passar de 2%.
+    No modo automático, o limite de cada caixa cai pela metade se a devolução passar de 2%.
   </div>
-  <label class="check-inline" style="display:flex;margin-bottom:10px"><input type="checkbox" name="limite_automatico" value="1"{% if c.limite_automatico %} checked{% endif %}> Limite automático (aquecimento + limite do provedor) — recomendado</label>
+  <label class="check-inline" style="display:flex;margin-bottom:4px"><input type="checkbox" name="limite_automatico" value="1"{% if c.limite_automatico %} checked{% endif %}> Limite automático (limite do provedor + proteção contra devolução) — recomendado</label>
+  <label class="check-inline" style="display:flex;margin-bottom:2px"><input type="checkbox" name="aquecimento" value="1"{% if c.aquecimento %} checked{% endif %}> Aquecer as caixas: começar com {{ aq_inicio }} por dia e subir {{ aq_semana }} por semana até o teto</label>
+  <div class="ajuda" style="margin:0 0 10px 24px">Desmarque se as caixas dos vendedores são antigas e já mandam e-mails todo dia. Deixe marcado para caixas novas ou que vão saltar de poucos e-mails para dezenas de prospecções por dia: o que os filtros olham é o salto de volume da caixa, não só a idade do domínio.</div>
   <div class="linha2"><div class="campo"><label>Máximo por dia, por caixa</label><input type="number" name="limite_diario_caixa" min="5" max="{{ teto_m365 }}" value="{{ c.limite_diario_caixa|default:40 }}"><div class="ajuda">Teto por vendedor (prospecção: até {{ teto_rec }} é o recomendado). No modo automático, é o ponto final do aquecimento.</div></div>
   <div class="campo"><label>Intervalo entre e-mails (segundos)</label><div style="display:flex;gap:6px;align-items:center"><input type="number" name="intervalo_min_seg" min="30" value="{{ c.intervalo_min_seg|default:90 }}"> a <input type="number" name="intervalo_max_seg" min="30" value="{{ c.intervalo_max_seg|default:300 }}"></div><div class="ajuda">Sorteado a cada envio: nada de rajadas.</div></div></div>
   {% if pode_editar %}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Salvar</button>{% if ms_segredo %}<button class="btn claro" name="acao" value="testar_m365" formnovalidate>Testar com a minha caixa</button>{% endif %}</div>{% endif %}
