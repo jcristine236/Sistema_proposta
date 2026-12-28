@@ -3,16 +3,17 @@
 {% block conteudo %}
 <div class="topo"><div>{% if voltar %}<a href="{{ voltar }}" class="muted">← Voltar</a>{% else %}<a href="/admin/conversas" class="muted">← Caixa de entrada</a>{% endif %}
   <h1>Chamar no WhatsApp</h1>
-  <p>Escreva aqui: a mensagem fica no histórico do lead e o WhatsApp abre com ela pronta, é só enviar. As respostas ainda não voltam para o CRM; isso vem quando o número da empresa for ligado.</p></div></div>
+  <p>{% if ligado %}A mensagem sai pelo WhatsApp da empresa e a conversa continua na Caixa de entrada, com as respostas.{% else %}Escreva aqui: a mensagem fica no histórico do lead e o WhatsApp abre com ela pronta, é só enviar. As respostas não voltam para o CRM enquanto o WhatsApp da empresa não estiver conectado (Configurações → WhatsApp da empresa).{% endif %}</p></div></div>
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
 <div class="card" style="max-width:820px">
-  {% if opcoes %}<form method="post" target="_blank">{% csrf_token %}
+  {% if opcoes %}<form method="post"{% if ligado %} enctype="multipart/form-data" data-enviando="Enviando..."{% else %} target="_blank"{% endif %}>{% csrf_token %}
     {% if pessoa %}<input type="hidden" name="pessoa" value="{{ pessoa.id }}">{% elif contato %}<input type="hidden" name="contato" value="{{ contato.id }}">{% endif %}
     <input type="hidden" name="voltar" value="{{ voltar }}">
     <div class="campo"><label>Para</label><div class="dest-opcoes">{% for o in opcoes %}<label><input type="radio" name="numero" value="{{ o.numero }}"{% if o.numero == numero %} checked{% endif %}> <span><b>{{ o.nome }}</b> <span class="muted">+{{ o.numero }} · {{ o.rotulo }}</span></span></label>{% endfor %}</div></div>
     {% if historico %}<div class="campo"><label>Mensagens já enviadas para este número</label><div class="cx-msgs">{% for m in historico %}<div class="cx-msg saida"><div class="cab"><b>{{ m.autor.nome|default:m.de }}</b><span>{{ m.data|data_hora_br }}</span></div><div class="corpo">{{ m.texto }}</div></div>{% endfor %}</div></div>{% endif %}
-    <div class="campo"><label>Mensagem</label><textarea name="texto" rows="6" required placeholder="Olá! Aqui é ...">{{ texto }}</textarea></div>
-    <div style="text-align:right"><button class="btn destaque">Abrir no WhatsApp</button></div>
+    <div class="campo"><label>Mensagem</label><textarea name="texto" rows="6"{% if not ligado %} required{% endif %} placeholder="Olá! Aqui é ...">{{ texto }}</textarea></div>
+    {% if ligado %}<div class="campo"><label>Anexos</label><input type="file" name="anexos" multiple></div>{% endif %}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">{% if conversa %}<a href="/admin/conversas?c={{ conversa.id }}" class="muted">Abrir a conversa</a>{% else %}<span></span>{% endif %}<button class="btn destaque">{% if ligado %}Enviar{% else %}Abrir no WhatsApp{% endif %}</button></div>
   </form>
   {% else %}<div class="alerta">Este contato não tem celular nem telefone cadastrado. Cadastre o número no perfil antes de chamar.</div>{% endif %}
 </div>

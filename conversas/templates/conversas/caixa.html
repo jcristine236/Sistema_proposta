@@ -43,7 +43,8 @@
           <div class="cab"><b>{% if m.direcao == "saida" %}{{ m.autor.nome|default:m.de }}{% else %}{{ atual.nome|default:m.de }}{% endif %}</b><span>{{ m.data|data_hora_br }}</span>
             {% if m.origem != "recebida" %}<span class="selo">{{ m.get_origem_display }}</span>{% endif %}
             {% if m.aberto_em %}<span class="selo ok" title="Aberturas podem não ser contadas quando o leitor bloqueia imagens">Aberto em {{ m.aberto_em|data_hora_br }}</span>{% endif %}
-            {% if atual.canal == "whatsapp" %}<span class="selo canal-whatsapp">WhatsApp</span>{% endif %}</div>
+            {% if atual.canal == "whatsapp" %}<span class="selo canal-whatsapp">WhatsApp</span>{% endif %}
+            {% if m.situacao %}<span class="situacao {{ m.situacao }}">{% if m.situacao == "lida" %}✓✓ lida{% elif m.situacao == "entregue" %}✓✓ entregue{% elif m.situacao == "falhou" %}não entregue{% else %}✓ enviada{% endif %}</span>{% endif %}</div>
           <div class="corpo">{{ m.novo|default:"(mensagem sem texto)" }}</div>
           {% if m.arquivos.all %}<div class="arquivos">{% for a in m.arquivos.all %}<a href="/admin/conversas/anexos/{{ a.id }}">📎 {{ a.nome }}</a> <span class="muted">({{ a.tamanho|filesizeformat }})</span>{% endfor %}</div>{% endif %}
           {% if m.anexos_obs %}<div class="muted" style="font-size:12.5px;margin-top:4px">{% if m.anexos_obs == "baixando" %}Trazendo os anexos do Outlook... recarregue em instantes.{% else %}{{ m.anexos_obs }}{% endif %}</div>{% elif m.anexos and not m.arquivos.all %}<div class="muted" style="font-size:12.5px;margin-top:4px">Tinha anexo, que ficou na caixa de e-mail.</div>{% endif %}
@@ -51,7 +52,12 @@
         </div>{% endfor %}
       </div>
       <div id="fim"></div>
-      {% if pode_responder and atual.canal == "whatsapp" %}<form class="cx-resposta" method="post" action="/admin/conversas/whatsapp" target="_blank">{% csrf_token %}
+      {% if pode_responder and atual.canal == "whatsapp" and wa_ligado %}<form class="cx-resposta" method="post" action="/admin/conversas/{{ atual.id }}/responder" enctype="multipart/form-data" data-enviando="Enviando...">{% csrf_token %}
+        {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+        <textarea name="texto" placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem">{{ rascunho }}</textarea>
+        <div class="rodape"><label class="anexar">📎 Anexar <input type="file" name="anexos" multiple></label><span class="muted" style="font-size:12.5px">Sai pelo WhatsApp da empresa.</span><button class="btn destaque">Enviar</button></div>
+      </form>
+      {% elif pode_responder and atual.canal == "whatsapp" %}<form class="cx-resposta" method="post" action="/admin/conversas/whatsapp" target="_blank">{% csrf_token %}
         <input type="hidden" name="numero" value="{{ atual.chave }}">{% if atual.pessoa_id %}<input type="hidden" name="pessoa" value="{{ atual.pessoa_id }}">{% elif atual.contato_id %}<input type="hidden" name="contato" value="{{ atual.contato_id }}">{% endif %}
         <textarea name="texto" required placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem"></textarea>
         <div class="rodape"><span class="muted" style="font-size:12.5px">Fica registrada aqui e abre o WhatsApp com o texto pronto. As respostas ainda não voltam para o CRM.</span><button class="btn destaque">Abrir no WhatsApp</button></div>

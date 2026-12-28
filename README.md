@@ -135,8 +135,12 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   Ficam em `UPLOAD_DIR/conversas` e só baixam para quem vê a conversa. No negócio e no perfil do
   contato, "Conversas com o lead" junta as mensagens de todos os canais e o botão **Chamar** leva à tela
   do canal (e-mail ou WhatsApp). O WhatsApp, por enquanto, registra a mensagem no CRM e abre o
-  WhatsApp Web/app com o texto pronto (`conversas/whatsapp.py`); as respostas entram quando o número
-  da empresa for ligado.
+  WhatsApp Web/app com o texto pronto enquanto o número da empresa não está ligado.
+  Com o número ligado pela Evolution API (`conversas/evolution.py`, Configurações → WhatsApp da
+  empresa, QR code), as mensagens saem do CRM (texto e arquivos) e o webhook
+  (`/api/conversas/whatsapp/<token>`) traz respostas, mídias, o que foi mandado pelo celular e o status
+  (entregue, lida). Uma conversa por número (com e sem o 9); número desconhecido vira lead (opcional) e
+  fica na fila "Sem responsável", que todos os vendedores veem e podem assumir. Grupos ficam fora.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

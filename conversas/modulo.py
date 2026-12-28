@@ -5,6 +5,7 @@ from nucleo.modulos import ItemMenu, Modulo, Permissao
 
 ICONE_CAIXA = '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"></path>'
 ICONE_NOVO = '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"></path>'
+ICONE_WA = '<path d="M3 21l1.7-5A9 9 0 1112 21a9 9 0 01-4.4-1.1z"></path><path d="M9 9c0 3 3 6 6 6l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z"></path>'
 ICONE_SINC = '<path d="M21 12a9 9 0 01-15.5 6.2L3 16"></path><path d="M3 12a9 9 0 0115.5-6.2L21 8"></path><path d="M21 3v5h-5M3 21v-5h5"></path>'
 
 MODULO = Modulo(
@@ -21,6 +22,8 @@ MODULO = Modulo(
                  departamento="conversas", ordem=2),
         ItemMenu("/admin/conversas/caixa", "Sincronizar meu e-mail", ICONE_SINC, "conversas", acao="responder",
                  departamento="conversas", ordem=3),
+        ItemMenu("/admin/conversas/whatsapp/config", "WhatsApp da empresa", ICONE_WA, "conversas", acao="gerenciar",
+                 departamento="config", secao="Integrações", ordem=96),
     ],
     perfis={
         "administrador": {"conversas": "*"},

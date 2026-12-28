@@ -55,6 +55,7 @@ class Origem(models.TextChoices):
     CAMPANHA = "campanha", "Campanha"
     RECEBIDA = "recebida", "Recebida"
     WHATSAPP_WEB = "wa_web", "Pelo WhatsApp Web"
+    CELULAR = "celular", "Pelo celular"
 
 
 class Mensagem(models.Model):
@@ -75,6 +76,8 @@ class Mensagem(models.Model):
     anexos = models.BooleanField(default=False)
     # Ex.: "1 arquivo acima de 25 MB ficou só no Outlook"; "baixando" enquanto a fila traz os arquivos
     anexos_obs = models.CharField(max_length=200, blank=True, default="")
+    # WhatsApp: enviada, entregue, lida ou falhou
+    situacao = models.CharField(max_length=10, blank=True, default="")
     envio = models.ForeignKey("marketing.Envio", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     autor = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)
@@ -98,3 +101,23 @@ class Arquivo(models.Model):
 
     class Meta:
         ordering = ["criado_em"]
+
+
+class ConfigWhatsapp(models.Model):
+    """Número de WhatsApp da empresa ligado ao CRM (Evolution API). A chave da API fica no cofre."""
+
+    empresa = models.OneToOneField(Empresa, primary_key=True, on_delete=models.CASCADE, related_name="+")
+    provedor = models.CharField(max_length=20, default="evolution")
+    url = models.CharField(max_length=300)
+    instancia = models.CharField(max_length=60)
+    token_webhook = models.CharField(max_length=64, unique=True)
+    estado = models.CharField(max_length=20, blank=True, default="")  # open | close | connecting
+    numero = models.CharField(max_length=20, blank=True, default="")
+    conectado_em = models.DateTimeField(null=True, blank=True)
+    ultimo_evento_em = models.DateTimeField(null=True, blank=True)
+    criar_leads = models.BooleanField(default=True)  # número desconhecido vira lead
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    @property
+    def conectado(self) -> bool:
+        return self.estado == "open"

@@ -15,12 +15,15 @@ def visiveis(empresa, usuario):
     """Conversas que o usuário vê: as dele, da equipe ou todas, conforme a permissão."""
     from nucleo.auth import colegas_de_equipe
 
+    from django.db.models import Q
+
     qs = Conversa.objects.filter(empresa=empresa)
     escopo = escopo_de(usuario, "conversas")
+    # conversas sem responsável (ex.: lead novo no WhatsApp da empresa) ficam na fila de todos
     if escopo == "equipe":
-        return qs.filter(responsavel_id__in=colegas_de_equipe(usuario, empresa))
+        return qs.filter(Q(responsavel_id__in=colegas_de_equipe(usuario, empresa)) | Q(responsavel__isnull=True))
     if escopo != "todos":
-        return qs.filter(responsavel=usuario)
+        return qs.filter(Q(responsavel=usuario) | Q(responsavel__isnull=True))
     return qs
 
 

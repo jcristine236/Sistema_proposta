@@ -16,7 +16,8 @@ from marketing.models import CaixaEnvio, Supressao
 from nucleo.auth import exige_sessao, pode_agir
 from nucleo.permissoes import pode
 
-FILTROS = [("minhas", "Minhas"), ("nao_lidas", "Não lidas"), ("todas", "Todas"), ("arquivadas", "Arquivadas")]
+FILTROS = [("minhas", "Minhas"), ("nao_lidas", "Não lidas"), ("fila", "Sem responsável"), ("todas", "Todas"),
+           ("arquivadas", "Arquivadas")]
 
 
 def _usuarios(empresa):
@@ -52,6 +53,8 @@ def caixa(request):
             qs = qs.filter(responsavel=u)
         elif ver == "nao_lidas":
             qs = qs.filter(nao_lida=True)
+        elif ver == "fila":
+            qs = qs.filter(responsavel__isnull=True)
     if request.GET.get("pessoa"):
         qs = qs.filter(pessoa_id=request.GET["pessoa"])
     elif request.GET.get("contato"):
@@ -87,6 +90,7 @@ def caixa(request):
         "filtro_contato": request.GET.get("contato") or request.GET.get("pessoa") or "",
         "msg": request.GET.get("ok") == "1" and "E-mail enviado." or "",
         "erro": request.session.pop("conversas_erro", ""),
+        "wa_ligado": wa_ligado(empresa),
         "rascunho": request.session.pop("conversas_rascunho", ""),
     })
 
@@ -96,8 +100,16 @@ def caixa(request):
 def responder(request, cid):
     c = _conversa(request, cid)
     destino = f"{correio.link(c)}#fim"
-    if c.canal != "email":
-        raise Http404
+    if c.canal == "whatsapp":
+        from conversas import whatsapp as wa
+
+        try:
+            wa.enviar(request.empresa, request.usuario, c, request.POST.get("texto", ""),
+                      correio.ler_uploads(request.FILES.getlist("anexos"), whatsapp=True))
+        except (wa.ErroEnvio, correio.ErroEnvio) as e:
+            request.session["conversas_erro"] = str(e)
+            request.session["conversas_rascunho"] = request.POST.get("texto", "")[:4000]
+        return redirect(destino)
     try:
         anexos = correio.ler_uploads(request.FILES.getlist("anexos"))
         correio.enviar(request.empresa, request.usuario, para=c.email, texto=request.POST.get("texto", ""),
@@ -271,17 +283,31 @@ def whatsapp(request):
     escolhido = next((o for o in opcoes if o["numero"] == numero), None)
     voltar = _voltar(dados.get("voltar", ""), "")
     erro = ""
+    ligado = wa.ligado(empresa)
     if request.method == "POST":
         texto = (request.POST.get("texto") or "").strip()[:4000]
         if escolhido is None:
             erro = "Escolha um número do contato."
+        elif ligado:
+            try:
+                c = wa.abrir_para(empresa, u, escolhido)
+                wa.enviar(empresa, u, c, texto, correio.ler_uploads(request.FILES.getlist("anexos"), whatsapp=True))
+                return redirect(f"{correio.link(c)}#fim")
+            except (wa.ErroEnvio, correio.ErroEnvio) as e:
+                erro = str(e)
         elif not texto:
             erro = "Escreva a mensagem."
         else:
-            url = wa.registrar_e_link(empresa, u, escolhido, texto)
-            return redirect(url)
+            return redirect(wa.registrar_e_link(empresa, u, escolhido, texto))
     return render(request, "conversas/whatsapp.html", {
         "pessoa": pessoa, "contato": contato, "opcoes": opcoes, "numero": numero, "erro": erro, "voltar": voltar,
         "texto": request.POST.get("texto", "") if request.method == "POST" else "",
-        "historico": wa.historico(empresa, numero) if numero else [],
+        "historico": wa.historico(empresa, numero) if numero else [], "ligado": ligado,
+        "conversa": wa.conversa_do_numero(empresa, numero) if numero else None,
     })
+
+
+def wa_ligado(empresa) -> bool:
+    from conversas import whatsapp as wa
+
+    return wa.ligado(empresa)

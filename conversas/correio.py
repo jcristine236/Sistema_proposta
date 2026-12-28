@@ -152,9 +152,13 @@ def nome_seguro(nome: str) -> str:
     return re.sub(r"[\x00-\x1f/\\]", "_", (nome or "anexo").strip())[:200] or "anexo"
 
 
-def ler_uploads(arquivos) -> list[dict]:
+def ler_uploads(arquivos, whatsapp: bool = False) -> list[dict]:
     """Arquivos escolhidos no formulário → [{"nome", "mime", "conteudo"}], conferindo limites e tipos."""
     lista, total = [], 0
+    if whatsapp:
+        arquivos = [a for a in arquivos if a and a.size]
+        if any(a.size > 16 * 1024 * 1024 for a in arquivos):
+            raise ErroEnvio("O WhatsApp aceita arquivos de até 16 MB.")
     arquivos = [a for a in arquivos if a and a.size]
     if len(arquivos) > ANEXOS_QTD:
         raise ErroEnvio(f"No máximo {ANEXOS_QTD} anexos por e-mail.")

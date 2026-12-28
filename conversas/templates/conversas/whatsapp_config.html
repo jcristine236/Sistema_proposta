@@ -1,0 +1,48 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>WhatsApp da empresa</h1>
+  <p>Liga o número de WhatsApp da empresa ao CRM: as mensagens saem pela Caixa de entrada e pelo negócio, e as respostas, fotos, áudios e documentos voltam para a conversa do lead.</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+<div class="perfil">
+  <div class="card">
+    <h2>Conexão</h2>
+    {% if cfg %}<p>Estado: <span class="selo {% if cfg.conectado %}ok{% endif %}" id="wa-estado" style="font-size:13px">{% if cfg.conectado %}Conectado{% elif cfg.estado == "connecting" %}Aguardando o QR code{% elif cfg.estado %}Desconectado{% else %}Ainda não conectado{% endif %}</span>
+      {% if cfg.numero %} · número +{{ cfg.numero }}{% endif %}{% if cfg.ultimo_evento_em %} · último evento {{ cfg.ultimo_evento_em|data_hora_br }}{% endif %}</p>{% endif %}
+    {% if qr %}<div class="wa-qr"><img src="{{ qr }}" alt="QR code do WhatsApp" width="264" height="264">
+      <ol><li>No celular do número da empresa, abra o WhatsApp.</li><li>Toque em <b>Aparelhos conectados</b> → <b>Conectar um aparelho</b>.</li><li>Aponte para este QR code. A página atualiza sozinha quando conectar.</li></ol></div>
+      <script nonce="{{ request.csp_nonce }}">
+        (function () { var n = 0; var t = setInterval(function () { n++; if (n > 60) { clearInterval(t); return; }
+          fetch("/admin/conversas/whatsapp/estado").then(function (r) { return r.json(); }).then(function (d) {
+            if (d.estado === "open") { clearInterval(t); window.location.href = "/admin/conversas/whatsapp/config"; } }); }, 3000); })();
+      </script>{% endif %}
+    {% if cfg %}<div class="acoes-linha" style="justify-content:flex-start;margin-top:10px">
+      {% if not cfg.conectado %}<form method="post" data-enviando="Gerando QR code...">{% csrf_token %}<input type="hidden" name="acao" value="conectar"><button class="btn destaque">Conectar (QR code)</button></form>{% endif %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="atualizar"><button class="btn claro">Atualizar estado</button></form>
+      {% if cfg.conectado %}<form method="post">{% csrf_token %}<input type="hidden" name="acao" value="desconectar"><button class="btn claro" data-confirmar="Desconectar o WhatsApp do CRM? As mensagens param de chegar até conectar de novo.">Desconectar</button></form>{% endif %}
+    </div>{% else %}<p class="muted">Preencha e salve a configuração ao lado para conectar.</p>{% endif %}
+    <div class="secao-form">Cuidados com o número</div>
+    <ul style="font-size:13.5px;line-height:1.6;margin:0;padding-left:18px">
+      <li>Esta ligação não é a API oficial da Meta. O WhatsApp pode <b>bloquear o número</b> se perceber envio em massa ou muitas denúncias.</li>
+      <li>Use para conversar com quem já é contato ou escreveu para vocês. <b>Não use para disparos</b> a listas.</li>
+      <li>Prefira um número só da empresa, com o celular ligado e com internet de vez em quando.</li>
+      <li>O CRM limita cada usuário a 300 mensagens por dia.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>Configuração (Evolution API)</h2>
+    <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="salvar">
+      <div class="campo"><label>Endereço da Evolution API</label><input name="url" value="{{ cfg.url|default:'' }}" placeholder="https://whats.suaempresa.com.br" required></div>
+      <div class="campo"><label>Chave da API</label><input name="chave" type="password" autocomplete="off" value="{% if tem_chave %}{{ manter }}{% endif %}" placeholder="AUTHENTICATION_API_KEY"></div>
+      <div class="campo"><label>Nome da instância</label><input name="instancia" value="{{ cfg.instancia|default:'' }}" placeholder="crm-{{ request.empresa.slug }}"></div>
+      <label class="check-inline"><input type="checkbox" name="criar_leads" value="1"{% if not cfg or cfg.criar_leads %} checked{% endif %}> Número desconhecido que escrever vira lead (origem "WhatsApp")</label>
+      <div style="margin-top:12px"><button class="btn destaque">Salvar</button></div>
+    </form>
+    {% if webhook %}<div class="secao-form">Endereço que recebe as mensagens</div>
+      <p class="muted" style="font-size:13px">O CRM cadastra sozinho na Evolution ao conectar. Ele precisa ser acessível pela internet.</p>
+      <code style="font-size:12px;overflow-wrap:anywhere">{{ webhook }}</code>{% endif %}
+    <div class="secao-form">O que é a Evolution API</div>
+    <p style="font-size:13.5px;margin:0">Um programa gratuito (código aberto) que conecta um número de WhatsApp por QR code, como o WhatsApp Web. Ela roda num servidor da empresa ou contratado de um fornecedor. O guia de implantação do sistema explica como subir.</p>
+  </div>
+</div>
+{% endblock %}

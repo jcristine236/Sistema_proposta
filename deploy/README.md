@@ -263,6 +263,39 @@ que o Caddy já deixa aberto. O formulário pode ser posto num iframe em qualque
 caminho libera `frame-ancestors`). A extensão do navegador fala com o endereço do painel: se o
 painel estiver restrito ao IP do escritório, ela só funciona de lá.
 
+**WhatsApp da empresa (Evolution API).** O CRM conversa com a
+[Evolution API](https://github.com/EvolutionAPI/evolution-api), programa de código aberto que conecta
+um número por QR code (como o WhatsApp Web). Não é a API oficial da Meta: use para conversas, nunca
+para disparos em massa, ou o número pode ser bloqueado. Ela roda em Docker (numa máquina Linux, ou no
+Windows com Docker Desktop), por exemplo:
+
+```yaml
+services:
+  evolution:
+    image: evoapicloud/evolution-api:latest   # confira a imagem e a versão atual no repositório oficial
+    restart: always
+    ports: ["8080:8080"]
+    environment:
+      AUTHENTICATION_API_KEY: "troque-por-uma-chave-longa"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: "postgresql://evolution:senha@db:5432/evolution"
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+    volumes: ["evolution_instances:/evolution/instances"]
+  db:
+    image: postgres:16
+    restart: always
+    environment: {POSTGRES_USER: evolution, POSTGRES_PASSWORD: senha, POSTGRES_DB: evolution}
+    volumes: ["evolution_db:/var/lib/postgresql/data"]
+volumes: {evolution_instances: {}, evolution_db: {}}
+```
+
+Publique-a com HTTPS (um bloco `whats.suaempresa.com.br { reverse_proxy 127.0.0.1:8080 }` no Caddy) e
+cadastre em **Configurações → WhatsApp da empresa**: endereço, chave (`AUTHENTICATION_API_KEY`, vai
+para o cofre) e nome da instância. **Conectar** cria a instância, cadastra o webhook
+(`/api/conversas/whatsapp/<token secreto>`, no domínio das propostas ou `PUBLIC_BASE_URL`, que precisa
+ser acessível pela Evolution) e mostra o QR code. Mídias chegam em base64 no webhook (até 16 MB cada).
+
 Os webhooks das integrações chegam em `https://<painel>/webhooks/<provedor>`. Se o painel
 estiver restrito ao IP do escritório, use o domínio das propostas
 (`https://propostas.caddi.com.br/webhooks/<provedor>`): o Caddy já libera esse caminho lá.
