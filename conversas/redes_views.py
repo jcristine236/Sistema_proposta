@@ -55,8 +55,16 @@ def configurar(request):
                 conta.messenger = bool(request.POST.get("messenger"))
                 conta.instagram = bool(request.POST.get("instagram"))
                 conta.criar_leads = bool(request.POST.get("criar_leads"))
-                conta.save(update_fields=["messenger", "instagram", "criar_leads"])
+                conta.comentarios = bool(request.POST.get("comentarios"))
+                conta.save(update_fields=["messenger", "instagram", "criar_leads", "comentarios"])
                 request.session["redes_ok"] = "Preferências salvas."
+                return redirect(URL)
+            if acao == "importar" and conta:
+                from fila.tarefas import enfileirar
+
+                enfileirar("conversas.importar_comentarios", empresa=empresa, chave=f"coment:{conta.id}",
+                           conta_id=conta.id)
+                request.session["redes_ok"] = "Buscando os comentários das últimas publicações: aparecem em instantes."
                 return redirect(URL)
             if acao == "remover" and conta:
                 social.desligar(conta)

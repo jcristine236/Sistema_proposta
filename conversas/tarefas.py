@@ -102,3 +102,40 @@ def baixar_midia_social(trabalho, mensagem_id, midias):
             raise
         Mensagem.objects.filter(pk=m.pk).update(anexos_obs="Não foi possível trazer o arquivo: veja no app")
         return {"erro": str(e)[:200]}
+
+
+@tarefa("conversas.info_publicacao", modulo="conversas", max_tentativas=3)
+def info_publicacao(trabalho, publicacao_id):
+    from conversas.comentarios import completar_publicacao
+    from conversas.meta import ErroMeta
+    from conversas.models import PublicacaoRede
+
+    p = PublicacaoRede.objects.select_related("conta", "conta__empresa").filter(pk=publicacao_id).first()
+    if p is None or p.completa:
+        return {"ok": True}
+    try:
+        completar_publicacao(p)
+    except ErroMeta as e:
+        if e.temporario:
+            raise
+        return {"erro": str(e)[:200]}
+    return {"ok": True}
+
+
+@tarefa("conversas.importar_comentarios", modulo="conversas", max_tentativas=3)
+def importar_comentarios(trabalho, conta_id):
+    from conversas.comentarios import importar
+    from conversas.meta import ErroMeta
+    from conversas.models import ContaSocial
+
+    conta = ContaSocial.objects.select_related("empresa").filter(pk=conta_id).first()
+    if conta is None:
+        return {"trazidos": 0}
+    try:
+        n = importar(conta)
+    except ErroMeta as e:
+        if e.temporario:
+            raise
+        ContaSocial.objects.filter(pk=conta.pk).update(erro=f"Comentários: {e}"[:300])
+        return {"erro": str(e)[:200]}
+    return {"trazidos": n}

@@ -26,9 +26,10 @@ from nucleo.ids import novo_id
 log = logging.getLogger("conversas")
 
 ESCOPOS = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "pages_read_engagement",
-           "pages_manage_posts", "instagram_basic", "instagram_manage_messages", "instagram_content_publish",
+           "pages_manage_posts", "pages_read_user_content", "pages_manage_engagement", "instagram_basic",
+           "instagram_manage_messages", "instagram_content_publish", "instagram_manage_comments",
            "business_management"]
-CAMPOS_PAGINA = "messages,messaging_postbacks,message_echoes,message_reads,message_deliveries"
+CAMPOS_PAGINA = "messages,messaging_postbacks,message_echoes,message_reads,message_deliveries,feed"
 COFRE_USUARIO = "meta.usuario"
 MIDIA_MAX = 25 * 1024 * 1024
 LIMITE_DIA_USUARIO = 500
@@ -100,6 +101,9 @@ def ligar_pagina(empresa, usuario, p: dict, app_proprio=False, segredo="") -> Co
     if segredo:
         dados["app_secret"] = segredo
     cofre.guardar(empresa, conta.cofre, dados, conta=p["nome"], usuario=usuario)
+    from fila.tarefas import enfileirar
+
+    enfileirar("conversas.importar_comentarios", empresa=empresa, chave=f"coment:{conta.id}", conta_id=conta.id)
     return conta
 
 
@@ -235,9 +239,18 @@ def receber(payload: dict, so_conta: ContaSocial | None = None) -> int:
         conta = ContaSocial.objects.filter(**filtro).select_related("empresa").first() if eid else None
         if conta is None or (so_conta is not None and conta.pk != so_conta.pk):
             continue
+        ContaSocial.objects.filter(pk=conta.pk).update(ultimo_evento_em=timezone.now())
+        if entrada.get("changes") and conta.comentarios:
+            from conversas import comentarios
+
+            for mudanca in entrada["changes"]:
+                try:
+                    if comentarios.receber(conta, "facebook" if canal == Canal.MESSENGER else "instagram", mudanca):
+                        n += 1
+                except Exception:
+                    log.exception("redes: falha ao tratar comentário")
         if not (conta.messenger if canal == Canal.MESSENGER else conta.instagram):
             continue
-        ContaSocial.objects.filter(pk=conta.pk).update(ultimo_evento_em=timezone.now())
         for ev in entrada.get("messaging") or []:
             try:
                 if _evento(conta, canal, eid, ev):

@@ -25,7 +25,7 @@ class CascaTest(Base):
                    "Formulários e integrações", "Painel de leads",
                    "Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
                    "Contatos duplicados", "Painel do comercial", "Relatórios do comercial",
-                   "Caixa de entrada", "Escrever e-mail", "Sincronizar meu e-mail", "Modelos de proposta", "Produtos e planos",
+                   "Caixa de entrada", "Comentários", "Escrever e-mail", "Sincronizar meu e-mail", "Modelos de proposta", "Produtos e planos",
                    "Criar proposta", "Consultar propostas", "Painel de propostas", "Modelos de e-mail", "Cadências",
                    "Minha assinatura de e-mail",
                    "Campanhas de e-mail", "Descadastros", "Calendário de posts", "Painel de marketing", "Minha conta"]

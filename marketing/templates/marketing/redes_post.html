@@ -13,7 +13,7 @@
 
 {% if destinos and post.situacao != "rascunho" %}<div class="card"><h2>Onde vai</h2>
   {% for d in destinos %}<div class="dest-linha"><span class="rede-ponto {{ d.rede }}"></span><b>{{ d.nome }}</b> <span class="muted">{% if d.rede == "facebook" %}Facebook{% else %}Instagram{% endif %}</span>
-    {% if d.situacao == "publicado" %}<span class="selo ok">publicado {{ d.publicado_em|data_hora_br }}</span>{% if d.link %} <a href="{{ d.link }}" target="_blank" rel="noopener">ver publicação ↗</a>{% endif %}
+    {% if d.situacao == "publicado" %}<span class="selo ok">publicado {{ d.publicado_em|data_hora_br }}</span>{% if d.link %} <a href="{{ d.link }}" target="_blank" rel="noopener">ver publicação ↗</a>{% endif %}{% if d.comentarios %} · <a href="/admin/conversas/comentarios?ver=todos&pub={{ d.pub_id }}">{{ d.comentarios }} comentário{{ d.comentarios|pluralize }}</a>{% endif %}
     {% elif d.situacao == "falhou" %}<span class="selo erro">falhou</span> <span class="erro-txt">{{ d.erro }}</span>
     {% elif d.situacao == "processando" %}<span class="selo info">a Meta está processando o vídeo</span>
     {% elif post.situacao == "agendado" %}<span class="selo info">agendado para {{ post.agendado_para|data_hora_br }}</span>{% endif %}</div>{% endfor %}

@@ -156,6 +156,10 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   calendário do mês. A fila (`marketing.publicar_post`) publica na hora: Facebook (texto, foto, álbum,
   vídeo) e Instagram (foto, carrossel, Reels, esperando o processamento da Meta). Cada rede fica com
   situação, link da publicação ou o erro explicado; "Tentar de novo" refaz só o que falhou.
+- **Comentários** (Conversas → Comentários, `conversas/comentarios.py`): comentários das publicações do
+  Facebook e do Instagram chegam pelo webhook (e "Trazer comentários recentes" busca os antigos), agrupados
+  por publicação, com fila "sem resposta". Responder em público, mandar no privado (Messenger/Direct),
+  ocultar, excluir, criar lead. O post do Marketing mostra quantos comentários recebeu.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

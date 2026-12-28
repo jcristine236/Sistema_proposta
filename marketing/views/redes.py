@@ -130,13 +130,32 @@ def editor(request, pid=None):
         "data": local.date().isoformat() if local else request.GET.get("dia") or sugestao.date().isoformat(),
         "hora": local.strftime("%H:%M") if local else "09:00",
         "texto": request.POST.get("texto", post.texto if post else "") if erro else (post.texto if post else ""),
-        "midias": list(post.midias.all()) if post else [], "destinos": list(post.destinos.all()) if post else [],
+        "midias": list(post.midias.all()) if post else [], "destinos": _com_comentarios(empresa, post),
         "problemas": redes.problemas(post) if post and post.editavel and post.pk else [],
         "pode_editar": pode_agir(request, "redes", "editar" if post else "criar"),
         "pode_excluir": pode_agir(request, "redes", "excluir"),
         "classe": CLASSE.get(post.situacao, "") if post else "",
         "limite_ig": redes.LEGENDA_IG,
     })
+
+
+def _com_comentarios(empresa, post):
+    """Destinos do post com a contagem de comentários recebidos (de Conversas → Comentários)."""
+    if post is None:
+        return []
+    destinos = list(post.destinos.all())
+    ids = [d.publicado_id for d in destinos if d.publicado_id]
+    if ids:
+        from django.db.models import Count, Q
+
+        from conversas.models import PublicacaoRede
+
+        pubs = {p.externo_id: p for p in PublicacaoRede.objects.filter(empresa=empresa, externo_id__in=ids).annotate(
+            n=Count("comentarios", filter=Q(comentarios__nosso=False, comentarios__apagado=False)))}
+        for d in destinos:
+            p = pubs.get(d.publicado_id)
+            d.comentarios, d.pub_id = (p.n, p.id) if p else (0, "")
+    return destinos
 
 
 @exige_sessao("redes", "editar")

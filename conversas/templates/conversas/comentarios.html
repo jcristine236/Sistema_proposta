@@ -1,0 +1,52 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Comentários</h1>
+  <p>Comentários nas publicações do Facebook e do Instagram da empresa.{% if n_pendentes %} <b>{{ n_pendentes }} sem resposta.</b>{% endif %}</p></div></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+{% if pub %}<div class="alerta">Mostrando uma publicação só. <a href="/admin/conversas/comentarios?ver={{ ver }}">Ver todas</a></div>{% endif %}
+<div class="cm-filtros">
+  {% for k, n in filtros %}<a href="?ver={{ k }}{% if rede %}&rede={{ rede }}{% endif %}{% if pub %}&pub={{ pub }}{% endif %}" class="{% if k == ver %}on{% endif %}">{{ n }}</a>{% endfor %}
+  <span class="sep"></span>
+  <a href="?ver={{ ver }}" class="{% if not rede %}on{% endif %}">Todas as redes</a>
+  <a href="?ver={{ ver }}&rede=facebook" class="{% if rede == 'facebook' %}on{% endif %}"><span class="selo canal-messenger">Facebook</span>{% if por_rede.facebook %} {{ por_rede.facebook }}{% endif %}</a>
+  <a href="?ver={{ ver }}&rede=instagram" class="{% if rede == 'instagram' %}on{% endif %}"><span class="selo canal-instagram">Instagram</span>{% if por_rede.instagram %} {{ por_rede.instagram }}{% endif %}</a>
+</div>
+
+{% for p in pubs %}<div class="card cm-pub">
+  <div class="cm-pub-cab"><span class="selo {% if p.rede == 'instagram' %}canal-instagram{% else %}canal-messenger{% endif %}">{% if p.rede == 'instagram' %}Instagram{% else %}Facebook{% endif %}</span>
+    <span class="cm-pub-txt">{{ p.texto|default:"(publicação sem texto)"|truncatechars:160 }}</span>
+    {% if p.link %}<a href="{{ p.link }}" target="_blank" rel="noopener" class="muted">ver publicação ↗</a>{% endif %}
+    <span class="muted">{% if p.conta %}{% if p.rede == 'instagram' %}@{{ p.conta.ig_usuario }}{% else %}{{ p.conta.page_nome }}{% endif %}{% endif %}{% if p.data %} · {{ p.data|data_hora_br }}{% endif %}</span></div>
+  {% for c in p.lista %}<div class="cm{% if c.oculto %} oculto{% endif %}{% if c.pendente %} pendente{% endif %}" id="c{{ c.id }}">
+    <div class="cm-cab"><b>{{ c.autor_nome|default:"Usuário" }}</b> <span class="muted">{{ c.data|data_hora_br }}</span>
+      {% if c.oculto %}<span class="selo">oculto</span>{% endif %}{% if c.pendente %}<span class="selo alerta-selo">sem resposta</span>{% endif %}
+      {% if c.privada_em %}<span class="selo ok">respondido no privado</span>{% endif %}
+      {% if c.pessoa %}<a href="/admin/contatos/pessoas/{{ c.pessoa_id }}" class="muted">ver contato</a>{% endif %}</div>
+    <div class="cm-txt">{{ c.texto }}</div>
+    {% for r in c.respostas.all %}{% if not r.apagado %}<div class="cm-resp{% if r.nosso %} nosso{% endif %}"><b>{% if r.nosso %}{{ r.autor.nome|default:r.autor_nome }}{% if r.autor %} <span class="muted">pela empresa</span>{% endif %}{% else %}{{ r.autor_nome }}{% endif %}</b> <span class="muted">{{ r.data|data_hora_br }}</span><div>{{ r.texto }}</div></div>{% endif %}{% endfor %}
+    {% if pode_responder %}<div class="cm-acoes">
+      <form method="post" action="/admin/conversas/comentarios/{{ c.id }}">{% csrf_token %}<input type="hidden" name="volta" value="{{ volta }}">
+        <button type="button" class="btn destaque pequeno" data-abrir-resposta>Responder</button>
+        {% if c.oculto %}<button class="btn claro pequeno" name="acao" value="mostrar">Mostrar</button>{% else %}<button class="btn claro pequeno" name="acao" value="ocultar" title="Some para o público; quem comentou e os amigos dele continuam vendo">Ocultar</button>{% endif %}
+        {% if c.pendente %}<button class="btn claro pequeno" name="acao" value="resolver">Não precisa responder</button>{% elif c.resolvido %}<button class="btn claro pequeno" name="acao" value="reabrir">Voltar para a fila</button>{% endif %}
+        {% if not c.pessoa %}<button class="btn claro pequeno" name="acao" value="lead">Criar lead</button>{% endif %}
+        {% if pode_gerenciar %}<button class="btn claro pequeno" name="acao" value="excluir" data-confirmar="Excluir este comentário da publicação? Não dá para desfazer.">Excluir</button>{% endif %}
+      </form>
+      <details class="cm-responder"><summary hidden>Responder</summary>
+        <form method="post" action="/admin/conversas/comentarios/{{ c.id }}" class="cm-form">{% csrf_token %}<input type="hidden" name="volta" value="{{ volta }}">
+          <textarea name="texto" rows="2" required placeholder="Resposta pública{% if c.rede == 'instagram' %} (comece com {{ c.autor_nome }} para marcar){% endif %}"></textarea>
+          <div><button class="btn destaque pequeno" name="acao" value="responder">Responder em público</button>
+            {% if not c.privada_em %}<button class="btn claro pequeno" name="acao" value="privado" title="Manda uma mensagem no {% if c.rede == 'instagram' %}Direct{% else %}Messenger{% endif %}: a Meta aceita uma por comentário, até 7 dias">Mandar no privado</button>{% endif %}</div>
+        </form></details></div>{% endif %}
+  </div>{% endfor %}
+</div>{% empty %}
+<div class="card"><p class="muted" style="margin:0">{% if ver == "pendentes" %}Nenhum comentário esperando resposta. 🎉{% else %}Nenhum comentário por aqui.{% endif %} Os comentários chegam das páginas ligadas em <a href="/admin/conversas/redes">Configurações → Facebook e Instagram</a>.</p></div>
+{% endfor %}
+<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll("[data-abrir-resposta]").forEach(b => b.addEventListener("click", () => {
+  const d = b.closest(".cm-acoes").querySelector(".cm-responder");
+  d.open = !d.open; if (d.open) d.querySelector("textarea").focus();
+}));
+</script>
+{% endblock %}

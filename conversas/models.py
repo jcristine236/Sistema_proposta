@@ -153,6 +153,7 @@ class ContaSocial(models.Model):
     ig_usuario = models.CharField(max_length=100, blank=True, default="")
     messenger = models.BooleanField(default=True)  # recebe as mensagens da página
     instagram = models.BooleanField(default=True)  # recebe o Direct do Instagram
+    comentarios = models.BooleanField(default=True)  # recebe os comentários das publicações
     criar_leads = models.BooleanField(default=True)
     app_proprio = models.BooleanField(default=False)
     token_webhook = models.CharField(max_length=64, unique=True)
@@ -166,3 +167,51 @@ class ContaSocial(models.Model):
     @property
     def cofre(self) -> str:
         return f"meta.pagina.{self.page_id}"
+
+
+class PublicacaoRede(models.Model):
+    """Publicação do Facebook ou do Instagram que recebeu comentários (texto e link para mostrar no CRM)."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    conta = models.ForeignKey(ContaSocial, null=True, on_delete=models.SET_NULL, related_name="publicacoes")
+    rede = models.CharField(max_length=10)  # facebook | instagram
+    externo_id = models.CharField(max_length=80)
+    texto = models.CharField(max_length=500, blank=True, default="")
+    link = models.CharField(max_length=400, blank=True, default="")
+    data = models.DateTimeField(null=True, blank=True)
+    completa = models.BooleanField(default=False)  # texto e link já buscados na Meta
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["empresa", "externo_id"], name="publicacao_unica")]
+
+
+class Comentario(models.Model):
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    publicacao = models.ForeignKey(PublicacaoRede, on_delete=models.CASCADE, related_name="comentarios")
+    rede = models.CharField(max_length=10)
+    externo_id = models.CharField(max_length=80)
+    pai = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="respostas")
+    autor_externo = models.CharField(max_length=80, blank=True, default="")
+    autor_nome = models.CharField(max_length=200, blank=True, default="")
+    texto = models.TextField(blank=True, default="")
+    data = models.DateTimeField()
+    nosso = models.BooleanField(default=False)  # escrito pela página/perfil da empresa
+    autor = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    oculto = models.BooleanField(default=False)
+    apagado = models.BooleanField(default=False)
+    respondido = models.BooleanField(default=False)  # a empresa já respondeu (em público ou no privado)
+    resolvido = models.BooleanField(default=False)  # tirado da fila sem resposta
+    privada_em = models.DateTimeField(null=True, blank=True)
+    contato = models.ForeignKey(Contato, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    pessoa = models.ForeignKey(Pessoa, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["data"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "externo_id"], name="comentario_unico")]
+        indexes = [models.Index(fields=["empresa", "respondido", "resolvido"])]
+
+    @property
+    def pendente(self) -> bool:
+        return not (self.nosso or self.respondido or self.resolvido or self.apagado or self.pai_id)

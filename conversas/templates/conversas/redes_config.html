@@ -16,8 +16,10 @@
     <form method="post" class="rede-opcoes">{% csrf_token %}<input type="hidden" name="acao" value="opcoes"><input type="hidden" name="conta" value="{{ c.id }}">
       <label class="check-inline"><input type="checkbox" name="messenger" value="1"{% if c.messenger %} checked{% endif %}> Mensagens do Facebook</label>
       {% if c.ig_id %}<label class="check-inline"><input type="checkbox" name="instagram" value="1"{% if c.instagram %} checked{% endif %}> Direct do Instagram</label>{% endif %}
+      <label class="check-inline"><input type="checkbox" name="comentarios" value="1"{% if c.comentarios %} checked{% endif %}> Comentários das publicações</label>
       <label class="check-inline"><input type="checkbox" name="criar_leads" value="1"{% if c.criar_leads %} checked{% endif %}> Quem escrever vira lead</label>
       <button class="btn claro pequeno">Salvar</button></form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="importar"><input type="hidden" name="conta" value="{{ c.id }}"><button class="btn claro pequeno">Trazer comentários recentes</button></form>
     <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="remover"><input type="hidden" name="conta" value="{{ c.id }}"><button class="btn claro pequeno" data-confirmar="Desligar esta página do CRM? As mensagens param de chegar; as conversas já trazidas continuam.">Desligar</button></form>
   </div>{% empty %}<p class="muted">Nenhuma página ligada ainda.</p>{% endfor %}
 
@@ -34,6 +36,7 @@
     <li>Só dá para responder quem escreveu antes: livre até 24 h depois da última mensagem do cliente e, como atendimento humano, até 7 dias. Depois disso, só quando ele escrever de novo.</li>
     <li>Quem escreve não informa telefone nem e-mail: o CRM cria o lead com o nome do perfil (se marcado) ou você vincula a conversa a uma pessoa já cadastrada.</li>
     <li>Respostas dadas pelo app do Instagram ou pela Caixa de entrada da Meta também aparecem aqui.</li>
+    <li>Os comentários das publicações vão para Conversas → Comentários, onde a equipe responde em público ou no privado, oculta ou exclui.</li>
   </ul>
 </div>
 

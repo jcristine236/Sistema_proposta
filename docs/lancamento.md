@@ -66,6 +66,14 @@ também `pages_manage_posts` e `instagram_content_publish`. Páginas ligadas ant
 - A Meta busca imagens e vídeos em `https://<domínio público>/api/marketing/midia/...` (link assinado,
   24 horas): precisa ser acessível pela internet.
 - O Instagram aceita até 50 publicações por dia por perfil (limite da Meta).
+
+## Comentários das publicações (Conversas → Comentários)
+
+Na revisão do app, pedir também `pages_read_user_content`, `pages_manage_engagement` e
+`instagram_manage_comments`. No painel do app (Webhooks), assinar o campo **feed** do objeto Página e
+**comments** do objeto Instagram, na mesma URL `/api/conversas/meta`. Páginas ligadas antes precisam
+conectar de novo para aceitar as permissões. Responder no privado segue a regra da Meta: uma mensagem por
+comentário, até 7 dias depois.
 - **Não precisa de servidor extra.** O trabalhador da fila (`manage.py trabalhador`) precisa estar
   rodando, porque é ele que publica na hora marcada.
 
