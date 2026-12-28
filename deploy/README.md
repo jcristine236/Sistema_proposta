@@ -188,6 +188,30 @@ primeiro envio, cadastre no DNS do domínio do remetente os registros **SPF**, *
 **DMARC** que o provedor indicar; sem eles os e-mails caem no spam. Os links de abertura, clique
 e descadastro usam o domínio das propostas da empresa (`/e/...`), que o Caddy já deixa público.
 
+**Cadências pela caixa do Microsoft 365.** No portal do Azure (Entra ID) da empresa:
+
+1. *Registros de aplicativo → Novo registro* (ex.: "CRM - cadências"), conta única do locatário.
+2. *Certificados e segredos → Novo segredo do cliente*; anote o valor (aparece uma vez) e a validade.
+3. *Permissões de API → Microsoft Graph → Permissões de aplicativo*: `Mail.Send` e `Mail.ReadWrite`;
+   depois **Conceder consentimento do administrador**.
+4. Recomendado: limitar o aplicativo às caixas dos vendedores. No Exchange Online PowerShell, crie um
+   grupo de segurança habilitado para e-mail com os vendedores e rode
+   `New-ApplicationAccessPolicy -AppId <client id> -PolicyScopeGroupId <grupo> -AccessRight RestrictAccess`
+   (ou use o RBAC para aplicativos do Exchange).
+5. No sistema, em **Envio de e-mail → Cadências**, escolha "Da caixa de cada vendedor no Microsoft
+   365", informe tenant, ID do aplicativo e segredo, e use **Testar com a minha caixa**.
+6. No Microsoft Defender, ative o **DKIM** do domínio (dois CNAME `selector1`/`selector2`) e publique
+   o **DMARC**. A tela **Marketing → Saúde do envio → Checar o domínio** mostra o que falta.
+
+O e-mail de cada vendedor no sistema precisa ser o mesmo da caixa no Microsoft 365. Renove o segredo
+antes de vencer (o erro aparece em Saúde do envio, na coluna "Leitura da caixa").
+
+**Devoluções das campanhas.** Em **Envio de e-mail → Avisos do provedor**, gere o endereço e cadastre
+no Amazon SES (tópico SNS com assinatura HTTPS, notificações Bounce e Complaint) ou na Brevo
+(Webhooks transacionais). Se as respostas das campanhas vão para uma caixa que não é do Microsoft
+365, informe o IMAP dela no mesmo lugar. A checagem de MX ao inscrever contatos pode ser desligada
+com `VERIFICAR_DNS_EMAIL=false` (servidores sem acesso a DNS externo).
+
 **Base do CNPJ (Busca de leads).** Baixe os `.zip` do mês no site de dados abertos do CNPJ da
 Receita Federal para uma pasta (ex.: `C:\cnpj\2026-11`) e importe filtrando pelo que interessa:
 

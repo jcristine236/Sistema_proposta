@@ -8,6 +8,8 @@ ICONE_NOVA = '<path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4z"></path
 ICONE_CAMPANHAS = '<path d="M3 11v2a1 1 0 001 1h3l5 4V6L7 10H4a1 1 0 00-1 1z"></path><path d="M16 8.5a5 5 0 010 7"></path>'
 ICONE_PAINEL = '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z"></path>'
 ICONE_ENVIO = '<path d="M4 4h16v12H5.2L4 17.2z"></path><path d="M8 9h8M8 12h5"></path>'
+ICONE_ASSINATURA = '<path d="M3 17c3-1 4-6 6-6s1 5 3 5 3-3 4-3 2 2 5 2"></path><path d="M3 21h18"></path>'
+ICONE_SAUDE = '<path d="M3 12h4l3-8 4 16 3-8h4"></path>'
 ICONE_SUPRESSAO = '<circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path>'
 
 MODULO = Modulo(
@@ -33,6 +35,10 @@ MODULO = Modulo(
                  ordem=12),
         ItemMenu("/admin/marketing/painel", "Painel de marketing", ICONE_PAINEL, "emails", departamento="marketing",
                  secao="relatorios", ordem=20),
+        ItemMenu("/admin/marketing/assinatura", "Minha assinatura de e-mail", ICONE_ASSINATURA, "cadencias",
+                 departamento="marketing", secao="cadastro", ordem=3),
+        ItemMenu("/admin/marketing/saude", "Saúde do envio", ICONE_SAUDE, "envio_email", departamento="marketing",
+                 secao="relatorios", ordem=21),
         ItemMenu("/admin/marketing/envio", "Envio de e-mail", ICONE_ENVIO, "envio_email", acao="editar",
                  departamento="config", secao="Integrações", ordem=95),
     ],

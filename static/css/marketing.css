@@ -29,3 +29,9 @@
 .status.RASCUNHO { background: #f1f5f9; color: #64748b; }
 .campo .check-inline { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13.5px; margin: 0; }
 .campo .check-inline input[type="checkbox"] { width: auto; height: auto; padding: 0; margin: 0; }
+.revisao { margin-bottom: 14px !important; }
+.revisao summary { cursor: pointer; }
+.revisao ul { margin: 10px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+.revisao .rv-erro { color: #b91c1c; }
+.revisao .rv-aviso { color: #92400e; }
+.revisao .rv-dica { color: var(--muted); }

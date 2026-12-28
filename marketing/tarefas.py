@@ -49,31 +49,44 @@ def _fechar_campanhas(ids):
 
 @tarefa("marketing.enviar_lote", modulo="marketing", max_tentativas=4)
 def enviar_lote(trabalho, envio_ids):
+    from integracoes.microsoft import ErroMicrosoft
+
     lista = list(Envio.objects.filter(id__in=envio_ids, estado=EstadoEnvio.FILA)
-                 .select_related("empresa", "campanha", "contato", "pessoa__organizacao", "remetente"))
+                 .select_related("empresa", "campanha", "contato", "pessoa__organizacao", "remetente",
+                                 "inscricao__cadencia", "em_resposta_a"))
     if not lista:
         return {"enviados": 0}
     empresa = lista[0].empresa
     config = envio.config_de(empresa)
+    precisa_smtp = config is None or any(envio.canal(e, config) != "microsoft365" for e in lista)
+    con = None
     try:
         if config is None:
             raise envio.EnvioNaoConfigurado("Envio de e-mail não configurado na empresa.")
-        con = envio.conexao(empresa, config)
+        if precisa_smtp:
+            con = envio.conexao(empresa, config)
     except (envio.EnvioNaoConfigurado, CofreIlegivel) as erro:
         Envio.objects.filter(id__in=[e.id for e in lista]).update(estado=EstadoEnvio.FALHOU, erro=str(erro))
         _fechar_campanhas([e.campanha_id for e in lista])
         raise Desistir(str(erro)) from erro
-    con.open()  # se o servidor estiver fora, a fila tenta o lote inteiro de novo
+    if con is not None:
+        con.open()  # se o servidor estiver fora, a fila tenta o lote inteiro de novo
     enviados = 0
     try:
         for e in lista:
             try:
-                enviados += envio.enviar(e, conexao_aberta=con)
+                enviados += envio.enviar(e, conexao_aberta=con if envio.canal(e, config) != "microsoft365" else None)
+            except ErroMicrosoft as erro:
+                if erro.temporario:
+                    raise  # a fila tenta de novo (os já enviados não saem duas vezes: estado mudou)
+                e.estado, e.erro = EstadoEnvio.FALHOU, str(erro)[:1000]
+                e.save(update_fields=["estado", "erro"])
             except (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError, smtplib.SMTPSenderRefused, ValueError) as erro:
                 e.estado, e.erro = EstadoEnvio.FALHOU, str(erro)[:1000]
                 e.save(update_fields=["estado", "erro"])
     finally:
-        con.close()
+        if con is not None:
+            con.close()
     _fechar_campanhas([e.campanha_id for e in lista])
     return {"enviados": enviados}
 
@@ -90,3 +103,53 @@ def campanhas_agendadas(trabalho):
 @periodica("marketing.cadencias", a_cada=timedelta(minutes=1), modulo=None)
 def avancar_cadencias(trabalho):
     return {"passos": cadencias.avancar()}
+
+
+@periodica("marketing.ler_caixas", a_cada=timedelta(minutes=5), modulo=None)
+def ler_caixas(trabalho):
+    """Agenda a leitura das caixas: a de cada vendedor no Microsoft 365 e a IMAP da empresa."""
+    from integracoes import cofre, microsoft
+    from marketing.models import CaixaEnvio, ConfigEnvio
+    from nucleo.modulos import ligado
+
+    n = 0
+    recente = timezone.now() - timedelta(days=60)
+    for config in ConfigEnvio.objects.select_related("empresa"):
+        empresa = config.empresa
+        if not ligado(empresa, "marketing") or config.provedor == "teste":
+            continue
+        if config.canal_cadencias == "microsoft365" and microsoft.configurado(empresa):
+            caixas = set(Envio.objects.filter(empresa=empresa, enviado_em__gte=recente).exclude(caixa="")
+                         .values_list("caixa", flat=True).distinct())
+            for c in CaixaEnvio.objects.filter(empresa=empresa, email__in=caixas):
+                enfileirar("marketing.ler_caixa", empresa=empresa, chave=f"ler-caixa:{c.id}", caixa_id=c.id)
+                n += 1
+        if cofre.ler(empresa, "email.imap"):
+            enfileirar("marketing.ler_imap", empresa=empresa, chave=f"ler-imap:{empresa.pk}")
+            n += 1
+    return {"leituras": n}
+
+
+@tarefa("marketing.ler_caixa", modulo="marketing", max_tentativas=3)
+def ler_caixa(trabalho, caixa_id):
+    from marketing.caixa_entrada import ler_microsoft
+    from marketing.models import CaixaEnvio
+
+    c = CaixaEnvio.objects.select_related("empresa").filter(pk=caixa_id).first()
+    return {"processadas": ler_microsoft(c.empresa, c) if c else 0}
+
+
+@tarefa("marketing.ler_imap", modulo="marketing", max_tentativas=3)
+def ler_imap(trabalho):
+    from integracoes import cofre
+    from marketing.caixa_entrada import ler_imap as ler
+
+    empresa = trabalho.empresa
+    dados = cofre.ler(empresa, "email.imap") or {}
+    if not dados.get("host"):
+        raise Desistir("IMAP não configurado")
+    return {"processadas": ler(empresa, dados, normalizar_caixa(dados))}
+
+
+def normalizar_caixa(dados):
+    return (dados.get("usuario") or "").strip().lower()

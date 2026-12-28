@@ -138,17 +138,71 @@ def _destino(envio: Envio) -> render.Destino:
         remetente_nome=rem.nome if rem else "", remetente_email=rem.email if rem else "")
 
 
+def dominio(email: str) -> str:
+    return normalizar(email).rsplit("@", 1)[-1]
+
+
+def assinatura_de(empresa, usuario) -> str:
+    if usuario is None:
+        return ""
+    from marketing.models import Assinatura
+
+    a = Assinatura.objects.filter(empresa=empresa, usuario=usuario).first()
+    return a.texto if a else assinatura_padrao(empresa, usuario)
+
+
+def assinatura_padrao(empresa, usuario) -> str:
+    return "\n".join(x for x in (usuario.nome, empresa.nome, getattr(usuario, "whatsapp", "")) if x)
+
+
+def pessoal(envio: Envio) -> bool:
+    return bool(envio.inscricao_id and envio.inscricao and envio.inscricao.cadencia.estilo == "pessoal")
+
+
 def mensagem(envio: Envio, config: ConfigEnvio) -> render.Montado:
     c = envio.campanha
     blocos = envio.blocos if envio.blocos is not None else (c.blocos if c else [])
     assunto = envio.assunto or (c.assunto if c else "")
+    if pessoal(envio):
+        cad = envio.inscricao.cadencia
+        return render.montar_pessoal(envio.empresa, assunto, blocos, _destino(envio),
+                                     assinatura=assinatura_de(envio.empresa, envio.remetente), token=envio.token,
+                                     rastrear_cliques=cad.rastrear_cliques, rastrear_aberturas=cad.rastrear_aberturas,
+                                     texto_saida=cad.texto_saida)
     pre = c.pre_cabecalho if c else ""
+    rastrear = True
+    if envio.inscricao_id and envio.inscricao:
+        rastrear = envio.inscricao.cadencia.rastrear_cliques or envio.inscricao.cadencia.rastrear_aberturas
     return render.montar(envio.empresa, assunto, blocos, _destino(envio), token=envio.token, pre_cabecalho=pre,
-                         endereco=config.endereco)
+                         endereco=config.endereco, rastrear=rastrear)
+
+
+def canal(envio: Envio, config: ConfigEnvio) -> str:
+    """teste | microsoft365 | smtp"""
+    if config.provedor == "teste":
+        return "teste"
+    if envio.inscricao_id and config.canal_cadencias == "microsoft365":
+        return "microsoft365"
+    return "smtp"
+
+
+def caixa_da_cadencia(responsavel, config: ConfigEnvio) -> str:
+    """De que caixa sai o e-mail da cadência: a do vendedor (Microsoft 365, ou SMTP com o mesmo domínio
+    autenticado) ou a da empresa."""
+    if responsavel and config and (config.canal_cadencias == "microsoft365" or
+                                   dominio(responsavel.email) == dominio(config.email_remetente)):
+        return normalizar(responsavel.email)
+    return normalizar(config.email_remetente) if config else ""
+
+
+def _assunto_resposta(assunto: str) -> str:
+    return assunto if assunto.lower().startswith(("re:", "res:")) else f"RE: {assunto}"
 
 
 def enviar(envio: Envio, conexao_aberta=None) -> bool:
     """Envia um e-mail da fila. Devolve True se saiu. Erros de servidor sobem (a fila tenta de novo)."""
+    from email.utils import make_msgid
+
     if envio.estado != EstadoEnvio.FILA:
         return False
     empresa = envio.empresa
@@ -160,27 +214,57 @@ def enviar(envio: Envio, conexao_aberta=None) -> bool:
     if config is None:
         raise EnvioNaoConfigurado("Configure o envio de e-mail da empresa.")
     m = mensagem(envio, config)
-    base = render.url_base(empresa)
     rem = envio.remetente
-    de = f"{config.nome_remetente} <{config.email_remetente}>"
-    responder = rem.email if rem and envio.inscricao_id else (config.responder_para or config.email_remetente)
-    msg = EmailMultiAlternatives(
-        subject=m.assunto, body=m.texto, from_email=de, to=[envio.email], reply_to=[responder],
-        connection=conexao_aberta or conexao(empresa, config),
-        headers={
-            "List-Unsubscribe": f"<{base}/e/sair/{envio.token}>, <mailto:{config.responder_para or config.email_remetente}?subject=descadastrar>",
-            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-            "X-Envio": envio.token,
-        })
-    msg.attach_alternative(m.html, "text/html")
-    msg.send()
+    eh_pessoal = pessoal(envio)
+    anterior = envio.em_resposta_a if envio.em_resposta_a_id and envio.em_resposta_a.estado in (
+        EstadoEnvio.ENVIADO,) else None
+    assunto = _assunto_resposta(anterior.assunto) if anterior else m.assunto
+    via = canal(envio, config)
+    if via == "microsoft365":
+        from integracoes import microsoft
+
+        if rem is None:
+            raise ValueError("Cadência sem responsável: não há caixa para enviar.")
+        caixa = normalizar(rem.email)
+        r = microsoft.enviar(empresa, caixa, assunto, m.html, envio.email, envio.nome,
+                             responder_a=anterior.graph_id if anterior and anterior.caixa == caixa else None)
+        envio.graph_id, envio.message_id, envio.conversa_id = r["id"], r["internetMessageId"], r["conversationId"]
+        envio.caixa = caixa
+    else:
+        if envio.inscricao_id:
+            caixa = caixa_da_cadencia(rem, config)
+            nome = rem.nome if rem and caixa == normalizar(rem.email) else config.nome_remetente
+        else:
+            caixa, nome = normalizar(config.email_remetente), config.nome_remetente
+        responder = (normalizar(rem.email) if rem and envio.inscricao_id else
+                     (config.responder_para or config.email_remetente))
+        msgid = make_msgid(domain=dominio(caixa) or None)
+        cab = {"Message-ID": msgid}
+        if not eh_pessoal:
+            base = render.url_base(empresa)
+            cab["List-Unsubscribe"] = (f"<{base}/e/sair/{envio.token}>, "
+                                       f"<mailto:{config.responder_para or config.email_remetente}?subject=descadastrar>")
+            cab["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+        if anterior and anterior.message_id:
+            raiz = anterior.conversa_id or anterior.message_id
+            cab["In-Reply-To"] = anterior.message_id
+            cab["References"] = raiz if raiz == anterior.message_id else f"{raiz} {anterior.message_id}"
+        msg = EmailMultiAlternatives(
+            subject=assunto, body=m.texto, from_email=f"{nome} <{caixa}>", to=[envio.email],
+            reply_to=[responder] if responder != caixa else None,
+            connection=conexao_aberta or conexao(empresa, config), headers=cab)
+        msg.attach_alternative(m.html, "text/html")
+        msg.send()
+        envio.message_id = msgid
+        envio.conversa_id = (anterior.conversa_id or anterior.message_id) if anterior else msgid
+        envio.caixa = caixa
     envio.estado, envio.enviado_em, envio.erro = EstadoEnvio.ENVIADO, timezone.now(), ""
-    envio.assunto = m.assunto
-    envio.save(update_fields=["estado", "enviado_em", "erro", "assunto"])
+    envio.assunto = assunto
+    envio.save(update_fields=["estado", "enviado_em", "erro", "assunto", "message_id", "conversa_id", "graph_id", "caixa"])
     origem = f"campanha “{envio.campanha.nome}”" if envio.campanha_id else "cadência" if envio.inscricao_id else "e-mail"
-    registrar_atividade(empresa, titulo=f"E-mail enviado: {m.assunto}", tipo="email", modulo="marketing",
-                        contato_id=envio.contato_id, pessoa_id=envio.pessoa_id, texto=f"Por {origem}.",
-                        autor=envio.remetente)
+    registrar_atividade(empresa, titulo=f"E-mail enviado: {assunto}", tipo="email", modulo="marketing",
+                        contato_id=envio.contato_id, pessoa_id=envio.pessoa_id,
+                        texto=f"Por {origem}, de {envio.caixa}.", autor=envio.remetente)
     return True
 
 

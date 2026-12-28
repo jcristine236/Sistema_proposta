@@ -24,6 +24,7 @@ class CascaTest(Base):
             menu, ["Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
                    "Contatos duplicados", "Painel do comercial", "Relatórios do comercial", "Modelos de proposta", "Produtos e planos",
                    "Criar proposta", "Consultar propostas", "Painel de propostas", "Modelos de e-mail", "Cadências",
+                   "Minha assinatura de e-mail",
                    "Busca de leads", "Campanhas de e-mail", "Descadastros", "Painel de marketing", "Minha conta"]
         )
 

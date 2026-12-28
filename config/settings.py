@@ -3,6 +3,7 @@
 Tudo que muda entre máquinas vem de .env (veja .env.example).
 """
 
+import sys
 from pathlib import Path
 
 import environ
@@ -45,6 +46,8 @@ D4SIGN_CRYPT_KEY = env("D4SIGN_CRYPT_KEY", default="")
 D4SIGN_WEBHOOK_TOKEN = env("D4SIGN_WEBHOOK_TOKEN", default="")
 # Chave(s) do cofre de credenciais das integrações (integracoes/cofre.py)
 CHAVE_COFRE = env("CHAVE_COFRE", default="")
+# Confere no DNS se o domínio do e-mail recebe mensagens antes de inscrever em cadência (os testes desligam)
+VERIFICAR_DNS_EMAIL = env.bool("VERIFICAR_DNS_EMAIL", default="test" not in sys.argv[1:2])
 D4SIGN_BASE_URL = env("D4SIGN_BASE_URL", default="")
 
 # Avisos por e-mail (sem SMTP_HOST, o aviso só vai para o log) — src/lib/email.ts

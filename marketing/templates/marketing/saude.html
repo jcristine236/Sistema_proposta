@@ -1,0 +1,28 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Saúde do envio</h1><p>Domínio, caixas que enviam cadências e o que o sistema entendeu das respostas. É o que protege a reputação do domínio.</p></div>
+<a class="btn" href="?verificar=1">Checar o domínio</a></div>
+{% if dominio_itens is not None %}<div class="card"><h2>Domínio do remetente ({{ c.email_remetente }})</h2>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Item</th><th>Situação</th><th>O que encontrei</th><th>Como corrigir</th></tr></thead><tbody>
+{% for i in dominio_itens %}<tr><td><b>{{ i.nome }}</b></td><td>{% if i.situacao == "ok" %}<span class="status ACEITA">Certo</span>{% elif i.situacao == "aviso" %}<span class="status PUBLICADA">Atenção</span>{% else %}<span class="status RECUSADA">Corrigir</span>{% endif %}</td><td style="font-size:13px;overflow-wrap:anywhere">{{ i.detalhe }}</td><td style="font-size:13px">{{ i.corrigir }}</td></tr>{% endfor %}
+</tbody></table></div></div>{% elif not c %}<div class="alerta aviso">Configure o envio primeiro em <a href="/admin/marketing/envio">Envio de e-mail</a>.</div>{% endif %}
+
+<div class="card"><h2>Caixas que enviam cadências</h2>
+<p class="muted" style="font-size:13px;margin-top:0">Últimos 30 dias. Se mais de {{ limite_devolucao }}% dos e-mails de uma caixa voltarem, ela para sozinha até alguém limpar a lista e retomar.</p>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Caixa</th><th>Enviados</th><th>Respostas</th><th>Devolvidos</th><th>Hoje</th><th>Leitura da caixa</th><th></th></tr></thead><tbody>
+{% for x in caixas %}<tr><td><b>{{ x.email }}</b>{% if x.pausada_motivo %}<div class="alerta erro" style="margin:6px 0 0;font-size:12.5px">Pausada: {{ x.pausada_motivo }}</div>{% endif %}</td>
+<td>{{ x.s.enviados }}</td><td>{{ x.s.respostas }} <span class="muted">({{ x.s.taxa_resposta }}%)</span></td>
+<td>{% if x.s.taxa_devolucao > 2 %}<b style="color:var(--ruim,#b91c1c)">{{ x.s.devolvidos }} ({{ x.s.taxa_devolucao }}%)</b>{% else %}{{ x.s.devolvidos }} <span class="muted">({{ x.s.taxa_devolucao }}%)</span>{% endif %}</td>
+<td>{{ x.enviados_no_dia }}{% if x.dia %} <span class="muted">({{ x.dia|date:"d/m" }})</span>{% endif %}</td>
+<td class="muted" style="font-size:12.5px">{% if x.erro_leitura %}<span style="color:#b91c1c">{{ x.erro_leitura }}</span>{% elif x.ultima_leitura_em %}{{ x.ultima_leitura_em|data_hora_br }}{% else %}—{% endif %}</td>
+<td>{% if x.pausada_motivo and pode_editar %}<form method="post" action="/admin/marketing/saude/caixas/{{ x.id }}/retomar">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Retomar os envios desta caixa?">Retomar</button></form>{% endif %}</td></tr>
+{% empty %}<tr><td colspan="7" class="vazio">Nenhuma cadência enviou e-mails ainda.</td></tr>{% endfor %}
+</tbody></table></div></div>
+
+<div class="card"><h2>Respostas e avisos lidos</h2>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Quando</th><th>De</th><th>Assunto</th><th>Entendido como</th><th>Caixa</th></tr></thead><tbody>
+{% for m in mensagens %}<tr><td class="muted" style="white-space:nowrap">{{ m.criado_em|data_hora_br }}</td><td>{{ m.de }}</td><td>{{ m.assunto|truncatechars:70 }}</td>
+<td>{% if m.tipo == "resposta" %}<span class="status ACEITA">{{ m.get_tipo_display }}</span>{% elif m.tipo == "devolucao" or m.tipo == "saida" %}<span class="status RECUSADA">{{ m.get_tipo_display }}</span>{% elif m.tipo == "outra" %}<span class="muted">{{ m.get_tipo_display }}</span>{% else %}<span class="status PUBLICADA">{{ m.get_tipo_display }}</span>{% endif %}</td><td class="muted">{{ m.caixa }}</td></tr>
+{% empty %}<tr><td colspan="5" class="vazio">Nada lido ainda. Com o Microsoft 365 ligado, as caixas são lidas a cada 5 minutos.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

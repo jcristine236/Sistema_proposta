@@ -101,7 +101,7 @@ def previa(request):
         return JsonResponse({"erro": erro}, status=400)
     config = sv.config_de(request.empresa)
     m = rd.montar(request.empresa, d["assunto"], d["blocos"], _exemplo(request), pre_cabecalho=d["pre_cabecalho"],
-                  endereco=config.endereco if config else "")
+                  endereco=config.endereco if config else "", previa=True)
     return JsonResponse({"assunto": m.assunto, "html": m.html})
 
 

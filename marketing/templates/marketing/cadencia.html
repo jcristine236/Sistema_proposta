@@ -2,6 +2,7 @@
 {% block head_pagina %}<link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
 {% block conteudo %}
 <div class="topo"><div><a href="/admin/marketing/cadencias" class="muted">← Cadências</a><h1 style="margin-top:6px">{{ c.nome }} {% if c.ativa %}<span class="status ACEITA" style="vertical-align:middle">Ativa</span>{% else %}<span class="status EXPIRADA" style="vertical-align:middle">Pausada</span>{% endif %}</h1>{% if c.descricao %}<p>{{ c.descricao }}</p>{% endif %}</div></div>
+{% if revisao %}<details class="card revisao"{% for n, t in revisao %}{% if n == "erro" %} open{% endif %}{% endfor %}><summary><b>Revisão de entregabilidade</b> · {{ revisao|length }} ponto(s) para olhar</summary><ul>{% for n, t in revisao %}<li class="rv-{{ n }}">{{ t }}</li>{% endfor %}</ul></details>{% endif %}
 {% if msg %}<div class="alerta {% if 'não entraram' in msg or 'Escolha' in msg or 'Tire' in msg %}aviso{% else %}ok{% endif %}">{{ msg }}</div>{% endif %}
 <div class="grade" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start">
 <div>
@@ -44,7 +45,15 @@
     <label class="check-inline"><input type="checkbox" name="ativa" value="1"{% if c.ativa %} checked{% endif %}> Ativa (desmarque para pausar todos)</label>
     <label class="check-inline"><input type="checkbox" name="dias_uteis" value="1"{% if c.dias_uteis %} checked{% endif %}> Só em dias úteis</label>
     <div class="linha2" style="margin-top:10px"><div class="campo"><label>Das</label><select name="hora_inicio">{% for h in horas %}<option value="{{ h }}"{% if h == c.hora_inicio %} selected{% endif %}>{{ h }}h</option>{% endfor %}</select></div><div class="campo"><label>Até</label><select name="hora_fim">{% for h in horas %}<option value="{{ h }}"{% if h == c.hora_fim %} selected{% endif %}>{{ h }}h</option>{% endfor %}</select></div></div>
-    <div style="margin:4px 0 14px"><b style="font-size:13px;display:block;margin-bottom:6px">Sai da cadência quando</b>{% for k, r, on in saidas %}<label class="check-inline" style="display:flex"><input type="checkbox" name="sair_{{ k }}" value="1"{% if on %} checked{% endif %}> {{ r }}</label>{% endfor %}<div class="muted" style="font-size:12.5px;margin-top:4px">Quem pede para não receber e-mails sai sempre.</div></div>
+    <div style="margin:4px 0 12px"><b style="font-size:13px;display:block;margin-bottom:6px">Aparência dos e-mails</b>
+      <label class="check-inline" style="display:flex"><input type="radio" name="estilo" value="pessoal"{% if c.estilo != "marketing" %} checked{% endif %}> Pessoal: só texto, com a sua assinatura (recomendado)</label>
+      <label class="check-inline" style="display:flex"><input type="radio" name="estilo" value="marketing"{% if c.estilo == "marketing" %} checked{% endif %}> Campanha: com cabeçalho, logo e rodapé da marca</label>
+      <label class="check-inline" style="display:flex;margin-top:6px"><input type="checkbox" name="rastrear_aberturas" value="1"{% if c.rastrear_aberturas %} checked{% endif %}> Rastrear aberturas (imagem invisível)</label>
+      <label class="check-inline" style="display:flex"><input type="checkbox" name="rastrear_cliques" value="1"{% if c.rastrear_cliques %} checked{% endif %}> Rastrear cliques (troca os links)</label>
+      <div class="muted" style="font-size:12.5px;margin-top:4px">Os dois rastreios pioram a entrega em prospecção; as respostas já são detectadas sem eles.</div>
+    </div>
+    <div class="campo"><label>Frase de saída (fim do e-mail)</label><input name="texto_saida" value="{{ c.texto_saida }}" maxlength="200"></div>
+    <div style="margin:4px 0 14px"><b style="font-size:13px;display:block;margin-bottom:6px">Sai da cadência quando</b>{% for k, r, on in saidas %}<label class="check-inline" style="display:flex"><input type="checkbox" name="sair_{{ k }}" value="1"{% if on %} checked{% endif %}> {{ r }}</label>{% endfor %}<div class="muted" style="font-size:12.5px;margin-top:4px">Sai sempre quem pede para não receber, quem responde "sair" e quem tem o e-mail devolvido.</div></div>
     <button class="btn claro pequeno">Salvar</button>
   </form>
   <form method="post" action="/admin/marketing/cadencias/{{ c.id }}/excluir" style="margin-top:10px">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Excluir a cadência &quot;{{ c.nome }}&quot;?">Excluir cadência</button></form>{% endif %}

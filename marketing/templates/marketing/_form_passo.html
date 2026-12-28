@@ -4,5 +4,6 @@
   <div class="campo" data-so="email"><label>Modelo de e-mail</label><select name="modelo"><option value="">Escolha...</option>{% for m in modelos %}<option value="{{ m.id }}"{% if p.modelo_id == m.id %} selected{% endif %}>{{ m.nome }} — {{ m.assunto }}</option>{% endfor %}</select></div>
   <div class="linha2" data-so="tarefa"><div class="campo"><label>Tipo de tarefa</label><select name="tarefa_tipo">{% for k, r in tipos_tarefa %}<option value="{{ k }}"{% if p.tarefa_tipo == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
   <div class="campo"><label>Título da tarefa</label><input name="tarefa_titulo" value="{{ p.tarefa_titulo|default:'' }}" placeholder="Ligar para {nome}"></div></div>
+  <label class="check-inline" data-so="email" style="margin-bottom:10px"><input type="checkbox" name="mesma_conversa" value="1"{% if not p or p.mesma_conversa %} checked{% endif %}> Responder na mesma conversa do e-mail anterior ("RE: ...")</label>
   <button class="btn claro pequeno">{% if p %}Salvar passo{% else %}Adicionar passo{% endif %}</button>
 </form>

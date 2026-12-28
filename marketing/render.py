@@ -145,11 +145,13 @@ class Montado:
 
 
 def montar(empresa, assunto: str, blocos: list[dict], destino: Destino, token: str | None = None,
-           pre_cabecalho: str = "", endereco: str = "", rastrear: bool = True) -> Montado:
+           pre_cabecalho: str = "", endereco: str = "", rastrear: bool = True, previa: bool = False) -> Montado:
     """Gera assunto, HTML e texto. Com `token`, links e abertura passam pelo rastreio e o rodapé
-    leva o descadastro; sem token (prévia, teste) os links vão direto."""
+    leva o descadastro; sem token (prévia, teste) os links vão direto. Na prévia do painel as
+    imagens do próprio sistema ficam com endereço relativo (abrem em qualquer ambiente)."""
     tema = tema_de(empresa.tema)
     base = url_base(empresa)
+    base_img = "" if previa else base
     valores = destino.valores(empresa)
     cor, destaque, fundo = tema["primaria"], tema["destaque"], tema["tinta"]
     todos = links(blocos)
@@ -182,7 +184,7 @@ def montar(empresa, assunto: str, blocos: list[dict], destino: Destino, token: s
                          f'text-decoration:none">{v}</a></td></tr></table>')
             texto.append(f'{preencher(b["texto"], valores)}: {b["url"]}')
         elif t == "imagem":
-            img = (f'<img src="{escape(_absoluta(b["url"], base))}" alt="{escape(b.get("alt", ""))}" width="536" '
+            img = (f'<img src="{escape(_absoluta(b["url"], base_img))}" alt="{escape(b.get("alt", ""))}" width="536" '
                    f'style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:8px">')
             if b.get("link"):
                 img = f'<a href="{escape(link_de(b["link"]))}">{img}</a>'
@@ -195,7 +197,7 @@ def montar(empresa, assunto: str, blocos: list[dict], destino: Destino, token: s
 
     assunto_final = preencher(assunto, valores)[:250]
     logo = next((x for x in (tema.get("logoClaro"), tema.get("logo")) if isinstance(x, str) and _IMG_OK.match(x)), "")
-    cabeca = (f'<img src="{escape(_absoluta(logo, base))}" alt="{escape(empresa.nome)}" height="34" '
+    cabeca = (f'<img src="{escape(_absoluta(logo, base_img))}" alt="{escape(empresa.nome)}" height="34" '
               f'style="display:block;height:34px;width:auto;border:0">' if logo else
               f'<span style="font-size:18px;font-weight:700;color:#fff">{escape(empresa.nome)}</span>')
     rodape = [escape(empresa.nome)]
@@ -217,3 +219,62 @@ def montar(empresa, assunto: str, blocos: list[dict], destino: Destino, token: s
 <tr><td style="padding:18px 32px;background:#f9fafb;font-size:12px;line-height:1.6;color:#6b7280">{"<br>".join(rodape)}</td></tr>
 </table>{pixel}</td></tr></table></body></html>"""
     return Montado(assunto_final, html, "\n\n".join(x for x in texto if x).strip())
+
+
+def _paragrafos_pessoais(texto: str, valores: dict, link_de) -> list[str]:
+    return [f'<p style="margin:0 0 12px">{_inline(par.strip(), valores, link_de)}</p>'
+            for par in re.split(r"\n\s*\n", texto) if par.strip()]
+
+
+def montar_pessoal(empresa, assunto: str, blocos: list[dict], destino: Destino, assinatura: str = "",
+                   token: str | None = None, rastrear_cliques: bool = False, rastrear_aberturas: bool = False,
+                   texto_saida: str = "", previa: bool = False) -> Montado:
+    """E-mail com cara de escrito no Outlook: só texto, fonte padrão, sem cabeçalho, logo, cores, rodapé de
+    marketing, pixel nem links trocados (salvo se a cadência pedir rastreio). Botão vira link no texto,
+    título vira frase em negrito. É o formato que menos aciona filtro de spam em prospecção 1 a 1."""
+    base = url_base(empresa)
+    base_img = "" if previa else base
+    valores = destino.valores(empresa)
+    todos = links(blocos)
+
+    def link_de(url):
+        if not (token and rastrear_cliques) or url.startswith("mailto:"):
+            return url
+        try:
+            return f"{base}/e/c/{token}/{todos.index(url)}"
+        except ValueError:
+            return url
+
+    corpo, texto = [], []
+    for b in blocos:
+        t = b["tipo"]
+        if t == "titulo":
+            corpo.append(f'<p style="margin:0 0 12px"><b>{escape(preencher(b["texto"], valores))}</b></p>')
+            texto.append(preencher(b["texto"], valores))
+        elif t == "texto":
+            corpo.extend(_paragrafos_pessoais(b["texto"], valores, link_de))
+            texto.append(_LINK_MD.sub(r"\1 (\2)", _NEGRITO.sub(r"\1", preencher(b["texto"], valores))))
+        elif t == "botao":
+            corpo.append(f'<p style="margin:0 0 12px"><a href="{escape(link_de(b["url"]))}">'
+                         f'{escape(preencher(b["texto"], valores))}</a></p>')
+            texto.append(f'{preencher(b["texto"], valores)}: {b["url"]}')
+        elif t == "imagem":
+            img = (f'<img src="{escape(_absoluta(b["url"], base_img))}" alt="{escape(b.get("alt", ""))}" '
+                   f'style="max-width:100%;height:auto;border:0">')
+            if b.get("link"):
+                img = f'<a href="{escape(link_de(b["link"]))}">{img}</a>'
+            corpo.append(f'<p style="margin:0 0 12px">{img}</p>')
+        elif t == "divisor":
+            corpo.append("<p style=\"margin:0 0 12px\">&nbsp;</p>")
+    if assinatura.strip():
+        corpo.append('<div style="margin-top:16px">' + "".join(_paragrafos_pessoais(assinatura, valores, lambda u: u))
+                     + "</div>")
+        texto.append("--\n" + _LINK_MD.sub(r"\1 (\2)", _NEGRITO.sub(r"\1", preencher(assinatura, valores))))
+    if texto_saida.strip():
+        corpo.append(f'<p style="margin:16px 0 0;font-size:9pt;color:#777777">{escape(texto_saida)}</p>')
+        texto.append(texto_saida)
+    pixel = f'<img src="{base}/e/a/{token}.gif" width="1" height="1" alt="">' if token and rastrear_aberturas else ""
+    html = ('<html><head><meta charset="utf-8"></head><body>'
+            '<div style="font-family:Calibri,Aptos,Arial,sans-serif;font-size:11pt;color:#000000;line-height:1.4">'
+            + "".join(corpo) + "</div>" + pixel + "</body></html>")
+    return Montado(preencher(assunto, valores)[:250], html, "\n\n".join(x for x in texto if x).strip())

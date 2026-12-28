@@ -83,6 +83,16 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   token de cada envio; quem sai entra em `Supressao` e perde o "aceita marketing". O envio usa
   SMTP de um provedor (Amazon SES, Brevo, SendGrid, Mailgun...) cuja senha fica no cofre; o modo
   teste não envia nada. Tudo sai pelo trabalhador (fila).
+  As **cadências** podem sair da caixa de cada vendedor no **Microsoft 365** (Graph,
+  `integracoes/microsoft.py`): estilo pessoal (só texto + assinatura, sem pixel nem links trocados),
+  acompanhamentos respondendo na mesma conversa, ritmo por caixa (`marketing/ritmo.py`: limite
+  diário e intervalo sorteado; pausa sozinha se as devoluções passarem de 5%). As caixas são lidas a
+  cada 5 minutos (`marketing/caixa_entrada.py`, Graph ou IMAP): resposta tira o contato da cadência e
+  cria tarefa para o vendedor; "sair" descadastra; devolução bloqueia o e-mail; resposta automática
+  (férias) é ignorada. Avisos do Amazon SES e da Brevo chegam por `/webhooks/ses` e `/webhooks/brevo`
+  (`marketing/avisos.py`). **Saúde do envio** checa SPF/DKIM/DMARC/MX do domínio
+  (`marketing/dominio.py`) e cada cadência mostra uma revisão de entregabilidade
+  (`marketing/revisao.py`). Detalhes em `docs/auditoria-cadencia-email.md`.
 - **Busca de leads** (`leads/`): empresas da base aberta do CNPJ (Receita Federal), filtradas por
   CNAE (código ou palavra), UF, cidade, porte, abertura, capital, e-mail/telefone. As selecionadas
   viram contatos (com etiqueta e, se pedido, os sócios pessoa física), com base legal "legítimo

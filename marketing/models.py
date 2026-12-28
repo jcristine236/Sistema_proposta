@@ -24,6 +24,14 @@ class ConfigEnvio(models.Model):
     endereco = models.CharField(max_length=250, blank=True, default="")
     provedor = models.CharField(max_length=20, default="smtp")  # smtp | teste
     limite_por_hora = models.PositiveIntegerField(default=300)
+    # Cadências: "microsoft365" = sai da caixa de cada vendedor (Microsoft Graph); "smtp" = servidor acima
+    canal_cadencias = models.CharField(max_length=20, default="smtp")
+    # Ritmo de cada caixa nas cadências (reputação do domínio): máximo por dia e intervalo entre envios
+    limite_diario_caixa = models.PositiveIntegerField(default=40)
+    intervalo_min_seg = models.PositiveIntegerField(default=90)
+    intervalo_max_seg = models.PositiveIntegerField(default=300)
+    # Segredo dos avisos do provedor (devoluções/reclamações): vai no endereço do webhook
+    token_avisos = models.CharField(max_length=64, blank=True, default="")
     atualizado_em = models.DateTimeField(auto_now=True)
 
 
@@ -108,11 +116,20 @@ class Envio(models.Model):
     clicado_em = models.DateTimeField(null=True, blank=True)
     cliques = models.PositiveIntegerField(default=0)
     erro = models.TextField(blank=True, default="")
+    # Identidade da mensagem: liga respostas e devoluções ao envio
+    message_id = models.CharField(max_length=250, blank=True, default="", db_index=True)
+    conversa_id = models.CharField(max_length=250, blank=True, default="", db_index=True)
+    graph_id = models.CharField(max_length=250, blank=True, default="")  # id imutável no Microsoft 365
+    caixa = models.CharField(max_length=160, blank=True, default="")  # de onde saiu
+    respondido_em = models.DateTimeField(null=True, blank=True)
+    # Acompanhamento de cadência: sai como resposta deste envio (mesma conversa)
+    em_resposta_a = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-criado_em"]
-        indexes = [models.Index(fields=["empresa", "estado"]), models.Index(fields=["empresa", "enviado_em"])]
+        indexes = [models.Index(fields=["empresa", "estado"]), models.Index(fields=["empresa", "enviado_em"]),
+                   models.Index(fields=["empresa", "caixa", "enviado_em"])]
         constraints = [models.UniqueConstraint(fields=["campanha", "email"], condition=Q(campanha__isnull=False),
                                                name="envio_unico_por_campanha")]
 
@@ -149,6 +166,13 @@ class Cadencia(models.Model):
     hora_fim = models.PositiveSmallIntegerField(default=18)
     # Sai sozinho quando: {"proposta_aceita": true, "negocio_ganho": true, "negocio_perdido": true, "respondeu": true}
     sair_quando = models.JSONField(default=dict, blank=True)
+    # "pessoal": parece escrito à mão (sem cabeçalho, logo, pixel nem links rastreados), com assinatura do
+    # vendedor. "marketing": o layout com a marca das campanhas.
+    estilo = models.CharField(max_length=10, default="pessoal")
+    rastrear_aberturas = models.BooleanField(default=False)
+    rastrear_cliques = models.BooleanField(default=False)
+    texto_saida = models.CharField(max_length=200, blank=True,
+                                   default="Se preferir que eu não escreva mais, é só responder com \"sair\".")
     criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)
 
@@ -170,6 +194,8 @@ class Passo(models.Model):
     modelo = models.ForeignKey(ModeloEmail, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     tarefa_tipo = models.CharField(max_length=20, blank=True, default="ligacao")
     tarefa_titulo = models.CharField(max_length=200, blank=True, default="")
+    # E-mail de acompanhamento como resposta na mesma conversa ("RE: assunto anterior")
+    mesma_conversa = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["ordem"]
@@ -206,3 +232,63 @@ class Inscricao(models.Model):
             models.UniqueConstraint(fields=["cadencia", "contato"], condition=Q(estado__in=["ativa", "pausada"], pessoa__isnull=True),
                                     name="inscricao_ativa_contato"),
         ]
+
+
+class CaixaEnvio(models.Model):
+    """Ritmo e saúde de cada caixa que envia cadências (uma por vendedor no Microsoft 365)."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    email = models.CharField(max_length=160)
+    proximo_livre_em = models.DateTimeField(null=True, blank=True)
+    dia = models.DateField(null=True, blank=True)
+    enviados_no_dia = models.PositiveIntegerField(default=0)
+    # Preenchido quando a taxa de devolução passa do limite: a caixa para até alguém retomar
+    pausada_motivo = models.CharField(max_length=200, blank=True, default="")
+    ultima_leitura_em = models.DateTimeField(null=True, blank=True)
+    erro_leitura = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        ordering = ["email"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "email"], name="caixa_envio_unica")]
+
+
+class Assinatura(models.Model):
+    """Assinatura do vendedor nos e-mails das cadências (o Graph não aplica a do Outlook)."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="+")
+    texto = models.TextField(blank=True, default="")
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["empresa", "usuario"], name="assinatura_unica")]
+
+
+class MensagemRecebida(models.Model):
+    """Mensagens lidas da caixa de entrada (respostas, automáticas, devoluções): evita processar duas vezes
+    e mostra o que o sistema entendeu de cada uma."""
+
+    class Tipo(models.TextChoices):
+        RESPOSTA = "resposta", "Resposta"
+        SAIDA = "saida", "Pediu para sair"
+        AUTOMATICA = "automatica", "Resposta automática"
+        DEVOLUCAO = "devolucao", "Devolução"
+        DEVOLUCAO_TEMP = "devolucao_temp", "Devolução temporária"
+        OUTRA = "outra", "Não relacionada"
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    caixa = models.CharField(max_length=160)
+    chave = models.CharField(max_length=300)  # id da mensagem na origem
+    tipo = models.CharField(max_length=15, choices=Tipo.choices)
+    de = models.CharField(max_length=200, blank=True, default="")
+    assunto = models.CharField(max_length=250, blank=True, default="")
+    envio = models.ForeignKey(Envio, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    recebida_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "chave"], name="mensagem_recebida_unica")]

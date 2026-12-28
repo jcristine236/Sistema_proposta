@@ -8,7 +8,9 @@ from django.views.decorators.http import require_POST
 from agenda.models import TipoTarefa
 from contatos.models import Contato, Etiqueta, Pessoa
 from marketing import cadencias as cd
+from marketing.envio import config_de
 from marketing.models import Cadencia, EstadoInscricao, Inscricao, ModeloEmail, Passo, TipoPasso
+from marketing.revisao import revisar
 from marketing.views import registrar
 from nucleo.auth import exige_sessao, filtro_escopo, pode_agir
 from painel.views.cadastros import txt
@@ -77,7 +79,7 @@ def detalhe(request, cid):
         "tipos_tarefa": TipoTarefa.choices, "saidas": [(k, r, (c.sair_quando or {}).get(k, False)) for k, r in cd.SAIDAS.items()],
         "etiquetas": Etiqueta.objects.filter(empresa=empresa).order_by("nome"),
         "pode_editar": pode_agir(request, "cadencias", "editar"), "msg": request.GET.get("msg", "")[:300],
-        "horas": range(0, 24)})
+        "horas": range(0, 24), "revisao": revisar(c, passos, config_de(empresa))})
 
 
 @require_POST
@@ -96,6 +98,9 @@ def salvar(request, cid):
     if c.hora_fim <= c.hora_inicio:
         c.hora_fim = c.hora_inicio + 1
     c.sair_quando = {k: bool(f.get(f"sair_{k}")) for k in cd.SAIDAS}
+    c.estilo = "marketing" if f.get("estilo") == "marketing" else "pessoal"
+    c.rastrear_aberturas, c.rastrear_cliques = bool(f.get("rastrear_aberturas")), bool(f.get("rastrear_cliques"))
+    c.texto_saida = txt(f, "texto_saida", 200)
     c.save()
     registrar(request, "EDITAR", "Cadência", c.nome)
     return _voltar(c)
@@ -117,6 +122,7 @@ def passo(request, cid):
         return redirect(f"/admin/marketing/cadencias/{c.id}?msg=Escolha o modelo de e-mail do passo.#passos")
     p.tarefa_tipo = f.get("tarefa_tipo") if f.get("tarefa_tipo") in TipoTarefa.values else "ligar"
     p.tarefa_titulo = txt(f, "tarefa_titulo", 200)
+    p.mesma_conversa = bool(f.get("mesma_conversa"))
     p.save()
     return _voltar(c, "#passos")
 

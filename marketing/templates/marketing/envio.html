@@ -30,9 +30,46 @@
     <li><b>DKIM</b> (CNAME ou TXT): assinatura que prova que o e-mail é seu.</li>
     <li><b>DMARC</b> (TXT em <span class="mono">_dmarc.{{ dominio }}</span>): comece com <span class="mono">v=DMARC1; p=none; rua=mailto:dmarc@{{ dominio }}</span>.</li>
   </ul>
+  <p style="font-size:14px"><a href="/admin/marketing/saude?verificar=1">Checar o domínio agora</a>.</p>
   <p style="font-size:14px">O sistema já cumpre as regras do Gmail e do Yahoo para envio em volume: descadastro em um clique, link de saída em todo e-mail e envio só para quem aceitou receber marketing (LGPD).</p>
 </div>
 </div>
+
+<div class="grade" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;margin-top:16px">
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="acao" value="cadencias">
+  <h2>Cadências: de que caixa saem</h2>
+  <label class="check-inline" style="display:flex"><input type="radio" name="canal_cadencias" value="microsoft365" data-canal{% if c.canal_cadencias == "microsoft365" %} checked{% endif %}> <span><b>Da caixa de cada vendedor no Microsoft 365</b> (recomendado): o e-mail sai do Outlook dele, fica em Itens Enviados e as respostas são lidas sozinhas.</span></label>
+  <label class="check-inline" style="display:flex;margin-top:6px"><input type="radio" name="canal_cadencias" value="smtp" data-canal{% if c.canal_cadencias != "microsoft365" %} checked{% endif %}> <span>Pelo servidor de envio acima (sai em nome do vendedor só se o e-mail dele for do mesmo domínio do remetente).</span></label>
+  <div id="ms365" style="margin-top:12px">
+    <div class="alerta aviso" style="font-size:13px">No <b>Entra ID</b> (portal do Azure) da empresa: registre um aplicativo, crie um segredo e dê as permissões de <b>aplicativo</b> do Microsoft Graph <span class="mono">Mail.Send</span> e <span class="mono">Mail.ReadWrite</span>, com consentimento do administrador. Recomendado: limitar o aplicativo às caixas dos vendedores (política de acesso de aplicativo no Exchange).</div>
+    <div class="linha2"><div class="campo"><label>ID do locatário (tenant)</label><input name="tenant" value="{{ ms.tenant }}" autocomplete="off"></div>
+    <div class="campo"><label>ID do aplicativo (client ID)</label><input name="client_id" value="{{ ms.client_id }}" autocomplete="off"></div></div>
+    <div class="campo"><label>Segredo do aplicativo</label><input name="client_secret" type="password" autocomplete="new-password" placeholder="{% if ms_segredo %}•••••• (deixe em branco para manter){% endif %}"></div>
+  </div>
+  <h2 style="margin-top:8px">Ritmo de cada caixa</h2>
+  <div class="linha2"><div class="campo"><label>Máximo por dia, por caixa</label><input type="number" name="limite_diario_caixa" min="5" max="300" value="{{ c.limite_diario_caixa|default:40 }}"><div class="ajuda">Prospecção: 30 a 60 por dia por vendedor. Caixa nova: comece com 20 e suba aos poucos.</div></div>
+  <div class="campo"><label>Intervalo entre e-mails (segundos)</label><div style="display:flex;gap:6px;align-items:center"><input type="number" name="intervalo_min_seg" min="30" value="{{ c.intervalo_min_seg|default:90 }}"> a <input type="number" name="intervalo_max_seg" min="30" value="{{ c.intervalo_max_seg|default:300 }}"></div><div class="ajuda">Sorteado a cada envio: nada de rajadas.</div></div></div>
+  {% if pode_editar %}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Salvar</button>{% if ms_segredo %}<button class="btn claro" name="acao" value="testar_m365" formnovalidate>Testar com a minha caixa</button>{% endif %}</div>{% endif %}
+</form>
+<div>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="acao" value="imap">
+  <h2>Ler respostas das campanhas (IMAP)</h2>
+  <p class="muted" style="font-size:13px;margin-top:0">Opcional. A caixa que recebe as respostas das campanhas ({{ c.responder_para|default:c.email_remetente|default:"remetente" }}), se não for Microsoft 365. As do Microsoft 365 são lidas pelo Graph.</p>
+  <div class="linha2"><div class="campo"><label>Servidor IMAP</label><input name="imap_host" value="{{ imap.host }}" placeholder="imap.provedor.com"></div><div class="campo"><label>Porta</label><input name="imap_porta" type="number" value="{{ imap.porta|default:993 }}"></div></div>
+  <div class="linha2"><div class="campo"><label>Usuário</label><input name="imap_usuario" value="{{ imap.usuario }}" autocomplete="off"></div><div class="campo"><label>Senha de aplicativo</label><input name="imap_senha" type="password" autocomplete="new-password" placeholder="{% if imap_senha %}•••••• (manter){% endif %}"></div></div>
+  {% if pode_editar %}<div style="display:flex;gap:8px"><button class="btn claro pequeno">Salvar</button>{% if imap.host %}<button class="btn claro pequeno" name="acao" value="imap_remover" formnovalidate>Remover</button>{% endif %}</div>{% endif %}
+</form>
+<form method="post" class="card" id="avisos" style="margin-top:16px">{% csrf_token %}<input type="hidden" name="acao" value="token">
+  <h2>Avisos do provedor (devoluções e spam)</h2>
+  {% if avisos %}<p style="font-size:13px;margin-top:0">Cadastre no provedor das campanhas o endereço abaixo. Devoluções, reclamações e descadastros entram sozinhos na lista de não envio.</p>
+  <div class="campo"><label>Amazon SES (via SNS, HTTPS)</label><input class="mono" readonly value="{{ avisos.ses }}"></div>
+  <div class="campo"><label>Brevo (Webhooks transacionais)</label><input class="mono" readonly value="{{ avisos.brevo }}"></div>
+  {% else %}<p style="font-size:13px;margin-top:0">Gere o endereço secreto para o provedor avisar devoluções e reclamações.</p>{% endif %}
+  {% if pode_editar %}<button class="btn claro pequeno"{% if avisos %} data-confirmar="O endereço atual para de funcionar. Gerar outro?"{% endif %}>{% if avisos %}Gerar novo endereço{% else %}Gerar endereço{% endif %}</button>{% endif %}
+</form>
+</div>
+</div>
+<p style="margin-top:14px"><a href="/admin/marketing/saude">Ver a saúde do envio e checar o domínio →</a></p>
 {% endblock %}
 {% block scripts %}<script nonce="{{ request.csp_nonce }}">
 (function () {
@@ -41,5 +78,8 @@
   var teste = document.querySelector("[data-alternar]"), bloco = document.querySelector("#smtp");
   function ver() { bloco.style.display = teste.checked ? "none" : ""; }
   if (teste) { teste.addEventListener("change", ver); ver(); }
+  var canais = document.querySelectorAll("[data-canal]"), ms = document.querySelector("#ms365");
+  function verMs() { var m = document.querySelector("[data-canal][value=microsoft365]"); ms.style.display = m.checked ? "" : "none"; }
+  canais.forEach(function (x) { x.addEventListener("change", verMs); }); if (ms) verMs();
 })();
 </script>{% endblock %}

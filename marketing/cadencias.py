@@ -11,7 +11,7 @@ from marketing.envio import email_valido, normalizar, novo_token, suprimidos
 from marketing.models import Cadencia, Envio, EstadoInscricao, Inscricao, TipoPasso
 
 SAIDAS = {
-    "respondeu": "Respondeu (marcado no sistema)",
+    "respondeu": "Respondeu o e-mail",
     "proposta_aceita": "Aceitou uma proposta",
     "negocio_ganho": "Negócio ganho",
     "negocio_perdido": "Negócio perdido",
@@ -50,7 +50,12 @@ def inscrever(cadencia: Cadencia, *, contato=None, pessoa=None, responsavel=None
     if any(p.tipo == TipoPasso.EMAIL for p in passos) and not email_valido(email):
         return None, f"{nome or 'Contato'} sem e-mail válido."
     if email and email in suprimidos(cadencia.empresa):
-        return None, f"{nome} pediu para não receber e-mails."
+        return None, f"{nome} pediu para não receber e-mails (ou o e-mail voltou antes)."
+    if email and any(p.tipo == TipoPasso.EMAIL for p in passos):
+        from marketing.dns_email import dominio_recebe
+
+        if not dominio_recebe(email):
+            return None, f"{nome}: o domínio de {email} não recebe e-mails."
     try:
         with transaction.atomic():
             i = Inscricao.objects.create(
@@ -109,6 +114,7 @@ def executar_passo(i: Inscricao) -> str:
         return "concluída"
     p = passos[i.passo_atual]
     feito = ""
+    base_proximo = timezone.now()
     if p.tipo == TipoPasso.EMAIL:
         if p.modelo is None or not p.modelo.ativo:
             feito = "e-mail sem modelo: pulado"
@@ -117,12 +123,27 @@ def executar_passo(i: Inscricao) -> str:
             return "descadastrado"
         else:
             from fila.tarefas import enfileirar
+            from marketing import ritmo
+            from marketing.envio import caixa_da_cadencia, config_de
 
+            config = config_de(i.empresa)
+            caixa = caixa_da_cadencia(i.responsavel, config)
+            quando = ritmo.reservar(i.empresa, caixa, cad, config) if caixa else timezone.now()
+            if quando is None:  # caixa pausada por devoluções: espera, sem pular o passo
+                i.proximo_em = ajustar(timezone.now() + timedelta(days=1), cad)
+                i.save(update_fields=["proximo_em", "atualizado_em"])
+                return "caixa pausada"
+            anterior = None
+            if p.mesma_conversa:
+                anterior = Envio.objects.filter(inscricao=i, estado="enviado").order_by("-enviado_em").first() or \
+                    Envio.objects.filter(inscricao=i).order_by("-criado_em").first()
             e = Envio.objects.create(empresa=i.empresa, inscricao=i, contato=i.contato, pessoa=i.pessoa, email=i.email,
                                      nome=i.nome, assunto=p.modelo.assunto, blocos=p.modelo.blocos,
-                                     remetente=i.responsavel, token=novo_token(), enviar_em=timezone.now())
-            enfileirar("marketing.enviar_lote", empresa=i.empresa, envio_ids=[e.id])
+                                     remetente=i.responsavel, token=novo_token(), enviar_em=quando,
+                                     em_resposta_a=anterior)
+            enfileirar("marketing.enviar_lote", empresa=i.empresa, executar_em=quando, envio_ids=[e.id])
             feito = f"e-mail “{p.modelo.assunto}”"
+            base_proximo = quando
     elif p.tipo == TipoPasso.TAREFA:
         if i.responsavel is None:
             feito = "tarefa sem responsável: pulada"
@@ -137,7 +158,7 @@ def executar_passo(i: Inscricao) -> str:
     if i.passo_atual >= len(passos):
         i.estado, i.proximo_em, i.motivo_saida = EstadoInscricao.CONCLUIDA, None, "Todos os passos concluídos"
     else:
-        i.proximo_em = ajustar(timezone.now() + timedelta(days=passos[i.passo_atual].espera_dias), cad)
+        i.proximo_em = ajustar(max(base_proximo, timezone.now()) + timedelta(days=passos[i.passo_atual].espera_dias), cad)
     i.save(update_fields=["passo_atual", "proximo_em", "estado", "motivo_saida", "atualizado_em"])
     return feito
 
