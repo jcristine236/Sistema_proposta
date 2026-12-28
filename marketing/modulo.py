@@ -10,17 +10,20 @@ ICONE_PAINEL = '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z">
 ICONE_ENVIO = '<path d="M4 4h16v12H5.2L4 17.2z"></path><path d="M8 9h8M8 12h5"></path>'
 ICONE_ASSINATURA = '<path d="M3 17c3-1 4-6 6-6s1 5 3 5 3-3 4-3 2 2 5 2"></path><path d="M3 21h18"></path>'
 ICONE_SAUDE = '<path d="M3 12h4l3-8 4 16 3-8h4"></path>'
+ICONE_REDES = '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path><path d="M8 14h3v3H8z"></path>'
+ICONE_NOVO_POST = '<rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M12 8v8M8 12h8"></path>'
 ICONE_SUPRESSAO = '<circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path>'
 
 MODULO = Modulo(
     chave="marketing",
     nome="Marketing",
-    descricao="Modelos de e-mail, campanhas com rastreio de aberturas e cliques, e cadências de prospecção.",
+    descricao="Modelos de e-mail, campanhas com rastreio de aberturas e cliques, cadências de prospecção e posts agendados no Facebook e Instagram.",
     ordem=20,
     permissoes={
         "emails": Permissao("Modelos de e-mail e campanhas", ["ver", "criar", "editar", "excluir"]),
         "cadencias": Permissao("Cadências", ["ver", "criar", "editar", "excluir"], escopo=True),
         "envio_email": Permissao("Configurar envio de e-mail", ["ver", "editar"]),
+        "redes": Permissao("Posts no Facebook e Instagram", ["ver", "criar", "editar", "excluir"]),
     },
     menu=[
         ItemMenu("/admin/marketing/modelos", "Modelos de e-mail", ICONE_MODELO, "emails", departamento="marketing",
@@ -33,6 +36,10 @@ MODULO = Modulo(
                  ordem=11),
         ItemMenu("/admin/marketing/descadastros", "Descadastros", ICONE_SUPRESSAO, "emails", departamento="marketing",
                  ordem=12),
+        ItemMenu("/admin/marketing/redes/novo", "Novo post", ICONE_NOVO_POST, "redes", acao="criar",
+                 departamento="marketing", ordem=13),
+        ItemMenu("/admin/marketing/redes", "Calendário de posts", ICONE_REDES, "redes", departamento="marketing",
+                 ordem=14),
         ItemMenu("/admin/marketing/painel", "Painel de marketing", ICONE_PAINEL, "emails", departamento="marketing",
                  secao="relatorios", ordem=20),
         ItemMenu("/admin/marketing/assinatura", "Minha assinatura de e-mail", ICONE_ASSINATURA, "cadencias",
@@ -43,10 +50,10 @@ MODULO = Modulo(
                  departamento="config", secao="Integrações", ordem=95),
     ],
     perfis={
-        "administrador": {"emails": "*", "cadencias": "*", "envio_email": "*"},
-        "gerente": {"emails": "*", "cadencias": "*", "envio_email": ["ver"]},
-        "vendedor": {"emails": ["ver"], "cadencias": ["ver", "criar", "editar"]},
-        "leitura": {"emails": ["ver"], "cadencias": ["ver"]},
+        "administrador": {"emails": "*", "cadencias": "*", "envio_email": "*", "redes": "*"},
+        "gerente": {"emails": "*", "cadencias": "*", "envio_email": ["ver"], "redes": "*"},
+        "vendedor": {"emails": ["ver"], "cadencias": ["ver", "criar", "editar"], "redes": ["ver"]},
+        "leitura": {"emails": ["ver"], "cadencias": ["ver"], "redes": ["ver"]},
     },
     escopo_perfis={"administrador": "todos", "gerente": "todos", "leitura": "todos"},
 )

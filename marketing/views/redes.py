@@ -1,0 +1,198 @@
+"""Posts agendados no Facebook e no Instagram: calendário, editor e publicação."""
+
+import calendar
+from datetime import date, datetime, time, timedelta
+
+from django.http import FileResponse, Http404
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from marketing import redes
+from marketing.models import Post, PostDestino, PostMidia, SituacaoPost
+from nucleo.auth import exige_sessao, pode_agir
+
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+         "novembro", "dezembro"]
+CLASSE = {"rascunho": "", "agendado": "info", "publicando": "info", "publicado": "ok", "parcial": "alerta",
+          "falhou": "erro"}
+
+
+def _post(request, pid) -> Post:
+    p = Post.objects.filter(empresa=request.empresa, id=pid).prefetch_related("midias", "destinos").first()
+    if p is None:
+        raise Http404
+    return p
+
+
+@exige_sessao("redes")
+def calendario(request):
+    hoje = timezone.localdate()
+    try:
+        ano, mes = (int(x) for x in (request.GET.get("mes") or f"{hoje.year}-{hoje.month}").split("-"))
+        inicio = date(ano, mes, 1)
+    except ValueError:
+        inicio = date(hoje.year, hoje.month, 1)
+    semanas = calendar.Calendar(firstweekday=6).monthdatescalendar(inicio.year, inicio.month)
+    de = timezone.make_aware(datetime.combine(semanas[0][0], time.min))
+    ate = timezone.make_aware(datetime.combine(semanas[-1][-1], time.max))
+    posts = list(Post.objects.filter(empresa=request.empresa, agendado_para__range=(de, ate))
+                 .prefetch_related("destinos", "midias").order_by("agendado_para"))
+    por_dia = {}
+    for p in posts:
+        p.classe = CLASSE.get(p.situacao, "")
+        por_dia.setdefault(timezone.localtime(p.agendado_para).date(), []).append(p)
+    grade = [[{"dia": d, "fora": d.month != inicio.month, "hoje": d == hoje, "posts": por_dia.get(d, [])}
+              for d in semana] for semana in semanas]
+    anterior = inicio - timedelta(days=1)
+    proximo = date(inicio.year + (inicio.month == 12), inicio.month % 12 + 1, 1)
+    rascunhos = Post.objects.filter(empresa=request.empresa, situacao=SituacaoPost.RASCUNHO,
+                                    agendado_para__isnull=True).prefetch_related("destinos")[:30]
+    return render(request, "marketing/redes_calendario.html", {
+        "grade": grade, "titulo": f"{MESES[inicio.month - 1]} de {inicio.year}",
+        "anterior": f"{anterior.year}-{anterior.month}", "proximo": f"{proximo.year}-{proximo.month}",
+        "rascunhos": rascunhos, "pode_criar": pode_agir(request, "redes", "criar"),
+        "sem_contas": not redes.destinos_possiveis(request.empresa),
+        "semana": ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
+    })
+
+
+def _ler_data(request):
+    d, h = request.POST.get("data") or "", request.POST.get("hora") or ""
+    if not d:
+        return None
+    try:
+        return timezone.make_aware(datetime.combine(date.fromisoformat(d), time.fromisoformat(h or "09:00")))
+    except ValueError as e:
+        raise redes.ErroPost("Data ou hora inválida.") from e
+
+
+@exige_sessao("redes", "ver")
+def editor(request, pid=None):
+    empresa = request.empresa
+    post = _post(request, pid) if pid else None
+    if request.method == "POST" and not pode_agir(request, "redes", "editar" if post else "criar"):
+        return redirect("/admin/sem-permissao")
+    opcoes = redes.destinos_possiveis(empresa)
+    erro, avisos = "", []
+    if request.method == "POST" and (post is None or post.editavel):
+        acao = request.POST.get("acao", "rascunho")
+        try:
+            quando = _ler_data(request)
+            if acao == "agendar" and quando is None:
+                raise redes.ErroPost("Escolha a data e a hora, ou use Publicar agora.")
+            if acao == "agendar" and quando < timezone.now() - timedelta(minutes=1):
+                raise redes.ErroPost("Essa hora já passou. Escolha outra ou use Publicar agora.")
+            novas = redes.ler_midias(request.FILES.getlist("midias"))
+            if post is None:
+                post = Post(empresa=empresa, autor=request.usuario)
+            post.texto = (request.POST.get("texto") or "").strip()[:5000]
+            post.agendado_para = timezone.now() if acao == "publicar" else quando
+            post.situacao = SituacaoPost.RASCUNHO
+            post.save()
+            redes.guardar_midias(post, novas)
+            for mid in request.POST.getlist("remover_midia"):
+                m = post.midias.filter(id=mid).first()
+                if m:
+                    redes.apagar_midia(m)
+            escolhidos = set(request.POST.getlist("destino"))
+            validos = {o["valor"]: o for o in opcoes}
+            for d in post.destinos.exclude(situacao="publicado"):
+                if f"{d.conta_id}:{d.rede}" not in escolhidos:
+                    d.delete()
+            ja = {f"{d.conta_id}:{d.rede}" for d in post.destinos.all()}
+            for v in escolhidos - ja:
+                if v in validos:
+                    o = validos[v]
+                    PostDestino.objects.create(post=post, conta=o["conta"], rede=o["rede"], nome=o["nome"])
+            if acao in ("agendar", "publicar"):
+                avisos = redes.problemas(post)
+                if avisos:
+                    raise redes.ErroPost("Corrija antes de agendar: " + " ".join(avisos))
+                redes.agendar(post)
+                request.session["redes_ok"] = ("Publicando agora: confira em instantes." if acao == "publicar" else
+                                               f"Agendado para {timezone.localtime(post.agendado_para):%d/%m/%Y às %H:%M}.")
+            else:
+                request.session["redes_ok"] = "Rascunho salvo."
+            return redirect(f"/admin/marketing/redes/{post.id}")
+        except redes.ErroPost as e:
+            erro = str(e)
+            if post is not None and post.pk:
+                post = _post(request, post.pk)
+    escolhidos = {f"{d.conta_id}:{d.rede}" for d in post.destinos.all()} if post else (
+        {opcoes[0]["valor"]} | ({opcoes[1]["valor"]} if len(opcoes) > 1 and opcoes[1]["rede"] == "instagram" else set())
+        if opcoes else set())
+    local = timezone.localtime(post.agendado_para) if post and post.agendado_para else None
+    sugestao = timezone.localtime() + timedelta(days=1)
+    return render(request, "marketing/redes_post.html", {
+        "post": post, "opcoes": opcoes, "escolhidos": escolhidos, "erro": erro,
+        "ok": request.session.pop("redes_ok", ""),
+        "data": local.date().isoformat() if local else request.GET.get("dia") or sugestao.date().isoformat(),
+        "hora": local.strftime("%H:%M") if local else "09:00",
+        "texto": request.POST.get("texto", post.texto if post else "") if erro else (post.texto if post else ""),
+        "midias": list(post.midias.all()) if post else [], "destinos": list(post.destinos.all()) if post else [],
+        "problemas": redes.problemas(post) if post and post.editavel and post.pk else [],
+        "pode_editar": pode_agir(request, "redes", "editar" if post else "criar"),
+        "pode_excluir": pode_agir(request, "redes", "excluir"),
+        "classe": CLASSE.get(post.situacao, "") if post else "",
+        "limite_ig": redes.LEGENDA_IG,
+    })
+
+
+@exige_sessao("redes", "editar")
+@require_POST
+def acao(request, pid):
+    post = _post(request, pid)
+    a = request.POST.get("acao")
+    if a == "cancelar" and post.situacao == SituacaoPost.AGENDADO:
+        redes.cancelar(post)
+        request.session["redes_ok"] = "Agendamento cancelado: o post voltou a rascunho."
+    elif a == "tentar" and post.situacao in (SituacaoPost.FALHOU, SituacaoPost.PARCIAL):
+        post.agendado_para = timezone.now()
+        redes.agendar(post)
+        request.session["redes_ok"] = "Tentando de novo nos destinos que falharam."
+    elif a == "duplicar":
+        novo = Post.objects.create(empresa=post.empresa, autor=request.usuario, texto=post.texto)
+        arquivos = []
+        for m in post.midias.all():
+            caminho = redes.pasta() / m.arquivo
+            if caminho.exists():
+                arquivos.append({"nome": m.nome, "mime": m.mime, "conteudo": caminho.read_bytes()})
+        redes.guardar_midias(novo, arquivos)
+        for d in post.destinos.filter(conta__isnull=False):
+            PostDestino.objects.create(post=novo, conta=d.conta, rede=d.rede, nome=d.nome)
+        request.session["redes_ok"] = "Cópia criada como rascunho. Escolha a nova data."
+        return redirect(f"/admin/marketing/redes/{novo.id}")
+    elif a == "excluir" and pode_agir(request, "redes", "excluir") and post.situacao != SituacaoPost.PUBLICANDO:
+        for m in post.midias.all():
+            redes.apagar_midia(m)
+        post.delete()
+        request.session["redes_ok"] = "Post excluído do CRM (o que já foi publicado continua nas redes)."
+        return redirect("/admin/marketing/redes")
+    return redirect(f"/admin/marketing/redes/{post.id}")
+
+
+@exige_sessao("redes")
+def midia(request, mid):
+    m = PostMidia.objects.filter(id=mid, post__empresa=request.empresa).first()
+    if m is None:
+        raise Http404
+    return _arquivo(m)
+
+
+def midia_publica(request, assinado):
+    """A Meta busca as imagens e vídeos do post por aqui (link assinado, 24 horas)."""
+    m = redes.midia_do_link(assinado)
+    if m is None:
+        raise Http404
+    return _arquivo(m)
+
+
+def _arquivo(m: PostMidia):
+    caminho = redes.pasta() / m.arquivo
+    if not caminho.exists():
+        raise Http404
+    r = FileResponse(open(caminho, "rb"), content_type=m.mime)  # noqa: SIM115
+    r["X-Content-Type-Options"] = "nosniff"
+    r["Cache-Control"] = "private, max-age=3600"
+    return r

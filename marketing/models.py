@@ -334,3 +334,72 @@ class VerificacaoEmail(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["empresa", "email"], name="verificacao_email_unica")]
+
+
+# ------------------------------------------------------------------ redes sociais (posts agendados)
+
+class SituacaoPost(models.TextChoices):
+    RASCUNHO = "rascunho", "Rascunho"
+    AGENDADO = "agendado", "Agendado"
+    PUBLICANDO = "publicando", "Publicando"
+    PUBLICADO = "publicado", "Publicado"
+    PARCIAL = "parcial", "Publicado em parte"
+    FALHOU = "falhou", "Falhou"
+
+
+class Post(models.Model):
+    """Post para o Facebook e/ou Instagram, publicado na hora marcada pela fila."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    texto = models.TextField(blank=True, default="")
+    agendado_para = models.DateTimeField(null=True, blank=True)
+    situacao = models.CharField(max_length=12, choices=SituacaoPost.choices, default=SituacaoPost.RASCUNHO)
+    autor = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    publicado_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["agendado_para"]
+        indexes = [models.Index(fields=["empresa", "agendado_para"])]
+
+    @property
+    def editavel(self) -> bool:
+        return self.situacao in (SituacaoPost.RASCUNHO, SituacaoPost.AGENDADO, SituacaoPost.FALHOU)
+
+
+class PostMidia(models.Model):
+    id = _id()
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="midias")
+    arquivo = models.CharField(max_length=64, unique=True)  # nome aleatório em UPLOAD_DIR/marketing-posts
+    nome = models.CharField(max_length=200)
+    mime = models.CharField(max_length=100)
+    tamanho = models.IntegerField(default=0)
+    ordem = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ["ordem"]
+
+    @property
+    def video(self) -> bool:
+        return self.mime.startswith("video/")
+
+
+class PostDestino(models.Model):
+    """Uma rede de uma página: o mesmo post vai para o Facebook e o Instagram como publicações separadas."""
+
+    id = _id()
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="destinos")
+    conta = models.ForeignKey("conversas.ContaSocial", null=True, on_delete=models.SET_NULL, related_name="+")
+    rede = models.CharField(max_length=10)  # facebook | instagram
+    nome = models.CharField(max_length=200, blank=True, default="")  # página ou @ (fica se a conta sair)
+    situacao = models.CharField(max_length=12, blank=True, default="")  # "", processando, publicado, falhou
+    etapa = models.JSONField(default=dict, blank=True)  # contêiner do Instagram em processamento
+    publicado_id = models.CharField(max_length=80, blank=True, default="")
+    link = models.CharField(max_length=300, blank=True, default="")
+    erro = models.CharField(max_length=300, blank=True, default="")
+    publicado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["rede", "nome"]

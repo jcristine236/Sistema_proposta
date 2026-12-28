@@ -1,0 +1,49 @@
+.cal-topo { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 12px; }
+.cal-topo h2 { margin: 0; min-width: 220px; text-align: center; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.cal-cab { text-align: center; font-size: 12px; text-transform: uppercase; color: var(--muted); padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: #f8fafc; }
+.cal-dia { min-height: 112px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cal-dia.fora { background: #fafafa; }
+.cal-dia.fora .cal-num { color: #c0c4cc; }
+.cal-dia.hoje .cal-num a, .cal-dia.hoje .cal-num { font-weight: 700; color: var(--accent-ink, #92400e); }
+.cal-num { font-size: 13px; }
+.cal-num a { text-decoration: none; color: inherit; }
+.cal-post { display: flex; align-items: center; gap: 4px; font-size: 12px; border-radius: 6px; padding: 3px 6px; background: #f1f5f9; border: 1px solid #e2e8f0; text-decoration: none; color: inherit; min-width: 0; }
+.cal-post .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-post .hora { font-weight: 600; }
+.cal-post.agendado, .cal-post.publicando { background: #eff6ff; border-color: #bfdbfe; }
+.cal-post.publicado { background: #f0fdf4; border-color: #bbf7d0; }
+.cal-post.parcial { background: #fffbeb; border-color: #fde68a; }
+.cal-post.falhou { background: #fef2f2; border-color: #fecaca; }
+.cal-post.rascunho { background: #fff; border-style: dashed; }
+.cal-legenda { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.cal-legenda span { display: inline-flex; align-items: center; gap: 4px; }
+.rede-ponto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; background: #94a3b8; }
+.rede-ponto.facebook { background: #1877f2; }
+.rede-ponto.instagram { background: linear-gradient(45deg, #f58529, #dd2a7b, #8134af); }
+.rede-ponto.falhou { outline: 2px solid #dc2626; }
+.rasc { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
+.post-grade { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.post-grade fieldset { border: 0; padding: 0; margin: 0; }
+.campo-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.midias { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.midia { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.midia img, .midia video { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+.dest-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.erro-txt { color: #b91c1c; font-size: 13px; }
+.previa-post .pv { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
+.pv-cab { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 14px; }
+.pv-av { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(45deg, #f58529, #dd2a7b); }
+.previa-post img, .previa-post video { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: #f1f5f9; }
+.pv-sem { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; background: #f1f5f9; color: var(--muted); font-size: 13px; }
+.pv-txt { white-space: pre-wrap; padding: 10px 12px; font-size: 14px; max-height: 260px; overflow: auto; }
+@media (max-width: 900px) { .post-grade { grid-template-columns: 1fr; } .cal-dia { min-height: 70px; } .cal-post .txt { display: none; } }
+.selo.ok { color: #15803d; border-color: #b9dfc8; background: #eef8f2; }
+.selo.info { color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+.selo.erro { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+.selo.alerta { color: #92400e; border-color: #fde68a; background: #fffbeb; }
+.dest-opcoes { display: flex; flex-direction: column; gap: 6px; }
+.dest-opcoes label { display: flex; align-items: center; gap: 8px; font-weight: normal; margin: 0; cursor: pointer; }
+.dest-opcoes input, .midia input { width: auto; height: auto; margin: 0; }
+.midia span { display: flex; align-items: center; gap: 4px; }
+.previa-post [hidden] { display: none !important; }

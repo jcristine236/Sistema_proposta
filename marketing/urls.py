@@ -1,6 +1,6 @@
 from django.urls import path
 
-from marketing.views import cadencias, campanhas, config, m365, modelos, publico
+from marketing.views import cadencias, campanhas, config, m365, modelos, publico, redes
 
 urlpatterns = [
     # Público (links dentro do e-mail)
@@ -9,6 +9,12 @@ urlpatterns = [
     path("e/sair/<str:token>", publico.sair),
     # Painel
     path("admin/marketing/envio", config.envio),
+    path("admin/marketing/redes", redes.calendario),
+    path("admin/marketing/redes/novo", redes.editor),
+    path("admin/marketing/redes/midia/<str:mid>", redes.midia),
+    path("admin/marketing/redes/<str:pid>", redes.editor),
+    path("admin/marketing/redes/<str:pid>/acao", redes.acao),
+    path("api/marketing/midia/<str:assinado>", redes.midia_publica),
     path("admin/marketing/envio/microsoft365", m365.assistente_view),
     path("admin/marketing/envio/microsoft365/chegada", m365.chegada),
     path("admin/marketing/saude", config.saude),

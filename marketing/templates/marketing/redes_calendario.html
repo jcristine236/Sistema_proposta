@@ -1,0 +1,23 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/redes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Calendário de posts</h1><p>Posts agendados no Facebook e no Instagram da empresa. Clique num dia para agendar nele.</p></div>
+  {% if pode_criar %}<div class="acoes-linha"><a class="btn destaque" href="/admin/marketing/redes/novo">Novo post</a></div>{% endif %}</div>
+{% if sem_contas %}<div class="alerta">Nenhuma página ligada ainda. Ligue o Facebook e o Instagram da empresa em <a href="/admin/conversas/redes">Configurações → Facebook e Instagram</a>.</div>{% endif %}
+<div class="card">
+  <div class="cal-topo"><a class="btn claro pequeno" href="?mes={{ anterior }}" aria-label="Mês anterior">←</a><h2>{{ titulo|capfirst }}</h2><a class="btn claro pequeno" href="?mes={{ proximo }}" aria-label="Próximo mês">→</a></div>
+  <div class="cal">
+    {% for d in semana %}<div class="cal-cab">{{ d }}</div>{% endfor %}
+    {% for s in grade %}{% for c in s %}<div class="cal-dia{% if c.fora %} fora{% endif %}{% if c.hoje %} hoje{% endif %}">
+      <div class="cal-num">{% if pode_criar %}<a href="/admin/marketing/redes/novo?dia={{ c.dia|date:'Y-m-d' }}" title="Agendar neste dia">{{ c.dia.day }}</a>{% else %}{{ c.dia.day }}{% endif %}</div>
+      {% for p in c.posts %}<a class="cal-post {{ p.situacao }}" href="/admin/marketing/redes/{{ p.id }}" title="{{ p.texto|truncatechars:120 }}">
+        <span class="hora">{{ p.agendado_para|time:"H:i" }}</span>
+        {% for d in p.destinos.all %}<span class="rede-ponto {{ d.rede }}{% if d.situacao == 'falhou' %} falhou{% endif %}" title="{{ d.nome }}"></span>{% endfor %}
+        <span class="txt">{{ p.texto|default:"(só imagem)"|truncatechars:40 }}</span></a>{% endfor %}
+    </div>{% endfor %}{% endfor %}
+  </div>
+  <div class="cal-legenda"><span><i class="rede-ponto facebook"></i> Facebook</span><span><i class="rede-ponto instagram"></i> Instagram</span><span class="cal-post agendado">agendado</span><span class="cal-post publicado">publicado</span><span class="cal-post falhou">falhou</span><span class="cal-post rascunho">rascunho</span></div>
+</div>
+{% if rascunhos %}<div class="card"><h2>Rascunhos sem data</h2>
+  {% for p in rascunhos %}<a class="rasc" href="/admin/marketing/redes/{{ p.id }}">{{ p.texto|default:"(sem texto)"|truncatechars:90 }} <span class="muted">· {{ p.criado_em|data_hora_br }}</span></a>{% endfor %}</div>{% endif %}
+{% endblock %}

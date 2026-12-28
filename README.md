@@ -151,6 +151,11 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   ecos do app da Meta e leitura. Resposta livre até 24 h, como atendimento humano até 7 dias; arquivos
   vão por link assinado de 1 hora. Quem escreve vira lead (opcional) ou é vinculado a uma pessoa
   pela Caixa de entrada; a conversa então aparece no negócio e no Chamar.
+- **Posts agendados** (Marketing → Calendário de posts, `marketing/redes.py`): editor com texto,
+  imagens (PNG/WEBP viram JPG para o Instagram) ou vídeo, prévia, escolha das páginas e perfis, e
+  calendário do mês. A fila (`marketing.publicar_post`) publica na hora: Facebook (texto, foto, álbum,
+  vídeo) e Instagram (foto, carrossel, Reels, esperando o processamento da Meta). Cada rede fica com
+  situação, link da publicação ou o erro explicado; "Tentar de novo" refaz só o que falhou.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

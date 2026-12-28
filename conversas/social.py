@@ -26,7 +26,8 @@ from nucleo.ids import novo_id
 log = logging.getLogger("conversas")
 
 ESCOPOS = ["pages_show_list", "pages_messaging", "pages_manage_metadata", "pages_read_engagement",
-           "instagram_basic", "instagram_manage_messages", "business_management"]
+           "pages_manage_posts", "instagram_basic", "instagram_manage_messages", "instagram_content_publish",
+           "business_management"]
 CAMPOS_PAGINA = "messages,messaging_postbacks,message_echoes,message_reads,message_deliveries"
 COFRE_USUARIO = "meta.usuario"
 MIDIA_MAX = 25 * 1024 * 1024

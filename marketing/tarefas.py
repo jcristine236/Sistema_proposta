@@ -181,3 +181,23 @@ def ler_imap(trabalho):
 
 def normalizar_caixa(dados):
     return (dados.get("usuario") or "").strip().lower()
+
+
+@tarefa("marketing.publicar_post", modulo="marketing", max_tentativas=3, prioridade=40)
+def publicar_post(trabalho, post_id):
+    """Publica o post na hora marcada; com o Instagram processando, volta a conferir em 30 s."""
+    from django.db import transaction
+
+    from marketing import redes
+    from marketing.models import Post
+
+    with transaction.atomic():
+        post = Post.objects.select_for_update(skip_locked=True).select_related("empresa").filter(pk=post_id).first()
+        if post is None:
+            return {"ok": False, "motivo": "ocupado ou apagado"}
+        resultado = redes.publicar(post)
+    if resultado == "esperar":
+        quando = timezone.now() + timedelta(seconds=redes.ESPERA_IG)
+        enfileirar("marketing.publicar_post", empresa=post.empresa, executar_em=quando,
+                   chave=f"post:{post.id}:espera:{int(quando.timestamp())}", post_id=post.id)
+    return {"resultado": resultado}

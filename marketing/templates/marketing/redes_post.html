@@ -1,0 +1,62 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/redes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/marketing/redes" class="muted">← Calendário de posts</a>
+  <h1>{% if post %}Post {% if post.situacao != "rascunho" %}<span class="selo {{ classe }}" style="font-size:14px;vertical-align:middle">{{ post.get_situacao_display }}</span>{% endif %}{% else %}Novo post{% endif %}</h1></div>
+  {% if post %}<div class="acoes-linha">
+    {% if post.situacao == "agendado" and pode_editar %}<form method="post" action="/admin/marketing/redes/{{ post.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="cancelar"><button class="btn claro pequeno">Cancelar agendamento</button></form>{% endif %}
+    {% if post.situacao == "falhou" or post.situacao == "parcial" %}{% if pode_editar %}<form method="post" action="/admin/marketing/redes/{{ post.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="tentar"><button class="btn claro pequeno">Tentar de novo</button></form>{% endif %}{% endif %}
+    {% if pode_editar %}<form method="post" action="/admin/marketing/redes/{{ post.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="duplicar"><button class="btn claro pequeno">Duplicar</button></form>{% endif %}
+    {% if pode_excluir and post.situacao != "publicando" %}<form method="post" action="/admin/marketing/redes/{{ post.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="excluir"><button class="btn claro pequeno" data-confirmar="Excluir este post do CRM? O que já foi publicado continua nas redes.">Excluir</button></form>{% endif %}
+  </div>{% endif %}</div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+
+{% if destinos and post.situacao != "rascunho" %}<div class="card"><h2>Onde vai</h2>
+  {% for d in destinos %}<div class="dest-linha"><span class="rede-ponto {{ d.rede }}"></span><b>{{ d.nome }}</b> <span class="muted">{% if d.rede == "facebook" %}Facebook{% else %}Instagram{% endif %}</span>
+    {% if d.situacao == "publicado" %}<span class="selo ok">publicado {{ d.publicado_em|data_hora_br }}</span>{% if d.link %} <a href="{{ d.link }}" target="_blank" rel="noopener">ver publicação ↗</a>{% endif %}
+    {% elif d.situacao == "falhou" %}<span class="selo erro">falhou</span> <span class="erro-txt">{{ d.erro }}</span>
+    {% elif d.situacao == "processando" %}<span class="selo info">a Meta está processando o vídeo</span>
+    {% elif post.situacao == "agendado" %}<span class="selo info">agendado para {{ post.agendado_para|data_hora_br }}</span>{% endif %}</div>{% endfor %}
+</div>{% endif %}
+
+<div class="post-grade">
+  <form method="post" enctype="multipart/form-data" class="card" data-enviando="Salvando...">{% csrf_token %}
+    {% if post and not post.editavel %}<fieldset disabled>{% endif %}
+    <div class="campo"><label>Onde publicar</label>
+      {% if opcoes %}<div class="dest-opcoes">{% for o in opcoes %}<label><input type="checkbox" name="destino" value="{{ o.valor }}"{% if o.valor in escolhidos %} checked{% endif %}> <span class="rede-ponto {{ o.rede }}"></span> <b>{{ o.nome }}</b> <span class="muted">{% if o.rede == "facebook" %}Facebook{% else %}Instagram{% endif %}</span></label>{% endfor %}</div>
+      {% else %}<div class="alerta">Nenhuma página ligada. Ligue em <a href="/admin/conversas/redes">Configurações → Facebook e Instagram</a>.</div>{% endif %}</div>
+    <div class="campo"><label>Texto <span class="muted js-conta" style="font-weight:normal"></span></label>
+      <textarea name="texto" rows="9" maxlength="5000" class="js-texto" placeholder="Escreva a legenda. Hashtags e emojis funcionam normalmente.">{{ texto }}</textarea></div>
+    <div class="campo"><label>Imagens ou vídeo</label>
+      {% if midias %}<div class="midias">{% for m in midias %}<label class="midia">{% if m.video %}<video src="/admin/marketing/redes/midia/{{ m.id }}" muted></video>{% else %}<img src="/admin/marketing/redes/midia/{{ m.id }}" alt="{{ m.nome }}">{% endif %}
+        {% if post.editavel %}<span><input type="checkbox" name="remover_midia" value="{{ m.id }}"> remover</span>{% endif %}</label>{% endfor %}</div>{% endif %}
+      <input type="file" name="midias" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" class="js-arquivos">
+      <p class="muted" style="font-size:12.5px;margin:4px 0 0">Até 10 imagens (8 MB cada; PNG e WEBP viram JPG, que é o que o Instagram aceita) ou um vídeo MP4 de até 100 MB. Várias imagens viram carrossel no Instagram e álbum no Facebook.</p></div>
+    <div class="campo-linha"><div class="campo"><label>Data</label><input type="date" name="data" value="{{ data }}"></div><div class="campo"><label>Hora</label><input type="time" name="hora" value="{{ hora }}"></div></div>
+    {% if problemas %}<div class="alerta">Antes de agendar: {% for p in problemas %}{{ p }} {% endfor %}</div>{% endif %}
+    {% if pode_editar %}<div class="acoes-linha" style="justify-content:flex-end;margin-top:8px">
+      <button class="btn claro" name="acao" value="rascunho">Salvar rascunho</button>
+      <button class="btn claro" name="acao" value="publicar" data-confirmar="Publicar agora nas redes marcadas?">Publicar agora</button>
+      <button class="btn destaque" name="acao" value="agendar">Agendar</button></div>{% endif %}
+    {% if post and not post.editavel %}</fieldset><p class="muted">Este post já saiu. Para repetir, use <b>Duplicar</b>.</p>{% endif %}
+  </form>
+  <div class="card previa-post"><h2>Prévia</h2>
+    <div class="pv"><div class="pv-cab"><span class="pv-av"></span><b>{{ request.empresa.nome }}</b></div>
+      {% if midias %}{% with m=midias.0 %}{% if m.video %}<video src="/admin/marketing/redes/midia/{{ m.id }}" muted controls></video>{% else %}<img src="/admin/marketing/redes/midia/{{ m.id }}" alt="">{% endif %}{% endwith %}{% if midias|length > 1 %}<div class="muted" style="font-size:12px;padding:4px 12px">1 de {{ midias|length }}</div>{% endif %}{% else %}<div class="pv-sem js-sem">A imagem aparece aqui</div>{% endif %}
+      <img class="js-nova" alt="" hidden>
+      <div class="pv-txt js-previa">{{ texto }}</div></div>
+    <p class="muted" style="font-size:12px">A aparência final é a de cada rede. O Instagram mostra as primeiras linhas e "mais".</p>
+  </div>
+</div>
+<script nonce="{{ request.csp_nonce }}">
+  (function () {
+    var t = document.querySelector(".js-texto"), pv = document.querySelector(".js-previa"), c = document.querySelector(".js-conta");
+    function atualiza() { pv.textContent = t.value; var h = (t.value.match(/#\w/g) || []).length;
+      c.textContent = "· " + t.value.length + " caracteres" + (h ? " · " + h + " hashtag" + (h > 1 ? "s" : "") : "") + (t.value.length > {{ limite_ig }} ? " (o Instagram aceita até {{ limite_ig }})" : ""); }
+    if (t) { t.addEventListener("input", atualiza); atualiza(); }
+    var f = document.querySelector(".js-arquivos"), nova = document.querySelector(".js-nova"), sem = document.querySelector(".js-sem");
+    if (f) f.addEventListener("change", function () { var a = f.files[0]; if (!a || !a.type.startsWith("image/")) return;
+      nova.src = URL.createObjectURL(a); nova.hidden = false; if (sem) sem.hidden = true; });
+  })();
+</script>
+{% endblock %}

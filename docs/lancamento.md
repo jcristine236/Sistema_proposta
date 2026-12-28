@@ -57,6 +57,18 @@ mais permissões na revisão:
 - **Interno / antes da aprovação:** "Avançado → app próprio" com o token permanente da página da
   CADDI (o app em modo de desenvolvimento já atende quem administra a página).
 
+## Posts agendados (Marketing → Calendário de posts)
+
+Usa as mesmas páginas ligadas em Facebook e Instagram e o mesmo app da Meta. Na revisão do app, pedir
+também `pages_manage_posts` e `instagram_content_publish`. Páginas ligadas antes dessa mudança precisam
+**conectar de novo** para aceitar as permissões de publicação.
+
+- A Meta busca imagens e vídeos em `https://<domínio público>/api/marketing/midia/...` (link assinado,
+  24 horas): precisa ser acessível pela internet.
+- O Instagram aceita até 50 publicações por dia por perfil (limite da Meta).
+- **Não precisa de servidor extra.** O trabalhador da fila (`manage.py trabalhador`) precisa estar
+  rodando, porque é ele que publica na hora marcada.
+
 ### 3. Endereço público
 
 Os webhooks (WhatsApp, Facebook e Instagram) chegam pelo domínio público (o mesmo das propostas ou `PUBLIC_BASE_URL`). O painel
