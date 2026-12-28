@@ -26,7 +26,7 @@ CREATE DATABASE propostas OWNER propostas;
 
 ## 3. Baixar e configurar
 
-Baixe o repositório (branch `migracao-django`) e abra o PowerShell
+Baixe o repositório (branch `claude/wizardly-cannon-d0uzfm`) e abra o PowerShell
 na pasta do repositório:
 
 ```powershell
@@ -98,6 +98,34 @@ Marque o que funcionou e anote o que quiser mudar.
 - [ ] Usuários: criar um vendedor só da KOLP com o perfil "Vendedor"; sair e entrar com ele
       (menu reduzido, só a KOLP, sem acesso a Usuários)
 - [ ] Auditoria: ver os logins e alterações registrados
+
+## 7. Assistente de IA (com a chave real)
+
+1. Em https://console.anthropic.com: crie a conta, coloque um crédito pequeno (US$ 5 a 10 bastam para testar),
+   defina um limite de gasto e crie uma chave em **API Keys**.
+2. No `.env`, acrescente `ANTHROPIC_API_KEY=<a chave>` (e, para ver o custo em reais, `IA_COTACAO_DOLAR=5.80`).
+3. Carregue o playbook de partida e teste a chamada, sem gravar nada:
+
+```powershell
+python manage.py migrate
+python manage.py semear_playbook
+python manage.py testar_ia                     # conversa de exemplo, playbook da CADDI
+python manage.py testar_ia --empresa kolp      # playbook e regras da KOLP
+python manage.py testar_ia --modelo leve       # compara com o modelo mais barato
+```
+
+O comando mostra as opções de mensagem, em quais itens do playbook cada uma se baseou, os tokens e o custo
+da chamada. Rode duas vezes: a segunda sai mais barata (o playbook fica em cache).
+
+4. No painel (`python manage.py runserver` e, em outro PowerShell, `python manage.py trabalhador` para as
+   sugestões automáticas):
+- [ ] Configurações → Assistente de IA: ajustar toques, desconto e ler o **Manual do assistente**
+- [ ] Comercial → Playbook comercial: ver os materiais de partida, editar um e criar um novo
+- [ ] Numa conversa (Conversas): **Sugerir retomada** / **Sugerir resposta**; conferir "Baseado em: nº…"
+- [ ] **Usar este texto** (vai para a caixa de resposta) e **Lembrar no horário** (vira tarefa no Meu dia)
+- [ ] Configurações → Planos da IA: dar um plano à KOLP, ver uso e custo; como cliente, **Solicitar mais
+      sugestões** e liberar o pedido como superadministrador
+- [ ] Testar com `testar_ia --conversa <id>` uma conversa real (o id aparece no endereço `?c=` da conversa)
 
 ## O que não dá para testar localmente
 

@@ -644,3 +644,22 @@ class PlanosTest(AssistenteBase):
         self.client.post("/admin/assistente/planos", {"acao": "empresa", "empresa": self.caddi.id, "plano": "",
                                                       "limite_mes": "40"})
         self.assertEqual(servicos.cota(self.caddi)["base"], 40)
+
+
+class ComandoTesteTest(AssistenteBase):
+    def test_testar_ia_nao_grava(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        saida = StringIO()
+        with mock.patch.object(ia, "_cliente", return_value=cliente()) as fab:
+            call_command("testar_ia", stdout=saida)
+            call_command("testar_ia", "--conversa", self.wa.id, "--modelo", "leve", stdout=saida)
+        texto = saida.getvalue()
+        self.assertIn("Opção 1: Direta", texto)
+        self.assertIn("Custo desta chamada: US$", texto)
+        self.assertIn("Marina (exemplo)", fab.return_value.beta.messages.create.call_args_list[0].kwargs["messages"][0]["content"])
+        self.assertIn("R$ 900/mês", fab.return_value.beta.messages.create.call_args_list[1].kwargs["messages"][0]["content"])
+        self.assertFalse(Sugestao.objects.exists())
+        self.assertFalse(UsoIA.objects.exists())
