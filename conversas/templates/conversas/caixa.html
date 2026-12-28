@@ -1,0 +1,63 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo">
+  <div><h1>Caixa de entrada</h1><p>E-mails trocados com seus contatos: os enviados pelo CRM, as respostas e, se você sincronizar, os do seu Outlook.{% if nao_lidas %} <b>{{ nao_lidas }} não lida{{ nao_lidas|pluralize }}.</b>{% endif %}</p></div>
+  <div class="acoes-linha">{% if pode_responder %}<a class="btn claro pequeno" href="/admin/conversas/caixa">Sincronizar meu e-mail</a><a class="btn destaque pequeno" href="/admin/conversas/novo">Escrever e-mail</a>{% endif %}</div>
+</div>
+{% if not configurado %}<div class="alerta">O envio de e-mail da empresa ainda não foi configurado. Peça a um administrador para configurar em Configurações → Envio de e-mail.</div>{% endif %}
+{% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
+<div class="cx{% if atual %} com-conversa{% endif %}">
+  <div class="cx-lista">
+    <div class="cx-filtros">{% for k, n in filtros %}<a href="/admin/conversas?ver={{ k }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if k == ver %}on{% endif %}">{{ n }}</a>{% endfor %}</div>
+    <form class="cx-busca" method="get"><input type="hidden" name="ver" value="{{ ver }}"><input name="q" value="{{ q }}" placeholder="Buscar por nome, e-mail ou assunto" aria-label="Buscar"></form>
+    <div class="cx-itens">
+      {% for c in lista %}<a class="cx-item{% if c.nao_lida %} nao-lida{% endif %}{% if atual and c.id == atual.id %} on{% endif %}" href="/admin/conversas?c={{ c.id }}{% if qs_lista %}&{{ qs_lista }}{% endif %}">
+        <div class="l1"><span class="quem">{{ c.nome|default:c.email }}</span><span class="quando">{{ c.ultima_em|data_hora_br }}</span></div>
+        <div class="l2">{{ c.assunto|default:"(sem assunto)" }}</div>
+        <div class="l3">{% if c.ultima_direcao == "saida" %}Você: {% endif %}{{ c.previa }}</div>
+      </a>{% empty %}<div class="cx-vazio" style="padding:30px 16px">Nenhuma conversa{% if ver == "minhas" %} sua{% endif %} por aqui.{% if ver == "minhas" %}<br><a href="/admin/conversas?ver=todas">Ver todas</a>{% endif %}</div>{% endfor %}
+    </div>
+  </div>
+  <div class="cx-conversa">
+    {% if atual %}
+      <div class="cx-topo">
+        <div>
+          <a class="muted" href="/admin/conversas{% if qs_lista %}?{{ qs_lista }}{% endif %}">← Conversas</a>
+          <h2>{{ atual.assunto|default:"(sem assunto)" }}</h2>
+          <div class="muted" style="font-size:13px">{{ atual.nome|default:atual.email }} &lt;{{ atual.email }}&gt;
+            {% if atual.pessoa %} · <a href="/admin/contatos/pessoas/{{ atual.pessoa.id }}">ver pessoa</a>{% endif %}
+            {% if atual.contato %} · <a href="/admin/contatos/empresas/{{ atual.contato.id }}">{{ atual.contato.organizacao }}</a>{% endif %}
+            · pela caixa {{ atual.caixa }} · responsável: {{ atual.responsavel.nome|default:"ninguém" }}</div>
+        </div>
+        <div class="acoes-linha">
+          {% if pode_gerenciar %}<form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="atribuir"><select name="responsavel" class="input-inline" aria-label="Responsável"><option value="">Sem responsável</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == atual.responsavel_id %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select><button class="btn claro pequeno">Atribuir</button></form>
+          {% elif pode_responder and atual.responsavel_id != usuario.id %}<form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="assumir"><button class="btn claro pequeno">Assumir</button></form>{% endif %}
+          <form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="nao_lida"><input type="hidden" name="lista" value="{{ qs_lista }}"><button class="btn claro pequeno">Marcar como não lida</button></form>
+          <form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}{% if atual.arquivada %}<input type="hidden" name="acao" value="desarquivar"><button class="btn claro pequeno">Desarquivar</button>{% else %}<input type="hidden" name="acao" value="arquivar"><input type="hidden" name="lista" value="{{ qs_lista }}"><button class="btn claro pequeno">Arquivar</button>{% endif %}</form>
+        </div>
+      </div>
+      <div class="cx-msgs">
+        {% for m in mensagens %}<div class="cx-msg {{ m.direcao }}">
+          <div class="cab"><b>{% if m.direcao == "saida" %}{{ m.autor.nome|default:m.de }}{% else %}{{ atual.nome|default:m.de }}{% endif %}</b><span>{{ m.data|data_hora_br }}</span>
+            {% if m.origem != "recebida" %}<span class="selo">{{ m.get_origem_display }}</span>{% endif %}
+            {% if m.aberto_em %}<span class="selo ok" title="Aberturas podem não ser contadas quando o leitor bloqueia imagens">Aberto em {{ m.aberto_em|data_hora_br }}</span>{% endif %}
+            {% if m.anexos %}<span class="selo">com anexo (veja no Outlook)</span>{% endif %}</div>
+          <div class="corpo">{{ m.novo|default:"(mensagem sem texto)" }}</div>
+          {% if m.tem_historico %}<details><summary>Ver mensagem completa</summary><div class="corpo">{{ m.texto }}</div></details>{% endif %}
+        </div>{% endfor %}
+      </div>
+      <div id="fim"></div>
+      {% if pode_responder %}<form class="cx-resposta" method="post" action="/admin/conversas/{{ atual.id }}/responder" data-enviando="Enviando...">{% csrf_token %}
+        {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+        {% if supressao %}<div class="alerta">{% if supressao.motivo == "descadastro" or supressao.motivo == "manual" %}Este contato pediu para não receber marketing. Uma resposta pessoal pode ser enviada.{% else %}Este e-mail voltou como inexistente ou marcou nossas mensagens como spam: não dá para enviar.{% endif %}</div>{% endif %}
+        <textarea name="texto" required placeholder="Escreva a resposta para {{ atual.nome|default:atual.email }}..." aria-label="Resposta">{{ rascunho }}</textarea>
+        <div class="rodape"><label class="check-inline" style="margin:0"><input type="checkbox" name="rastrear" value="1" checked> Avisar quando abrir</label>
+          <span class="muted" style="font-size:12.5px">Sai da sua caixa, com sua assinatura, na mesma conversa.</span><button class="btn destaque">Enviar resposta</button></div>
+      </form>{% endif %}
+    {% else %}
+      <div class="cx-vazio">Escolha uma conversa na lista{% if pode_responder %} ou <a href="/admin/conversas/novo">escreva um e-mail</a>{% endif %}.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

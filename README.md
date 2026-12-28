@@ -119,6 +119,16 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   A lista de leads tem filtros por perfil e ações em lote: situação, etiqueta, dono, cadência,
   ler o site e "passar para o comercial" (cria o negócio no primeiro funil, sem duplicar). O painel
   mostra novos x qualificados, origem, nichos e porte.
+- **Conversas** (`conversas/`, departamento próprio): caixa de entrada única do CRM, começando pelo
+  e-mail. O vendedor escreve pelo perfil do contato, pelo negócio ou pela caixa (`conversas/correio.py`):
+  sai da caixa dele no Microsoft 365 (fica nos Itens Enviados do Outlook) ou pelo SMTP da empresa, com
+  a assinatura, como e-mail pessoal (sem descadastro nem marca). A leitura das caixas do Marketing
+  publica `email.recebido`; Conversas guarda a mensagem inteira (só texto) quando é resposta a um
+  envio nosso ou vem de um contato para uma caixa sincronizada. Com "Sincronizar meu e-mail"
+  (Microsoft 365), entram também os e-mails trocados pelo Outlook com contatos (Itens Enviados), com
+  os últimos 30 dias na primeira vez. E-mails com quem não é contato não entram. Conversas têm
+  responsável, não lidas, arquivo e escopo (próprias, equipe ou todas). Respostas pelo CRM saem na
+  mesma conversa (createReply no Microsoft 365; In-Reply-To/References no SMTP).
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

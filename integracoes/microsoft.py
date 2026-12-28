@@ -144,13 +144,23 @@ def _juntar(novo: str, anterior: str) -> str:
     return novo + anterior
 
 
-CAMPOS_LEITURA = "id,conversationId,internetMessageId,from,subject,receivedDateTime,bodyPreview,body,internetMessageHeaders"
+CAMPOS_LEITURA = ("id,conversationId,internetMessageId,from,toRecipients,ccRecipients,subject,receivedDateTime,"
+                  "sentDateTime,hasAttachments,bodyPreview,body,internetMessageHeaders")
 
 
 def recebidas(empresa, caixa: str, desde: str, limite: int = 200) -> list[dict]:
     """Mensagens da Caixa de Entrada recebidas desde `desde` (ISO 8601, UTC)."""
-    url = f"{_caixa(caixa)}/mailFolders/inbox/messages"
-    params = {"$filter": f"receivedDateTime ge {desde}", "$orderby": "receivedDateTime asc", "$top": "50",
+    return mensagens(empresa, caixa, "inbox", desde, limite)
+
+
+def enviadas(empresa, caixa: str, desde: str, limite: int = 200) -> list[dict]:
+    """Mensagens de Itens Enviados desde `desde` (ISO 8601, UTC): o que o vendedor mandou pelo Outlook."""
+    return mensagens(empresa, caixa, "sentitems", desde, limite, campo="sentDateTime")
+
+
+def mensagens(empresa, caixa: str, pasta: str, desde: str, limite: int = 200, campo: str = "receivedDateTime") -> list[dict]:
+    url = f"{_caixa(caixa)}/mailFolders/{pasta}/messages"
+    params = {"$filter": f"{campo} ge {desde}", "$orderby": f"{campo} asc", "$top": "50",
               "$select": CAMPOS_LEITURA}
     saida, paginas = [], 0
     r = chamar(empresa, "GET", url, params=params)

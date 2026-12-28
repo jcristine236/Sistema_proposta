@@ -1,0 +1,32 @@
+"""Módulo Conversas: caixa de entrada única do CRM. Começa pelo e-mail (avulso, respostas e a caixa do
+Outlook sincronizada); WhatsApp e redes sociais entram aqui depois."""
+
+from nucleo.modulos import ItemMenu, Modulo, Permissao
+
+ICONE_CAIXA = '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"></path>'
+ICONE_NOVO = '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"></path>'
+ICONE_SINC = '<path d="M21 12a9 9 0 01-15.5 6.2L3 16"></path><path d="M3 12a9 9 0 0115.5-6.2L21 8"></path><path d="M21 3v5h-5M3 21v-5h5"></path>'
+
+MODULO = Modulo(
+    chave="conversas",
+    nome="Conversas",
+    descricao="Caixa de entrada única: e-mails com os contatos, enviados e respondidos pelo CRM, e a caixa do "
+              "Outlook sincronizada. Usa o envio de e-mail configurado no Marketing.",
+    ordem=22,
+    permissoes={"conversas": Permissao("Conversas", ["ver", "responder", "gerenciar"], escopo=True)},
+    menu=[
+        ItemMenu("/admin/conversas", "Caixa de entrada", ICONE_CAIXA, "conversas", departamento="conversas",
+                 secao="cadastro", ordem=1, ativo_exato=True),
+        ItemMenu("/admin/conversas/novo", "Escrever e-mail", ICONE_NOVO, "conversas", acao="responder",
+                 departamento="conversas", ordem=2),
+        ItemMenu("/admin/conversas/caixa", "Sincronizar meu e-mail", ICONE_SINC, "conversas", acao="responder",
+                 departamento="conversas", ordem=3),
+    ],
+    perfis={
+        "administrador": {"conversas": "*"},
+        "gerente": {"conversas": "*"},
+        "vendedor": {"conversas": ["ver", "responder"]},
+        "leitura": {"conversas": ["ver"]},
+    },
+    escopo_perfis={"administrador": "todos", "gerente": "todos", "leitura": "todos"},
+)

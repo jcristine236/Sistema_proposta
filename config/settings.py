@@ -86,6 +86,7 @@ INSTALLED_APPS = [
     "comercial",
     "marketing",
     "leads",
+    "conversas",
     "propostas",
     "painel",
     "publico",

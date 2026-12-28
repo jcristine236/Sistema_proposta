@@ -5,6 +5,7 @@ import smtplib
 from datetime import timedelta
 
 from django.db import IntegrityError
+from django.db.models import Q
 from django.utils import timezone
 
 from fila.tarefas import Desistir, enfileirar, periodica, tarefa
@@ -147,7 +148,8 @@ def ler_caixas(trabalho):
         if config.canal_cadencias == "microsoft365" and microsoft.configurado(empresa):
             caixas = set(Envio.objects.filter(empresa=empresa, enviado_em__gte=recente).exclude(caixa="")
                          .values_list("caixa", flat=True).distinct())
-            for c in CaixaEnvio.objects.filter(empresa=empresa, email__in=caixas):
+            # e as caixas que o dono pediu para sincronizar com Conversas
+            for c in CaixaEnvio.objects.filter(empresa=empresa).filter(Q(email__in=caixas) | Q(sincronizar=True)):
                 enfileirar("marketing.ler_caixa", empresa=empresa, chave=f"ler-caixa:{c.id}", caixa_id=c.id)
                 n += 1
         if cofre.ler(empresa, "email.imap"):

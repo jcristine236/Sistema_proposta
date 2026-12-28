@@ -1,0 +1,221 @@
+"""Telas de Conversas: caixa de entrada, conversa, escrever e-mail e sincronização da caixa do Outlook."""
+
+from urllib.parse import urlencode
+
+from django.db.models import Q
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
+
+from contatos.models import Contato, Pessoa
+from conversas import correio
+from conversas.models import Direcao, Origem
+from conversas.ouvintes import visiveis
+from marketing.envio import config_de, normalizar
+from marketing.models import CaixaEnvio, Supressao
+from nucleo.auth import exige_sessao, pode_agir
+from nucleo.permissoes import pode
+
+FILTROS = [("minhas", "Minhas"), ("nao_lidas", "Não lidas"), ("todas", "Todas"), ("arquivadas", "Arquivadas")]
+
+
+def _usuarios(empresa):
+    from nucleo.models import Usuario
+
+    return list(Usuario.objects.filter(Q(membros__empresa=empresa) | Q(todas_empresas=True), ativo=True)
+                .distinct().order_by("nome").only("id", "nome"))
+
+
+def _conversa(request, cid):
+    c = visiveis(request.empresa, request.usuario).filter(id=cid).select_related(
+        "contato", "pessoa", "pessoa__organizacao", "responsavel").first()
+    if c is None:
+        raise Http404
+    return c
+
+
+def _voltar(valor: str, padrao: str) -> str:
+    return valor if valor.startswith("/admin/") and "//" not in valor else padrao
+
+
+@exige_sessao("conversas")
+def caixa(request):
+    empresa, u = request.empresa, request.usuario
+    ver = request.GET.get("ver") or "minhas"
+    q = (request.GET.get("q") or "").strip()[:100]
+    qs = visiveis(empresa, u).select_related("responsavel")
+    if ver == "arquivadas":
+        qs = qs.filter(arquivada=True)
+    else:
+        qs = qs.filter(arquivada=False)
+        if ver == "minhas":
+            qs = qs.filter(responsavel=u)
+        elif ver == "nao_lidas":
+            qs = qs.filter(nao_lida=True)
+    if q:
+        qs = qs.filter(Q(assunto__icontains=q) | Q(email__icontains=q) | Q(nome__icontains=q) |
+                       Q(contato__organizacao__icontains=q) | Q(previa__icontains=q))
+    atual = None
+    mensagens = []
+    cid = request.GET.get("c")
+    if cid:
+        atual = _conversa(request, cid)
+        if atual.nao_lida and (atual.responsavel_id in (None, u.id)):
+            atual.nao_lida = False
+            atual.save(update_fields=["nao_lida"])
+        for m in atual.mensagens.select_related("envio", "autor"):
+            m.novo = correio.texto_novo(m.texto) if m.direcao == Direcao.ENTRADA else m.texto
+            m.tem_historico = m.direcao == Direcao.ENTRADA and len(m.novo) < len(m.texto.strip())
+            m.aberto_em = m.envio.aberto_em if m.envio_id and m.origem == Origem.CRM else None
+            mensagens.append(m)
+    lista = list(qs.order_by("-ultima_em")[:200])
+    nao_lidas = visiveis(empresa, u).filter(nao_lida=True, arquivada=False).count()
+    sup = Supressao.objects.filter(empresa=empresa, email=atual.email).first() if atual and atual.email else None
+    return render(request, "conversas/caixa.html", {
+        "lista": lista, "atual": atual, "mensagens": mensagens, "ver": ver, "q": q, "filtros": FILTROS,
+        "nao_lidas": nao_lidas, "supressao": sup,
+        "pode_responder": pode(u, "conversas", "responder"),
+        "pode_gerenciar": pode(u, "conversas", "gerenciar"),
+        "usuarios": _usuarios(empresa) if atual else [],
+        "configurado": config_de(empresa) is not None,
+        "qs_lista": urlencode({k: v for k, v in (("ver", ver), ("q", q)) if v}),
+        "msg": request.GET.get("ok") == "1" and "E-mail enviado." or "",
+        "erro": request.session.pop("conversas_erro", ""),
+        "rascunho": request.session.pop("conversas_rascunho", ""),
+    })
+
+
+@exige_sessao("conversas", "responder")
+@require_POST
+def responder(request, cid):
+    c = _conversa(request, cid)
+    destino = f"{correio.link(c)}#fim"
+    try:
+        correio.enviar(request.empresa, request.usuario, para=c.email, texto=request.POST.get("texto", ""),
+                       conversa=c, rastrear=bool(request.POST.get("rastrear")))
+    except correio.ErroEnvio as e:
+        request.session["conversas_erro"] = str(e)
+        request.session["conversas_rascunho"] = request.POST.get("texto", "")[:20000]
+    return redirect(destino)
+
+
+@exige_sessao("conversas")
+@require_POST
+def acao(request, cid):
+    c = _conversa(request, cid)
+    a = request.POST.get("acao")
+    u = request.usuario
+    if a == "arquivar":
+        c.arquivada, c.nao_lida = True, False
+    elif a == "desarquivar":
+        c.arquivada = False
+    elif a == "nao_lida":
+        c.nao_lida = True
+    elif a == "atribuir" and pode_agir(request, "conversas", "gerenciar"):
+        rid = request.POST.get("responsavel") or None
+        c.responsavel = next((x for x in _usuarios(request.empresa) if x.id == rid), None)
+    elif a == "assumir" and pode_agir(request, "conversas", "responder"):
+        c.responsavel = u
+    c.save(update_fields=["arquivada", "nao_lida", "responsavel"])
+    if a in ("arquivar", "nao_lida"):
+        return redirect(f"/admin/conversas?{request.POST.get('lista', '')}")
+    return redirect(correio.link(c))
+
+
+def _destinatarios(empresa, contato, pessoa):
+    """E-mails que dá para escolher: a pessoa, ou a empresa e as pessoas dela."""
+    opcoes = []
+    if pessoa is not None:
+        if pessoa.email:
+            opcoes.append({"email": normalizar(pessoa.email), "nome": pessoa.nome, "pessoa": pessoa.id,
+                           "contato": pessoa.organizacao_id or ""})
+        return opcoes
+    if contato is not None:
+        for p in contato.pessoas.filter(excluido_em__isnull=True).exclude(email__isnull=True).exclude(email=""):
+            opcoes.append({"email": normalizar(p.email), "nome": p.nome, "pessoa": p.id, "contato": contato.id,
+                           "cargo": p.cargo or ""})
+        if contato.email:
+            opcoes.append({"email": normalizar(contato.email), "nome": contato.responsavel or contato.organizacao,
+                           "pessoa": "", "contato": contato.id, "cargo": "e-mail da empresa"})
+    return opcoes
+
+
+@exige_sessao("conversas", "responder")
+def novo(request):
+    empresa, u = request.empresa, request.usuario
+    dados = request.POST if request.method == "POST" else request.GET
+    pessoa = Pessoa.objects.filter(empresa=empresa, id=dados.get("pessoa"), excluido_em__isnull=True) \
+        .select_related("organizacao").first() if dados.get("pessoa") else None
+    contato = Contato.objects.filter(empresa=empresa, id=dados.get("contato"), excluido_em__isnull=True).first() \
+        if dados.get("contato") and pessoa is None else None
+    opcoes = _destinatarios(empresa, contato, pessoa)
+    voltar = _voltar(dados.get("voltar", ""), "")
+    erro = ""
+    if request.method == "POST":
+        escolhido = normalizar(request.POST.get("para"))
+        op = next((o for o in opcoes if o["email"] == escolhido), None)
+        if op is None and escolhido:
+            # e-mail digitado: precisa ser de um contato já cadastrado
+            org, p = correio.contato_do_email(empresa, escolhido)
+            if org or p:
+                op = {"email": escolhido, "nome": p.nome if p else (org.responsavel or org.organizacao),
+                      "pessoa": p.id if p else "", "contato": org.id if org else ""}
+        if op is None:
+            erro = "Escolha o destinatário. Só dá para escrever para quem está nos contatos."
+        else:
+            try:
+                p = Pessoa.objects.filter(empresa=empresa, id=op["pessoa"]).first() if op["pessoa"] else None
+                org = Contato.objects.filter(empresa=empresa, id=op["contato"]).first() if op["contato"] else None
+                m = correio.enviar(empresa, u, para=op["email"], nome=op["nome"], assunto=request.POST.get("assunto", ""),
+                                   texto=request.POST.get("texto", ""), contato=org, pessoa=p,
+                                   rastrear=bool(request.POST.get("rastrear")))
+                return redirect(f"{correio.link(m.conversa)}&ok=1#fim")
+            except correio.ErroEnvio as e:
+                erro = str(e)
+    sup = {s.email: s for s in Supressao.objects.filter(empresa=empresa, email__in=[o["email"] for o in opcoes])}
+    for o in opcoes:
+        s = sup.get(o["email"])
+        o["aviso"] = ("pediu para não receber marketing" if s and s.motivo in (Supressao.Motivo.DESCADASTRO,
+                                                                              Supressao.Motivo.MANUAL)
+                      else "e-mail devolvido: não dá para enviar" if s else "")
+    config = config_de(empresa)
+    via = correio.caixa_do_usuario(empresa, u, config) if config else ("", "")
+    return render(request, "conversas/novo.html", {
+        "pessoa": pessoa, "contato": contato, "opcoes": opcoes, "erro": erro, "v": request.POST, "voltar": voltar,
+        "configurado": config is not None, "caixa": via[0], "via": via[1],
+        "selecionado": normalizar(request.POST.get("para") or dados.get("para")) or (opcoes[0]["email"] if opcoes else ""),
+    })
+
+
+@exige_sessao("conversas", "responder")
+def minha_caixa(request):
+    """O vendedor liga a sincronização da própria caixa do Microsoft 365 com o CRM."""
+    from fila.tarefas import enfileirar
+    from integracoes import microsoft
+
+    empresa, u = request.empresa, request.usuario
+    config = config_de(empresa)
+    disponivel = bool(config and config.provedor != "teste" and config.canal_cadencias == "microsoft365"
+                      and microsoft.configurado(empresa))
+    email = normalizar(u.email)
+    c = CaixaEnvio.objects.filter(empresa=empresa, email=email).first()
+    ok = ""
+    if request.method == "POST" and disponivel:
+        ligar = request.POST.get("acao") == "ligar"
+        if ligar:
+            c, _ = CaixaEnvio.objects.get_or_create(empresa=empresa, email=email)
+            if not c.sincronizar:
+                c.sincronizar = True
+                c.save(update_fields=["sincronizar"])
+                enfileirar("conversas.importar_historico", empresa=empresa, chave=f"historico:{c.id}", caixa_id=c.id,
+                           dias=30)
+            ok = "Sincronização ligada. As conversas dos últimos 30 dias com seus contatos aparecem em alguns minutos."
+        elif c is not None:
+            c.sincronizar = False
+            c.save(update_fields=["sincronizar"])
+            ok = "Sincronização desligada. O que já foi trazido continua no CRM."
+    return render(request, "conversas/minha_caixa.html", {
+        "disponivel": disponivel, "caixa": c, "email": email, "ok": ok,
+        "configurado": config is not None,
+        "pode_configurar": pode(u, "envio_email", "editar"),
+    })

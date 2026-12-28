@@ -159,6 +159,11 @@ class LimitesTest(Base):
 
     def test_reserva_usa_limite_do_dia(self):
         self.config.intervalo_min_seg = self.config.intervalo_max_seg = 30
+        # começa amanhã às 10h: perto da meia-noite os 20 envios cruzariam o dia e zerariam a conta
+        from datetime import datetime, time
+
+        inicio = timezone.make_aware(datetime.combine(timezone.localdate() + timedelta(days=1), time(10)))
+        CaixaEnvio.objects.update_or_create(empresa=self.caddi, email=self.caixa, defaults={"proximo_livre_em": inicio})
         a = [ritmo.reservar(self.caddi, self.caixa, self.cad, self.config) for _ in range(21)]
         self.assertGreater(timezone.localtime(a[20]).date(), timezone.localtime(a[19]).date())
 

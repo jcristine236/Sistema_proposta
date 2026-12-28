@@ -362,7 +362,11 @@ def _tela_perfil(request, r, valores=None, **msg):
         ctx["propostas"] = r.propostas.order_by("-criado_em").only("id", "codigo", "titulo", "status", "criado_em")[:50] \
             if pode(u, "propostas", "ver") else []
     from contatos import firmografia as fg
+    from nucleo.eventos import consultar
 
+    ids = {"pessoa_id": r.id} if pessoa else {"contato_id": r.id}
+    ctx["emails"] = consultar("conversas.do_contato", empresa, padrao=[], usuario=u, **ids)
+    ctx["pode_email"] = pode(u, "conversas", "responder") and consultar("conversas.ligado", empresa, padrao=False)
     ctx.update(naturezas=list(fg.NATUREZAS.items()), portes=list(fg.PORTES.items()),
                faixas=list(fg.FUNCIONARIOS.items()), situacoes_lead=list(fg.SITUACOES_LEAD.items()),
                natureza_conhecida=getattr(r, "natureza", None) in fg.NATUREZAS)

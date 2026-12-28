@@ -1,0 +1,80 @@
+"""Conversas: cada conversa reúne as mensagens trocadas com um contato num canal (hoje, e-mail)."""
+
+from django.db import models
+
+from contatos.models import Contato, Pessoa
+from nucleo.ids import novo_id
+from nucleo.models import Empresa, Usuario
+
+
+def _id():
+    return models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
+
+
+class Canal(models.TextChoices):
+    EMAIL = "email", "E-mail"
+
+
+class Conversa(models.Model):
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    canal = models.CharField(max_length=12, choices=Canal.choices, default=Canal.EMAIL)
+    # Caixa do nosso lado (e-mail do vendedor ou da empresa) e chave da conversa nela
+    # (conversationId do Microsoft 365, ou o Message-ID da primeira mensagem)
+    caixa = models.CharField(max_length=160)
+    chave = models.CharField(max_length=300)
+    assunto = models.CharField(max_length=250, blank=True, default="")
+    email = models.CharField(max_length=160, blank=True, default="")  # endereço do contato
+    nome = models.CharField(max_length=200, blank=True, default="")
+    contato = models.ForeignKey(Contato, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    pessoa = models.ForeignKey(Pessoa, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    responsavel = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    previa = models.CharField(max_length=200, blank=True, default="")
+    ultima_em = models.DateTimeField(null=True, blank=True)
+    ultima_direcao = models.CharField(max_length=8, blank=True, default="")
+    nao_lida = models.BooleanField(default=False)
+    arquivada = models.BooleanField(default=False)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-ultima_em"]
+        indexes = [models.Index(fields=["empresa", "ultima_em"]), models.Index(fields=["empresa", "responsavel"])]
+        constraints = [models.UniqueConstraint(fields=["empresa", "canal", "caixa", "chave"], name="conversa_unica")]
+
+
+class Direcao(models.TextChoices):
+    ENTRADA = "entrada", "Recebida"
+    SAIDA = "saida", "Enviada"
+
+
+class Origem(models.TextChoices):
+    CRM = "crm", "Enviado pelo CRM"
+    OUTLOOK = "outlook", "Enviado pelo Outlook"
+    CADENCIA = "cadencia", "Cadência"
+    CAMPANHA = "campanha", "Campanha"
+    RECEBIDA = "recebida", "Recebida"
+
+
+class Mensagem(models.Model):
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    conversa = models.ForeignKey(Conversa, on_delete=models.CASCADE, related_name="mensagens")
+    direcao = models.CharField(max_length=8, choices=Direcao.choices)
+    origem = models.CharField(max_length=10, choices=Origem.choices)
+    de = models.CharField(max_length=200, blank=True, default="")
+    para = models.CharField(max_length=600, blank=True, default="")
+    assunto = models.CharField(max_length=250, blank=True, default="")
+    texto = models.TextField(blank=True, default="")  # só texto: nada de HTML vindo de fora
+    data = models.DateTimeField()
+    # Identidade na origem: evita guardar duas vezes e permite responder na mesma conversa
+    chave = models.CharField(max_length=300)
+    message_id = models.CharField(max_length=300, blank=True, default="", db_index=True)
+    graph_id = models.CharField(max_length=300, blank=True, default="")
+    anexos = models.BooleanField(default=False)
+    envio = models.ForeignKey("marketing.Envio", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    autor = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["data"]
+        constraints = [models.UniqueConstraint(fields=["empresa", "chave"], name="mensagem_unica")]

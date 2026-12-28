@@ -59,6 +59,21 @@ class Recebida:
     texto: str = ""
     conversa_id: str = ""
     tipo_conteudo: str = ""
+    graph_id: str = ""  # id imutável no Microsoft 365 (para responder na mesma conversa)
+    nome_de: str = ""
+    para: list = field(default_factory=list)  # destinatários (para e cópia), normalizados
+    anexos: bool = False
+
+    @property
+    def message_id(self) -> str:
+        return self.cabecalhos.get("message-id", "").strip()
+
+    def como_dict(self) -> dict:
+        """Dados da mensagem para outros módulos (Conversas), sem objetos."""
+        return {"chave": self.chave, "caixa": self.caixa, "de": self.de, "nome_de": self.nome_de, "para": self.para,
+                "assunto": self.assunto, "data": self.data.isoformat() if self.data else "", "texto": self.texto[:60000],
+                "conversa_id": self.conversa_id, "graph_id": self.graph_id, "message_id": self.message_id,
+                "ids_citados": self.ids_citados[:50], "anexos": self.anexos}
 
     @property
     def ids_citados(self) -> list[str]:
@@ -124,6 +139,11 @@ def processar(empresa, r: Recebida) -> str | None:
                                             de=r.de[:200], assunto=r.assunto[:250], envio=envio, recebida_em=r.data)
     except IntegrityError:
         return None
+    if tipo_registro in (Tipo.RESPOSTA, Tipo.SAIDA, Tipo.OUTRA):
+        from nucleo.eventos import publicar
+
+        # Conversas guarda a mensagem inteira quando é de um contato (ou resposta a um envio)
+        publicar("email.recebido", empresa, mensagem=r.como_dict(), envio_id=envio.id if envio else None)
     if tipo_registro == Tipo.OUTRA or envio is None:
         return tipo_registro
     if tipo in (Tipo.RESPOSTA, Tipo.SAIDA):
@@ -157,7 +177,8 @@ def _resposta(empresa, envio: Envio, r: Recebida, saida: bool) -> None:
     if saida:
         suprimir(empresa, envio.email, Supressao.Motivo.DESCADASTRO, envio=envio)
     responsavel = envio.remetente or (i.responsavel if i else None)
-    if responsavel is not None and not saida:
+    # E-mail avulso: a conversa fica marcada como não lida em Conversas, sem tarefa a mais
+    if responsavel is not None and not saida and not envio.avulso:
         Tarefa.objects.create(empresa=empresa, contato=envio.contato, pessoa=envio.pessoa, modulo="marketing",
                               registro_id=i.id if i else None, responsavel=responsavel, tipo="email", prazo=agora,
                               titulo=f"Responder {envio.nome or envio.email}"[:200],
@@ -188,20 +209,27 @@ def devolver(empresa, envio: Envio, detalhe: str = "", motivo: str = Supressao.M
 
 def _de_graph(caixa: str, m: dict) -> Recebida:
     cab = {h.get("name", "").lower(): h.get("value", "") for h in (m.get("internetMessageHeaders") or [])}
+    if m.get("internetMessageId") and "message-id" not in cab:
+        cab["message-id"] = m["internetMessageId"]
     corpo = (m.get("body") or {})
     texto = corpo.get("content") or m.get("bodyPreview") or ""
     if (corpo.get("contentType") or "").lower() == "html":
         texto = _html_para_texto(texto)
     data = None
-    if m.get("receivedDateTime"):
+    quando = m.get("receivedDateTime") or m.get("sentDateTime")
+    if quando:
         try:
-            data = datetime.fromisoformat(m["receivedDateTime"].replace("Z", "+00:00"))
+            data = datetime.fromisoformat(quando.replace("Z", "+00:00"))
         except ValueError:
             pass
+    remetente = (m.get("from") or {}).get("emailAddress") or {}
+    para = [normalizar((d.get("emailAddress") or {}).get("address"))
+            for d in (m.get("toRecipients") or []) + (m.get("ccRecipients") or [])]
     return Recebida(chave=f"ms:{m.get('internetMessageId') or m.get('id')}", caixa=caixa,
-                    de=normalizar(((m.get("from") or {}).get("emailAddress") or {}).get("address")),
+                    de=normalizar(remetente.get("address")), nome_de=(remetente.get("name") or "")[:200],
                     assunto=m.get("subject") or "", data=data, cabecalhos=cab, texto=texto,
-                    conversa_id=m.get("conversationId") or "", tipo_conteudo=cab.get("content-type", ""))
+                    conversa_id=m.get("conversationId") or "", tipo_conteudo=cab.get("content-type", ""),
+                    graph_id=m.get("id") or "", para=[p for p in para if p], anexos=bool(m.get("hasAttachments")))
 
 
 def _html_para_texto(html: str) -> str:
@@ -254,14 +282,17 @@ def _de_email(caixa: str, chave: str, bruto: bytes) -> Recebida:
                     pass
                 break
     de = getaddresses([cab.get("from", "")])
+    para = [normalizar(e) for _, e in getaddresses([cab.get("to", ""), cab.get("cc", "")]) if e]
+    anexos = any(p.get_content_disposition() == "attachment" for p in msg.walk())
     data = None
     try:
         data = parsedate_to_datetime(cab["date"]) if cab.get("date") else None
     except (TypeError, ValueError):
         pass
     return Recebida(chave=f"imap:{cab.get('message-id') or chave}", caixa=caixa, de=normalizar(de[0][1] if de else ""),
-                    assunto=cab.get("subject", ""), data=data, cabecalhos=cab, texto="\n".join(partes),
-                    tipo_conteudo=msg.get_content_type() + " " + cab.get("content-type", ""))
+                    nome_de=(de[0][0] if de else "")[:200], assunto=cab.get("subject", ""), data=data, cabecalhos=cab,
+                    texto="\n".join(partes), tipo_conteudo=msg.get_content_type() + " " + cab.get("content-type", ""),
+                    para=para, anexos=anexos)
 
 
 def ler_imap(empresa, dados: dict, caixa: str) -> int:

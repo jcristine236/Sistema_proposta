@@ -1,0 +1,39 @@
+"""Tarefas de Conversas: trazer os e-mails que os vendedores mandam pelo Outlook (caixas sincronizadas)."""
+
+from datetime import timedelta
+
+from fila.tarefas import enfileirar, periodica, tarefa
+
+
+@periodica("conversas.sincronizar", a_cada=timedelta(minutes=5), modulo=None)
+def sincronizar(trabalho):
+    from integracoes import microsoft
+    from marketing.models import CaixaEnvio
+    from nucleo.modulos import ligado
+
+    n = 0
+    for c in CaixaEnvio.objects.filter(sincronizar=True).select_related("empresa"):
+        empresa = c.empresa
+        if not ligado(empresa, "conversas") or not microsoft.configurado(empresa):
+            continue
+        enfileirar("conversas.ler_enviados", empresa=empresa, chave=f"ler-enviados:{c.id}", caixa_id=c.id)
+        n += 1
+    return {"leituras": n}
+
+
+@tarefa("conversas.ler_enviados", modulo="conversas", max_tentativas=3)
+def ler_enviados(trabalho, caixa_id):
+    from conversas.correio import ler_enviados as ler
+    from marketing.models import CaixaEnvio
+
+    c = CaixaEnvio.objects.select_related("empresa").filter(pk=caixa_id, sincronizar=True).first()
+    return {"trazidas": ler(c.empresa, c) if c else 0}
+
+
+@tarefa("conversas.importar_historico", modulo="conversas", max_tentativas=2)
+def importar_historico(trabalho, caixa_id, dias=30):
+    from conversas.correio import importar_historico as importar
+    from marketing.models import CaixaEnvio
+
+    c = CaixaEnvio.objects.select_related("empresa").filter(pk=caixa_id, sincronizar=True).first()
+    return {"trazidas": importar(c.empresa, c, dias) if c else 0}

@@ -274,6 +274,10 @@ def _tela(request, n, **msg):
         "pode_proposta": pode(u, "propostas", "criar") and consultar("propostas.ligado", empresa, padrao=False),
         "url": f"/admin/comercial/negocios/{n.id}", "aviso": request.GET.get("aviso", "")[:200], "agora": agora,
         "vinculo": {"modulo": "comercial", "registro_id": n.id},
+        "emails": consultar("conversas.do_contato", empresa, padrao=[], usuario=u, contato_id=n.contato_id,
+                            pessoa_id=n.pessoa_id) if (n.contato_id or n.pessoa_id) else [],
+        "pode_email": (n.contato_id or n.pessoa_id) and pode(u, "conversas", "responder")
+        and consultar("conversas.ligado", empresa, padrao=False),
         **msg,
     })
 

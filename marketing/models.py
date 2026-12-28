@@ -138,6 +138,8 @@ class Envio(models.Model):
     respondido_em = models.DateTimeField(null=True, blank=True)
     # Acompanhamento de cadência: sai como resposta deste envio (mesma conversa)
     em_resposta_a = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # E-mail escrito por um vendedor para uma pessoa (Conversas), fora de campanha e cadência
+    avulso = models.BooleanField(default=False)
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -261,6 +263,9 @@ class CaixaEnvio(models.Model):
     pausada_motivo = models.CharField(max_length=200, blank=True, default="")
     ultima_leitura_em = models.DateTimeField(null=True, blank=True)
     erro_leitura = models.CharField(max_length=300, blank=True, default="")
+    # O dono pediu para trazer ao CRM os e-mails trocados com contatos (Conversas)
+    sincronizar = models.BooleanField(default=False)
+    ultima_leitura_enviados_em = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["email"]
