@@ -366,6 +366,13 @@ class ExtensaoTest(Base):
                      HTTP_AUTHORIZATION=f"Bearer {t}")
         self.assertFalse(r.json()["novo"])
         self.assertEqual(TokenCaptura.objects.get().capturas, 2)
+        # Página de busca do LinkedIn não é perfil: recusa em vez de gravar lixo
+        busca = {"organizacao": "LinkedIn", "url": "https://www.linkedin.com/search/results/people/?keywords=compras"}
+        r = api.post("/api/leads/captura", json.dumps(busca), content_type="application/json",
+                     HTTP_AUTHORIZATION=f"Bearer {t}")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("não é um perfil", r.json()["erro"])
+        self.assertFalse(Contato.objects.filter(organizacao="LinkedIn").exists())
         # Sem a chave, nada; chave revogada, nada
         self.assertEqual(api.post("/api/leads/captura", "{}", content_type="application/json").status_code, 401)
         self.client.post("/admin/leads/extensao", {"revogar": TokenCaptura.objects.get().id})

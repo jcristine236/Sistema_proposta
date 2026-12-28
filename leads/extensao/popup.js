@@ -11,6 +11,10 @@
     function meta(n) { var el = document.querySelector('meta[property="' + n + '"],meta[name="' + n + '"]'); return el ? el.content.trim() : ""; }
     var url = location.href.split("?")[0].split("#")[0], d = { url: url };
     var texto = (document.body ? document.body.innerText : "").slice(0, 200000);
+    if (/linkedin\.com/.test(url) && !/linkedin\.com\/(in|company)\//.test(url)) {
+      // Busca, feed, mensagens, Sales Navigator...: não é um perfil
+      return { url: url, aviso: "Esta página do LinkedIn não é um perfil. Abra o perfil da pessoa (linkedin.com/in/...) ou a página da empresa (linkedin.com/company/...) e clique de novo." };
+    }
     if (/linkedin\.com\/in\//.test(url)) {
       d.linkedin = url.replace(/\/(details|recent-activity|overlay)\/.*$/, "");
       d.nome = t("h1");
@@ -66,6 +70,7 @@
       if (!aba || !/^https?:/.test(aba.url || "")) { mostrar("aviso", "Abra um perfil do LinkedIn ou o site de uma empresa."); return; }
       chrome.scripting.executeScript({ target: { tabId: aba.id }, func: lerPagina }, function (res) {
         var d = (res && res[0] && res[0].result) || { url: aba.url };
+        if (d.aviso) { mostrar("aviso", d.aviso); return; }
         Object.keys(d).forEach(function (k) { if (f.elements[k]) f.elements[k].value = d[k] || ""; });
         f.hidden = false;
         if (/linkedin\.com/.test(d.url)) mostrar("aviso", "Salve só perfis que você abriu e quer abordar. O LinkedIn não permite coleta automática em massa.");

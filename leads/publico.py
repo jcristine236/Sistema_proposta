@@ -181,6 +181,9 @@ def api_captura(request):
     if not (s["organizacao"] or s["nome"] or s["email"] or s["linkedin"] or s["linkedin_empresa"]):
         return _resposta_ext(request, {"erro": "Nada para salvar: preencha pelo menos o nome ou a empresa."}, 400)
     url = s.pop("url")
+    if "linkedin.com" in url.lower() and not re.search(r"linkedin\.com/(in|company)/", url, re.I):
+        return _resposta_ext(request, {"erro": "Esta página do LinkedIn não é um perfil. Abra o perfil da pessoa ou a "
+                                               "página da empresa e tente de novo."}, 400)
     origem = "LinkedIn (extensão)" if "linkedin.com" in url else "Página web (extensão)"
     if url:
         s["nota"] = " ".join(x for x in (s["nota"], f"Capturado de {url}") if x)
