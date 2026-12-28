@@ -439,3 +439,26 @@ def criar_lembrete(s: Sugestao, opcao: int, usuario) -> str:
     s.tarefa_id = t.id
     marcar_usada(s, opcao, Situacao.AGENDADA)
     return t.id
+
+
+def playbook_de_partida(empresa) -> list:
+    """Os itens de fábrica da empresa (seed/playbook.py), se houver."""
+    from seed.playbook import PLAYBOOK
+    return PLAYBOOK.get(empresa.slug, [])
+
+
+@transaction.atomic
+def carregar_partida(empresa, usuario=None) -> int:
+    """Acrescenta os itens de partida que faltam (pelo tipo e título). Nunca altera nem reativa os existentes."""
+    existentes = {(t, ti.strip().lower()) for t, ti in Material.objects.filter(empresa=empresa).values_list("tipo", "titulo")}
+    numero = proximo_numero(empresa)
+    novos = 0
+    for tipo, titulo, quando, etapa, conteudo in playbook_de_partida(empresa):
+        if (tipo, titulo.strip().lower()) in existentes:
+            continue
+        Material.objects.create(empresa=empresa, numero=numero, tipo=tipo, titulo=titulo, quando=quando, etapa=etapa,
+                                conteudo=conteudo, criado_por=usuario)
+        existentes.add((tipo, titulo.strip().lower()))
+        numero += 1
+        novos += 1
+    return novos

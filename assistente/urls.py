@@ -8,6 +8,7 @@ urlpatterns = [
     path("admin/assistente/config", views.configurar),
     path("admin/assistente/playbook", views.playbook),
     path("admin/assistente/playbook/novo", views.material),
+    path("admin/assistente/playbook/partida", views.partida),
     path("admin/assistente/playbook/<int:numero>", views.material),
     path("admin/assistente/<str:sid>", views.acao),
 ]

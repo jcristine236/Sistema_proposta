@@ -191,7 +191,18 @@ def playbook(request):
         "total": Material.objects.filter(empresa=empresa).count(), "res": res, "faltas": list(dict.fromkeys(faltas)),
         "pode_editar": pode_agir(request, "assistente", "configurar"), "cfg": servicos.config(empresa),
         "ok": request.session.pop("ia_ok", ""),
+        "partida": len(servicos.playbook_de_partida(empresa)),
     })
+
+
+@exige_sessao("assistente", "configurar")
+def partida(request):
+    if request.method != "POST":
+        return redirect("/admin/assistente/playbook")
+    n = servicos.carregar_partida(request.empresa, request.usuario)
+    request.session["ia_ok"] = (f"{n} material(is) de partida incluído(s). Revise e ajuste com o jeito do seu time."
+                                if n else "O playbook já tem todos os materiais de partida.")
+    return redirect("/admin/assistente/playbook")
 
 
 @exige_sessao("assistente", "configurar")

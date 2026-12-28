@@ -3,7 +3,10 @@
 {% block conteudo %}
 <div class="topo"><div><h1>Playbook comercial</h1>
   <p>O material aprovado do time: é daqui que a IA tira argumentos, respostas a objeções, provas e condições, e cada sugestão mostra em qual item se baseou.{% if cfg.modo_estrito %} <b>Modo estrito ligado:</b> a IA só usa o que está aqui.{% endif %}</p></div>
-  {% if pode_editar %}<a class="btn" href="/admin/assistente/playbook/novo">Novo material</a>{% endif %}</div>
+  {% if pode_editar %}<div class="pb-acoes">
+    {% if partida %}<form method="post" action="/admin/assistente/playbook/partida">{% csrf_token %}
+      <button class="btn claro" title="Pitch, objeções, provas, condições e regras tirados dos modelos de proposta da empresa. Só acrescenta o que falta.">Carregar material de partida</button></form>{% endif %}
+    <a class="btn" href="/admin/assistente/playbook/novo">Novo material</a></div>{% endif %}</div>
 {% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
 
 <div class="pb-resumo">

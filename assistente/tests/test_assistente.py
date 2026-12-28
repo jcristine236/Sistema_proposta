@@ -11,7 +11,7 @@ from django.utils import timezone
 
 from agenda.models import Tarefa
 from assistente import ia, servicos
-from assistente.models import ConfigIA, Material, Situacao, Sugestao, UsoIA
+from assistente.models import ConfigIA, Material, Situacao, Sugestao, TipoMaterial, UsoIA
 from assistente.tarefas import varrer
 from contatos.models import Contato, Pessoa
 from conversas import correio
@@ -370,6 +370,41 @@ class PlaybookTest(AssistenteBase):
         self.assertContains(self.client.get("/admin/assistente/playbook"), "Vou pensar (novo)")
         self.assertNotEqual(self.client.get("/admin/assistente/playbook/novo").status_code, 200)
         self.assertEqual(Material.objects.count(), 1)
+
+    def test_material_de_partida(self):
+        from comercial.servicos import FUNIS_PADRAO
+        from seed.playbook import PLAYBOOK
+        etapas = {e[0] for lista in FUNIS_PADRAO.values() for e in lista}
+        for slug, itens in PLAYBOOK.items():
+            titulos = [(t, ti) for t, ti, *_ in itens]
+            self.assertEqual(len(titulos), len(set(titulos)), slug)
+            for tipo, titulo, quando, etapa, conteudo in itens:
+                self.assertIn(tipo, dict(TipoMaterial.choices))
+                self.assertTrue(titulo and conteudo and len(titulo) <= 120 and len(quando) <= 300)
+                self.assertTrue(not etapa or etapa in etapas, etapa)
+            self.assertIn("regra", {t for t, *_ in itens}, slug)
+        self.materiais()
+        Material.objects.filter(numero=2).update(conteudo="Regra editada pelo time.")  # "Desconto" já existe
+        self.login()
+        self.assertContains(self.client.get("/admin/assistente/playbook"), "Carregar material de partida")
+        self.client.post("/admin/assistente/playbook/partida")
+        total = len(PLAYBOOK["caddi"])
+        self.assertEqual(Material.objects.filter(empresa=self.caddi).count(), 3 + total - 1)
+        self.assertEqual(Material.objects.get(empresa=self.caddi, numero=2).conteudo, "Regra editada pelo time.")
+        self.assertEqual(Material.objects.get(empresa=self.caddi, titulo="Quem é a CADDI").numero, 4)
+        self.assertEqual(servicos.carregar_partida(self.caddi), 0)  # não duplica
+        r = self.client.get("/admin/assistente/playbook")
+        self.assertContains(r, "Servidor em nuvem")
+        pb, numeros = servicos.texto_playbook(self.caddi, "Proposta enviada")
+        self.assertIn("Depois de enviar a proposta", pb)
+        self.assertLess(len(pb), servicos.LIMITE_PLAYBOOK)
+        v = self.vendedor()
+        self.client.logout()
+        self.login(email=v.email)
+        self.assertNotContains(self.client.get("/admin/assistente/playbook"), "Carregar material de partida")
+        Material.objects.filter(empresa=self.caddi, titulo="Quem é a CADDI").delete()
+        self.client.post("/admin/assistente/playbook/partida")
+        self.assertFalse(Material.objects.filter(empresa=self.caddi, titulo="Quem é a CADDI").exists())
 
     def test_mede_envio_e_resposta(self):
         self.materiais()

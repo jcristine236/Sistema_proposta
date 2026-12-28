@@ -131,3 +131,10 @@ Cuidados:
   use `IA_MODELO=claude-opus-5-5`.
 - A chamada pede ao servidor da Anthropic para tentar outro modelo se o primeiro recusar (fallback automático).
 - A IA nunca envia nada: o vendedor revisa o texto e envia pela tela de sempre.
+
+**Playbook de partida.** CADDI, KOLP e FASE já têm um playbook inicial tirado dos próprios modelos de proposta
+(pitch de cada produto, objeções do FAQ, provas, condições, roteiros e regras, incluindo o limite de desconto de 15%).
+Para carregar: botão **Carregar material de partida** em Comercial → Playbook comercial, ou
+`python manage.py semear_playbook` (todas) / `python manage.py semear_playbook caddi`. Só acrescenta o que falta pelo
+título: não altera itens editados e, se o time excluir um item, ele só volta se alguém carregar a partida de novo.
+O texto de fábrica fica em `seed/playbook.py`.
