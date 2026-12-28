@@ -3,6 +3,7 @@
 import calendar
 from datetime import date, datetime, time, timedelta
 
+from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -28,6 +29,7 @@ def _post(request, pid) -> Post:
 @exige_sessao("redes")
 def calendario(request):
     hoje = timezone.localdate()
+    opcoes = redes.destinos_possiveis(request.empresa)
     try:
         ano, mes = (int(x) for x in (request.GET.get("mes") or f"{hoje.year}-{hoje.month}").split("-"))
         inicio = date(ano, mes, 1)
@@ -52,7 +54,9 @@ def calendario(request):
         "grade": grade, "titulo": f"{MESES[inicio.month - 1]} de {inicio.year}",
         "anterior": f"{anterior.year}-{anterior.month}", "proximo": f"{proximo.year}-{proximo.month}",
         "rascunhos": rascunhos, "pode_criar": pode_agir(request, "redes", "criar"),
-        "sem_contas": not redes.destinos_possiveis(request.empresa),
+        "sem_contas": not opcoes,
+        "redes_legenda": list(dict.fromkeys((o["rede"], o["rede_nome"]) for o in opcoes)) or
+        [("facebook", "Facebook"), ("instagram", "Instagram")],
         "semana": ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
     })
 
@@ -98,13 +102,14 @@ def editor(request, pid=None):
             escolhidos = set(request.POST.getlist("destino"))
             validos = {o["valor"]: o for o in opcoes}
             for d in post.destinos.exclude(situacao="publicado"):
-                if f"{d.conta_id}:{d.rede}" not in escolhidos:
+                if d.chave not in escolhidos:
                     d.delete()
-            ja = {f"{d.conta_id}:{d.rede}" for d in post.destinos.all()}
+            ja = {d.chave for d in post.destinos.all()}
             for v in escolhidos - ja:
                 if v in validos:
                     o = validos[v]
-                    PostDestino.objects.create(post=post, conta=o["conta"], rede=o["rede"], nome=o["nome"])
+                    PostDestino.objects.create(post=post, conta=o.get("conta"), conta_rede=o.get("conta_rede"),
+                                               rede=o["rede"], nome=o["nome"])
             if acao in ("agendar", "publicar"):
                 avisos = redes.problemas(post)
                 if avisos:
@@ -119,7 +124,7 @@ def editor(request, pid=None):
             erro = str(e)
             if post is not None and post.pk:
                 post = _post(request, post.pk)
-    escolhidos = {f"{d.conta_id}:{d.rede}" for d in post.destinos.all()} if post else (
+    escolhidos = {d.chave for d in post.destinos.all()} if post else (
         {opcoes[0]["valor"]} | ({opcoes[1]["valor"]} if len(opcoes) > 1 and opcoes[1]["rede"] == "instagram" else set())
         if opcoes else set())
     local = timezone.localtime(post.agendado_para) if post and post.agendado_para else None
@@ -178,8 +183,8 @@ def acao(request, pid):
             if caminho.exists():
                 arquivos.append({"nome": m.nome, "mime": m.mime, "conteudo": caminho.read_bytes()})
         redes.guardar_midias(novo, arquivos)
-        for d in post.destinos.filter(conta__isnull=False):
-            PostDestino.objects.create(post=novo, conta=d.conta, rede=d.rede, nome=d.nome)
+        for d in post.destinos.filter(Q(conta__isnull=False) | Q(conta_rede__isnull=False)):
+            PostDestino.objects.create(post=novo, conta=d.conta, conta_rede=d.conta_rede, rede=d.rede, nome=d.nome)
         request.session["redes_ok"] = "Cópia criada como rascunho. Escolha a nova data."
         return redirect(f"/admin/marketing/redes/{novo.id}")
     elif a == "excluir" and pode_agir(request, "redes", "excluir") and post.situacao != SituacaoPost.PUBLICANDO:

@@ -1,0 +1,11 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}"><link rel="stylesheet" href="{% static 'css/redes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/conversas/redes" class="muted">← Redes sociais</a>
+  <h1><span class="rede-ponto {{ prov.chave }}"></span> {{ prov.nome }}</h1>
+  <p>Escolha o que o CRM vai usar ({{ prov.rotulo_conta }}s que esse login administra).</p></div></div>
+<form method="post" class="card">{% csrf_token %}
+  <div class="dest-opcoes">{% for o in opcoes %}<label><input type="checkbox" name="conta" value="{{ o.externo_id }}"{% if not o.ligada %} checked{% endif %}> <b>{{ o.nome }}</b>{% if o.usuario %} <span class="muted">{% if prov.chave == "google" %}· {{ o.usuario }}{% else %}@{{ o.usuario }}{% endif %}</span>{% endif %}{% if o.ligada %} <span class="selo ok">já ligada</span>{% endif %}</label>{% endfor %}</div>
+  <div style="margin-top:14px"><button class="btn destaque">Ligar as marcadas</button></div>
+</form>
+{% endblock %}

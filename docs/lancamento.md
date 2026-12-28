@@ -81,3 +81,27 @@ comentário, até 7 dias depois.
 
 Os webhooks (WhatsApp, Facebook e Instagram) chegam pelo domínio público (o mesmo das propostas ou `PUBLIC_BASE_URL`). O painel
 pode continuar restrito, mas `/api/conversas/` precisa ser acessível pela internet.
+
+## Outras redes sociais (Configurações → Redes sociais)
+
+O cliente só clica em "Conectar com o ...". Para isso, a plataforma cria **um app em cada rede** (uma vez, não
+por cliente) e coloca as chaves no `.env`. Rede sem chave aparece como "em breve" para os clientes. **Nenhuma
+precisa de servidor extra**: o trabalhador da fila publica e busca os comentários a cada 15 minutos.
+
+Em todas, cadastre como endereço de retorno (redirect URI):
+`https://<domínio do painel>/admin/conversas/redes/<rede>/retorno` (`linkedin`, `youtube`, `google`, `tiktok`,
+`threads`, `x`, `pinterest`). As imagens e vídeos são buscados em `https://<domínio público>/api/marketing/midia/...`.
+
+| Rede | O que faz no CRM | Onde criar o app | Variáveis | Aprovação da rede |
+|---|---|---|---|---|
+| LinkedIn | posts na página da empresa, comentários (responder, excluir) | linkedin.com/developers, produto **Community Management API** | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | sim: o LinkedIn analisa o pedido do produto (semanas) |
+| YouTube | enviar vídeos, comentários (responder, ocultar, excluir) | Google Cloud Console: ativar **YouTube Data API v3**, tela de consentimento e cliente OAuth "Aplicativo da Web" | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | sim: verificação do app pelo Google (escopos sensíveis); a cota diária do YouTube permite ~6 vídeos/dia por projeto até pedir aumento |
+| Google (Perfil da Empresa) | novidades no perfil do Google/Maps, avaliações com estrelas (responder) | mesmo projeto do Google: ativar as APIs **My Business** (Account Management, Business Information e a v4) | as mesmas do Google | sim: pedir acesso à Business Profile API pelo formulário do Google |
+| TikTok | vídeos e carrosséis de fotos | developers.tiktok.com: produto **Content Posting API** (Direct Post); verificar o domínio público para as fotos | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | sim: até a auditoria, os posts saem **privados** |
+| Threads | posts, respostas (responder, ocultar) | no mesmo app da Meta, adicionar o caso de uso **Threads API** | `THREADS_APP_ID`, `THREADS_APP_SECRET` | sim: revisão da Meta para as permissões `threads_*` |
+| X (Twitter) | posts com texto e até 4 imagens | developer.x.com: app com OAuth 2.0 (tipo "Web App") | `X_CLIENT_ID`, `X_CLIENT_SECRET` | a API do X é **paga** conforme o uso; ler respostas custa caro, por isso os comentários ficam no app do X |
+| Pinterest | pins (imagem ou carrossel) nas pastas escolhidas | developers.pinterest.com | `PINTEREST_APP_ID`, `PINTEREST_APP_SECRET` | sim: começa com acesso de teste; pedir o acesso padrão |
+| Telegram | bot com mensagens na Caixa de entrada, posts no canal | nada a criar: cada cliente cria o bot dele no @BotFather e cola o token | — | não |
+
+O que as APIs não permitem (e por isso não está no CRM): mensagens privadas no LinkedIn, YouTube, TikTok, X e
+Pinterest; comentários no TikTok, no X e no Pinterest; grupos do Facebook.

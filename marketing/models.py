@@ -392,14 +392,26 @@ class PostDestino(models.Model):
     id = _id()
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="destinos")
     conta = models.ForeignKey("conversas.ContaSocial", null=True, on_delete=models.SET_NULL, related_name="+")
-    rede = models.CharField(max_length=10)  # facebook | instagram
+    conta_rede = models.ForeignKey("conversas.ContaRede", null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    rede = models.CharField(max_length=10)  # facebook | instagram | linkedin | youtube | ...
     nome = models.CharField(max_length=200, blank=True, default="")  # página ou @ (fica se a conta sair)
     situacao = models.CharField(max_length=12, blank=True, default="")  # "", processando, publicado, falhou
     etapa = models.JSONField(default=dict, blank=True)  # contêiner do Instagram em processamento
-    publicado_id = models.CharField(max_length=80, blank=True, default="")
+    publicado_id = models.CharField(max_length=300, blank=True, default="")
     link = models.CharField(max_length=300, blank=True, default="")
     erro = models.CharField(max_length=300, blank=True, default="")
     publicado_em = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["rede", "nome"]
+
+    @property
+    def rede_nome(self) -> str:
+        from conversas.models import NOMES_REDES
+
+        return NOMES_REDES.get(self.rede, self.rede)
+
+    @property
+    def chave(self) -> str:
+        return f"r{self.conta_rede_id}" if self.conta_rede_id else f"{self.conta_id}:{self.rede}"

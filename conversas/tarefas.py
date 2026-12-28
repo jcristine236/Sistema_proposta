@@ -139,3 +139,57 @@ def importar_comentarios(trabalho, conta_id):
         ContaSocial.objects.filter(pk=conta.pk).update(erro=f"Comentários: {e}"[:300])
         return {"erro": str(e)[:200]}
     return {"trazidos": n}
+
+
+@periodica("conversas.comentarios_redes", a_cada=timedelta(minutes=15), modulo="conversas")
+def comentarios_redes(trabalho):
+    """Agenda a busca de comentários de cada conta (LinkedIn, YouTube, Google, Threads...)."""
+    from conversas import provedores
+    from conversas.models import ContaRede
+
+    redes = [k for k, p in provedores.todos().items() if "comentarios" in p.recursos]
+    n = 0
+    for c in ContaRede.objects.filter(rede__in=redes, comentarios=True).select_related("empresa"):
+        enfileirar("conversas.comentarios_conta", empresa=c.empresa, chave=f"comentrede:{c.id}", conta_id=c.id)
+        n += 1
+    return {"contas": n}
+
+
+@tarefa("conversas.comentarios_conta", modulo="conversas", max_tentativas=3)
+def comentarios_conta(trabalho, conta_id):
+    from django.utils import timezone
+
+    from conversas.comentarios import buscar_da_rede
+    from conversas.models import ContaRede
+    from conversas.provedores import ErroRede, explicar
+
+    conta = ContaRede.objects.select_related("empresa").filter(pk=conta_id).first()
+    if conta is None:
+        return {"trazidos": 0}
+    try:
+        n = buscar_da_rede(conta)
+    except ErroRede as e:
+        if e.temporario:
+            raise
+        ContaRede.objects.filter(pk=conta.pk).update(erro=f"Comentários: {explicar(conta, e)}"[:300])
+        return {"erro": str(e)[:200]}
+    ContaRede.objects.filter(pk=conta.pk).update(ultimo_evento_em=timezone.now(), erro="")
+    return {"trazidos": n}
+
+
+@tarefa("conversas.baixar_midia_telegram", modulo="conversas", max_tentativas=4)
+def baixar_midia_telegram(trabalho, mensagem_id, conta_id, arquivos):
+    from conversas.models import ContaRede, Mensagem
+    from conversas.provedores import ErroRede, telegram
+
+    m = Mensagem.objects.filter(pk=mensagem_id).first()
+    conta = ContaRede.objects.select_related("empresa").filter(pk=conta_id).first()
+    if m is None or conta is None:
+        return {"ok": False}
+    try:
+        return {"baixados": telegram.baixar(conta, m, arquivos)}
+    except ErroRede as e:
+        if e.temporario:
+            raise
+        Mensagem.objects.filter(pk=m.pk).update(anexos_obs=f"Não deu para trazer o arquivo: {e}"[:200])
+        return {"erro": str(e)[:200]}

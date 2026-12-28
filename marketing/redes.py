@@ -1,6 +1,6 @@
 """Posts agendados no Facebook (página) e no Instagram (perfil profissional ligado à página).
 
-Usa as páginas ligadas em Configurações → Facebook e Instagram (conversas.ContaSocial, token no cofre).
+Usa as páginas ligadas em Configurações → Redes sociais (conversas.ContaSocial, token no cofre).
 A fila publica na hora marcada. O Instagram processa mídia de forma assíncrona: o CRM cria o contêiner,
 volta a conferir a cada 30 segundos e publica quando fica pronto.
 
@@ -129,11 +129,25 @@ def midia_do_link(assinado: str) -> PostMidia | None:
 # ------------------------------------------------------------------ conferências antes de agendar
 
 def destinos_possiveis(empresa) -> list[dict]:
+    from conversas import provedores
+    from conversas.models import NOMES_REDES, ContaRede
+
     saida = []
     for c in ContaSocial.objects.filter(empresa=empresa):
-        saida.append({"valor": f"{c.id}:facebook", "rede": "facebook", "nome": c.page_nome or c.page_id, "conta": c})
+        saida.append({"valor": f"{c.id}:facebook", "rede": "facebook", "nome": c.page_nome or c.page_id, "conta": c,
+                      "rede_nome": "Facebook"})
         if c.ig_id:
-            saida.append({"valor": f"{c.id}:instagram", "rede": "instagram", "nome": f"@{c.ig_usuario}", "conta": c})
+            saida.append({"valor": f"{c.id}:instagram", "rede": "instagram", "nome": f"@{c.ig_usuario}", "conta": c,
+                          "rede_nome": "Instagram"})
+    for c in ContaRede.objects.filter(empresa=empresa, publicar=True):
+        prov = provedores.de(c.rede)
+        if prov is None or "publicar" not in prov.recursos:
+            continue
+        if c.rede == "telegram" and not c.extra.get("canal_id"):
+            continue
+        nome = c.extra.get("canal_nome") if c.rede == "telegram" else c.nome
+        saida.append({"valor": f"r{c.id}", "rede": c.rede, "nome": nome or c.nome, "conta_rede": c,
+                      "rede_nome": NOMES_REDES.get(c.rede, c.rede)})
     return saida
 
 
@@ -158,6 +172,16 @@ def problemas(post: Post) -> list[str]:
             erros.append(f"O Instagram aceita até {HASHTAGS_IG} hashtags.")
     if "facebook" in redes and videos and len(midias) > 1:
         erros.append("No Facebook, vídeo vai sozinho: tire as imagens ou faça um post só com o vídeo.")
+    from conversas import provedores
+
+    vistos = set()
+    for d in post.destinos.all():
+        prov = provedores.de(d.rede) if d.conta_rede_id or d.rede not in ("facebook", "instagram") else None
+        if prov is None or d.rede in vistos:
+            continue
+        vistos.add(d.rede)
+        for e in prov.limites(post.texto, midias):
+            erros.append(f"{d.rede_nome}: {e}.")
     return erros
 
 
@@ -193,15 +217,18 @@ def publicar(post: Post) -> str:
     Post.objects.filter(pk=post.pk).update(situacao=SituacaoPost.PUBLICANDO)
     midias = list(post.midias.all())
     esperar = False
-    for d in post.destinos.select_related("conta").all():
+    for d in post.destinos.select_related("conta", "conta_rede").all():
         if d.situacao in ("publicado", "falhou"):
+            continue
+        if d.rede not in ("facebook", "instagram"):
+            esperar = _outra_rede(post, d, midias) or esperar
             continue
         if d.conta is None:
             _falhou(d, "A página foi desligada do CRM.")
             continue
         tk = (cofre.ler(post.empresa, d.conta.cofre) or {}).get("token", "")
         if not tk:
-            _falhou(d, "Página sem acesso: conecte de novo em Configurações → Facebook e Instagram.")
+            _falhou(d, "Página sem acesso: conecte de novo em Configurações → Redes sociais.")
             continue
         try:
             if d.rede == "facebook":
@@ -223,11 +250,44 @@ def publicar(post: Post) -> str:
     return "fim"
 
 
+def _outra_rede(post, d, midias) -> bool:
+    """Publica num destino fora da Meta. Devolve True se a rede ainda está processando."""
+    from conversas import provedores
+
+    conta = d.conta_rede
+    if conta is None:
+        _falhou(d, "A conta foi desligada do CRM.")
+        return False
+    prov = provedores.de(d.rede)
+    try:
+        ctx = provedores.Contexto(conta=conta, token=provedores.token(conta), texto=post.texto, midias=midias,
+                                  etapa=d.etapa or {}, link_midia=lambda m: link_midia(post.empresa, m),
+                                  ler=lambda m: (pasta() / m.arquivo).read_bytes())
+        r = prov.publicar(ctx)
+    except provedores.ErroRede as e:
+        tentativas = (d.etapa or {}).get("tentativas_erro", 0)
+        if e.temporario and tentativas < 3:
+            d.etapa = {**(d.etapa or {}), "tentativas_erro": tentativas + 1}
+            d.save(update_fields=["etapa"])
+            return True
+        _falhou(d, provedores.explicar(conta, e))
+        return False
+    except ErroPost as e:
+        _falhou(d, str(e))
+        return False
+    if "esperar" in r:
+        d.situacao, d.etapa = "processando", r["esperar"]
+        d.save(update_fields=["situacao", "etapa"])
+        return True
+    _ok(d, str(r.get("id") or ""), r.get("link") or "")
+    return False
+
+
 def _explicar(e: meta.ErroMeta) -> str:
     texto = str(e)
     if e.codigo in (10, 200) or "permission" in texto.lower():
         return ("A Meta recusou por falta de permissão para publicar. Conecte a página de novo em "
-                "Configurações → Facebook e Instagram e aceite as permissões de publicação.")
+                "Configurações → Redes sociais e aceite as permissões de publicação.")
     if e.codigo == 9 or "limit" in texto.lower():
         return "Limite de publicações da Meta atingido (o Instagram aceita até 50 por dia)."
     return texto
@@ -239,7 +299,7 @@ def _falhou(d: PostDestino, erro: str) -> None:
 
 
 def _ok(d: PostDestino, publicado_id: str, link: str) -> None:
-    d.situacao, d.publicado_id, d.link, d.erro = "publicado", publicado_id[:80], link[:300], ""
+    d.situacao, d.publicado_id, d.link, d.erro = "publicado", publicado_id[:300], link[:300], ""
     d.publicado_em, d.etapa = timezone.now(), {}
     d.save(update_fields=["situacao", "publicado_id", "link", "erro", "publicado_em", "etapa"])
 

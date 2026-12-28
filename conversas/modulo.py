@@ -28,7 +28,7 @@ MODULO = Modulo(
                  departamento="conversas", ordem=3),
         ItemMenu("/admin/conversas/whatsapp/config", "WhatsApp da empresa", ICONE_WA, "conversas", acao="gerenciar",
                  departamento="config", secao="Integrações", ordem=96),
-        ItemMenu("/admin/conversas/redes", "Facebook e Instagram", ICONE_REDES, "conversas", acao="gerenciar",
+        ItemMenu("/admin/conversas/redes", "Redes sociais", ICONE_REDES, "conversas", acao="gerenciar",
                  departamento="config", secao="Integrações", ordem=97),
     ],
     perfis={

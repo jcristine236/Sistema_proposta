@@ -1,9 +1,9 @@
 {% extends "painel/app.html" %}{% load static %}
 {% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/redes.css' %}">{% endblock %}
 {% block conteudo %}
-<div class="topo"><div><h1>Calendário de posts</h1><p>Posts agendados no Facebook e no Instagram da empresa. Clique num dia para agendar nele.</p></div>
+<div class="topo"><div><h1>Calendário de posts</h1><p>Posts agendados nas redes sociais da empresa. Clique num dia para agendar nele.</p></div>
   {% if pode_criar %}<div class="acoes-linha"><a class="btn destaque" href="/admin/marketing/redes/novo">Novo post</a></div>{% endif %}</div>
-{% if sem_contas %}<div class="alerta">Nenhuma página ligada ainda. Ligue o Facebook e o Instagram da empresa em <a href="/admin/conversas/redes">Configurações → Facebook e Instagram</a>.</div>{% endif %}
+{% if sem_contas %}<div class="alerta">Nenhuma rede ligada ainda. Ligue as redes da empresa em <a href="/admin/conversas/redes">Configurações → Redes sociais</a>.</div>{% endif %}
 <div class="card">
   <div class="cal-topo"><a class="btn claro pequeno" href="?mes={{ anterior }}" aria-label="Mês anterior">←</a><h2>{{ titulo|capfirst }}</h2><a class="btn claro pequeno" href="?mes={{ proximo }}" aria-label="Próximo mês">→</a></div>
   <div class="cal">
@@ -16,7 +16,7 @@
         <span class="txt">{{ p.texto|default:"(só imagem)"|truncatechars:40 }}</span></a>{% endfor %}
     </div>{% endfor %}{% endfor %}
   </div>
-  <div class="cal-legenda"><span><i class="rede-ponto facebook"></i> Facebook</span><span><i class="rede-ponto instagram"></i> Instagram</span><span class="cal-post agendado">agendado</span><span class="cal-post publicado">publicado</span><span class="cal-post falhou">falhou</span><span class="cal-post rascunho">rascunho</span></div>
+  <div class="cal-legenda">{% for r, n in redes_legenda %}<span><i class="rede-ponto {{ r }}"></i> {{ n }}</span>{% endfor %}<span class="cal-post agendado">agendado</span><span class="cal-post publicado">publicado</span><span class="cal-post falhou">falhou</span><span class="cal-post rascunho">rascunho</span></div>
 </div>
 {% if rascunhos %}<div class="card"><h2>Rascunhos sem data</h2>
   {% for p in rascunhos %}<a class="rasc" href="/admin/marketing/redes/{{ p.id }}">{{ p.texto|default:"(sem texto)"|truncatechars:90 }} <span class="muted">· {{ p.criado_em|data_hora_br }}</span></a>{% endfor %}</div>{% endif %}

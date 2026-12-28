@@ -1,7 +1,7 @@
 {% extends "painel/app.html" %}{% load static %}
 {% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
 {% block conteudo %}
-<div class="topo"><div><a href="/admin/conversas/redes" class="muted">← Facebook e Instagram</a><h1>Escolha as páginas</h1>
+<div class="topo"><div><a href="/admin/conversas/redes" class="muted">← Redes sociais</a><h1>Escolha as páginas</h1>
   <p>Marque as páginas que a equipe vai atender pelo CRM. O Instagram ligado a cada página vem junto.</p></div></div>
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
 <form method="post" class="card" style="max-width:720px">{% csrf_token %}

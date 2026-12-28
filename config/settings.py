@@ -83,6 +83,22 @@ META_GRAPH_VERSION = env("META_GRAPH_VERSION", default="v23.0")
 # (opcional: sem ela, o login pede as permissões pela lista de escopos)
 META_SOCIAL_CONFIG_ID = env("META_SOCIAL_CONFIG_ID", default="")
 
+# Outras redes (Conversas → Redes sociais e Marketing → Calendário de posts). Cada uma é um app da plataforma:
+# o cliente só clica em "Conectar". Rede sem chave aparece como "ainda não ativada". Ver docs/lancamento.md.
+LINKEDIN_CLIENT_ID = env("LINKEDIN_CLIENT_ID", default="")
+LINKEDIN_CLIENT_SECRET = env("LINKEDIN_CLIENT_SECRET", default="")
+LINKEDIN_VERSAO = env("LINKEDIN_VERSAO", default="202506")
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID", default="")  # YouTube e Perfil da Empresa no Google
+GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET", default="")
+TIKTOK_CLIENT_KEY = env("TIKTOK_CLIENT_KEY", default="")
+TIKTOK_CLIENT_SECRET = env("TIKTOK_CLIENT_SECRET", default="")
+PINTEREST_APP_ID = env("PINTEREST_APP_ID", default="")
+PINTEREST_APP_SECRET = env("PINTEREST_APP_SECRET", default="")
+X_CLIENT_ID = env("X_CLIENT_ID", default="")
+X_CLIENT_SECRET = env("X_CLIENT_SECRET", default="")
+THREADS_APP_ID = env("THREADS_APP_ID", default="")
+THREADS_APP_SECRET = env("THREADS_APP_SECRET", default="")
+
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",

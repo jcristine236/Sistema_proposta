@@ -102,7 +102,7 @@ def canais(empresa, contato_id=None, pessoa_id=None):
     if contato is not None:
         filtro |= Q(contato=contato)
     if filtro:
-        for c in Conversa.objects.filter(filtro, empresa=empresa, canal__in=["messenger", "instagram"])[:10]:
+        for c in Conversa.objects.filter(filtro, empresa=empresa, canal__in=["messenger", "instagram", "telegram"])[:10]:
             saida.append({"canal": c.canal, "rotulo": c.get_canal_display(), "nome": c.nome, "destino": c.email or "",
                           "url": f"/admin/conversas?c={c.id}#fim"})
     return saida

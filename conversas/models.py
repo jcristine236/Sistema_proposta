@@ -16,6 +16,7 @@ class Canal(models.TextChoices):
     WHATSAPP = "whatsapp", "WhatsApp"
     MESSENGER = "messenger", "Facebook"
     INSTAGRAM = "instagram", "Instagram"
+    TELEGRAM = "telegram", "Telegram"
 
 
 class Conversa(models.Model):
@@ -169,14 +170,53 @@ class ContaSocial(models.Model):
         return f"meta.pagina.{self.page_id}"
 
 
+NOMES_REDES = {
+    "facebook": "Facebook", "instagram": "Instagram", "linkedin": "LinkedIn", "youtube": "YouTube",
+    "google": "Google", "tiktok": "TikTok", "pinterest": "Pinterest", "x": "X (Twitter)", "threads": "Threads",
+    "telegram": "Telegram",
+}
+
+
+class ContaRede(models.Model):
+    """Conta ligada de uma rede além da Meta: página do LinkedIn, canal do YouTube, perfil da empresa no Google,
+    perfil do TikTok, pasta do Pinterest, perfil do X, perfil do Threads ou bot do Telegram. O acesso fica no
+    cofre em `credencial` (várias contas do mesmo login dividem a mesma)."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    rede = models.CharField(max_length=12)
+    externo_id = models.CharField(max_length=200)
+    nome = models.CharField(max_length=200, blank=True, default="")
+    usuario = models.CharField(max_length=120, blank=True, default="")
+    credencial = models.CharField(max_length=40)
+    extra = models.JSONField(default=dict, blank=True)
+    publicar = models.BooleanField(default=True)
+    comentarios = models.BooleanField(default=True)
+    mensagens = models.BooleanField(default=True)
+    criar_leads = models.BooleanField(default=True)
+    token_webhook = models.CharField(max_length=64, unique=True)
+    conectado_em = models.DateTimeField(auto_now_add=True)
+    ultimo_evento_em = models.DateTimeField(null=True, blank=True)
+    erro = models.CharField(max_length=300, blank=True, default="")
+
+    class Meta:
+        ordering = ["rede", "nome"]
+        constraints = [models.UniqueConstraint(fields=["rede", "externo_id"], name="conta_rede_unica")]
+
+    @property
+    def rede_nome(self) -> str:
+        return NOMES_REDES.get(self.rede, self.rede)
+
+
 class PublicacaoRede(models.Model):
     """Publicação do Facebook ou do Instagram que recebeu comentários (texto e link para mostrar no CRM)."""
 
     id = _id()
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
     conta = models.ForeignKey(ContaSocial, null=True, on_delete=models.SET_NULL, related_name="publicacoes")
-    rede = models.CharField(max_length=10)  # facebook | instagram
-    externo_id = models.CharField(max_length=80)
+    conta_rede = models.ForeignKey(ContaRede, null=True, blank=True, on_delete=models.SET_NULL, related_name="publicacoes")
+    rede = models.CharField(max_length=10)
+    externo_id = models.CharField(max_length=300)
     texto = models.CharField(max_length=500, blank=True, default="")
     link = models.CharField(max_length=400, blank=True, default="")
     data = models.DateTimeField(null=True, blank=True)
@@ -185,17 +225,22 @@ class PublicacaoRede(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["empresa", "externo_id"], name="publicacao_unica")]
 
+    @property
+    def rede_nome(self) -> str:
+        return NOMES_REDES.get(self.rede, self.rede)
+
 
 class Comentario(models.Model):
     id = _id()
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
     publicacao = models.ForeignKey(PublicacaoRede, on_delete=models.CASCADE, related_name="comentarios")
     rede = models.CharField(max_length=10)
-    externo_id = models.CharField(max_length=80)
+    externo_id = models.CharField(max_length=300)
     pai = models.ForeignKey("self", null=True, blank=True, on_delete=models.CASCADE, related_name="respostas")
     autor_externo = models.CharField(max_length=80, blank=True, default="")
     autor_nome = models.CharField(max_length=200, blank=True, default="")
     texto = models.TextField(blank=True, default="")
+    nota = models.PositiveSmallIntegerField(null=True, blank=True)  # estrelas da avaliação no Google
     data = models.DateTimeField()
     nosso = models.BooleanField(default=False)  # escrito pela página/perfil da empresa
     autor = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -211,6 +256,10 @@ class Comentario(models.Model):
         ordering = ["data"]
         constraints = [models.UniqueConstraint(fields=["empresa", "externo_id"], name="comentario_unico")]
         indexes = [models.Index(fields=["empresa", "respondido", "resolvido"])]
+
+    @property
+    def estrelas(self) -> str:
+        return "★" * (self.nota or 0) + "☆" * (5 - (self.nota or 0)) if self.nota else ""
 
     @property
     def pendente(self) -> bool:

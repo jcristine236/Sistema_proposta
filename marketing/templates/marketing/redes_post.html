@@ -12,10 +12,10 @@
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
 
 {% if destinos and post.situacao != "rascunho" %}<div class="card"><h2>Onde vai</h2>
-  {% for d in destinos %}<div class="dest-linha"><span class="rede-ponto {{ d.rede }}"></span><b>{{ d.nome }}</b> <span class="muted">{% if d.rede == "facebook" %}Facebook{% else %}Instagram{% endif %}</span>
+  {% for d in destinos %}<div class="dest-linha"><span class="rede-ponto {{ d.rede }}"></span><b>{{ d.nome }}</b> <span class="muted">{{ d.rede_nome }}</span>
     {% if d.situacao == "publicado" %}<span class="selo ok">publicado {{ d.publicado_em|data_hora_br }}</span>{% if d.link %} <a href="{{ d.link }}" target="_blank" rel="noopener">ver publicação ↗</a>{% endif %}{% if d.comentarios %} · <a href="/admin/conversas/comentarios?ver=todos&pub={{ d.pub_id }}">{{ d.comentarios }} comentário{{ d.comentarios|pluralize }}</a>{% endif %}
     {% elif d.situacao == "falhou" %}<span class="selo erro">falhou</span> <span class="erro-txt">{{ d.erro }}</span>
-    {% elif d.situacao == "processando" %}<span class="selo info">a Meta está processando o vídeo</span>
+    {% elif d.situacao == "processando" %}<span class="selo info">a rede está processando a mídia</span>
     {% elif post.situacao == "agendado" %}<span class="selo info">agendado para {{ post.agendado_para|data_hora_br }}</span>{% endif %}</div>{% endfor %}
 </div>{% endif %}
 
@@ -23,15 +23,15 @@
   <form method="post" enctype="multipart/form-data" class="card" data-enviando="Salvando...">{% csrf_token %}
     {% if post and not post.editavel %}<fieldset disabled>{% endif %}
     <div class="campo"><label>Onde publicar</label>
-      {% if opcoes %}<div class="dest-opcoes">{% for o in opcoes %}<label><input type="checkbox" name="destino" value="{{ o.valor }}"{% if o.valor in escolhidos %} checked{% endif %}> <span class="rede-ponto {{ o.rede }}"></span> <b>{{ o.nome }}</b> <span class="muted">{% if o.rede == "facebook" %}Facebook{% else %}Instagram{% endif %}</span></label>{% endfor %}</div>
-      {% else %}<div class="alerta">Nenhuma página ligada. Ligue em <a href="/admin/conversas/redes">Configurações → Facebook e Instagram</a>.</div>{% endif %}</div>
+      {% if opcoes %}<div class="dest-opcoes">{% for o in opcoes %}<label><input type="checkbox" name="destino" value="{{ o.valor }}"{% if o.valor in escolhidos %} checked{% endif %}> <span class="rede-ponto {{ o.rede }}"></span> <b>{{ o.nome }}</b> <span class="muted">{{ o.rede_nome }}</span></label>{% endfor %}</div>
+      {% else %}<div class="alerta">Nenhuma rede ligada. Ligue em <a href="/admin/conversas/redes">Configurações → Redes sociais</a>.</div>{% endif %}</div>
     <div class="campo"><label>Texto <span class="muted js-conta" style="font-weight:normal"></span></label>
       <textarea name="texto" rows="9" maxlength="5000" class="js-texto" placeholder="Escreva a legenda. Hashtags e emojis funcionam normalmente.">{{ texto }}</textarea></div>
     <div class="campo"><label>Imagens ou vídeo</label>
       {% if midias %}<div class="midias">{% for m in midias %}<label class="midia">{% if m.video %}<video src="/admin/marketing/redes/midia/{{ m.id }}" muted></video>{% else %}<img src="/admin/marketing/redes/midia/{{ m.id }}" alt="{{ m.nome }}">{% endif %}
         {% if post.editavel %}<span><input type="checkbox" name="remover_midia" value="{{ m.id }}"> remover</span>{% endif %}</label>{% endfor %}</div>{% endif %}
       <input type="file" name="midias" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" class="js-arquivos">
-      <p class="muted" style="font-size:12.5px;margin:4px 0 0">Até 10 imagens (8 MB cada; PNG e WEBP viram JPG, que é o que o Instagram aceita) ou um vídeo MP4 de até 100 MB. Várias imagens viram carrossel no Instagram e álbum no Facebook.</p></div>
+      <p class="muted" style="font-size:12.5px;margin:4px 0 0">Até 10 imagens (8 MB cada; PNG e WEBP viram JPG, que é o que o Instagram aceita) ou um vídeo MP4 de até 100 MB. Várias imagens viram carrossel no Instagram, no Threads e no TikTok e álbum no Facebook. Cada rede tem seus limites: o CRM avisa antes de agendar.</p></div>
     <div class="campo-linha"><div class="campo"><label>Data</label><input type="date" name="data" value="{{ data }}"></div><div class="campo"><label>Hora</label><input type="time" name="hora" value="{{ hora }}"></div></div>
     {% if problemas %}<div class="alerta">Antes de agendar: {% for p in problemas %}{{ p }} {% endfor %}</div>{% endif %}
     {% if pode_editar %}<div class="acoes-linha" style="justify-content:flex-end;margin-top:8px">

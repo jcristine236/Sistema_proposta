@@ -113,6 +113,17 @@ def responder(request, cid):
             request.session["conversas_erro"] = str(e)
             request.session["conversas_rascunho"] = request.POST.get("texto", "")[:4000]
         return redirect(destino)
+    if c.canal == "telegram":
+        from conversas import social
+        from conversas.provedores import telegram
+
+        try:
+            telegram.enviar(request, c, request.POST.get("texto", ""),
+                            correio.ler_uploads(request.FILES.getlist("anexos"), whatsapp=True))
+        except (social.ErroEnvio, correio.ErroEnvio) as e:
+            request.session["conversas_erro"] = str(e)
+            request.session["conversas_rascunho"] = request.POST.get("texto", "")[:2000]
+        return redirect(destino)
     if c.canal in ("messenger", "instagram"):
         from conversas import social
 
@@ -163,7 +174,7 @@ def acao(request, cid):
     elif a == "criar_lead" and pode_agir(request, "conversas", "responder") and c.pessoa_id is None:
         from conversas import social
 
-        if c.canal in social.SOCIAIS:
+        if c.canal in social.SOCIAIS or c.canal == "telegram":
             c.contato, c.pessoa = social.novo_lead(request.empresa, c.canal, c.nome if c.nome not in (
                 "Facebook", "Instagram") else "", c.email.lstrip("@"))
             c.save(update_fields=["pessoa", "contato"])
@@ -343,6 +354,8 @@ def whatsapp(request):
 
 
 def _prazo_social(c):
+    if c is not None and c.canal == "telegram":
+        return "livre"  # o Telegram não limita a resposta do bot
     if c is None or c.canal not in ("messenger", "instagram"):
         return ""
     from conversas import social

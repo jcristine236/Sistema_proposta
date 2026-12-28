@@ -1,12 +1,13 @@
 {% extends "painel/app.html" %}{% load static %}
-{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}"><link rel="stylesheet" href="{% static 'css/redes.css' %}">{% endblock %}
 {% block conteudo %}
-<div class="topo"><div><h1>Facebook e Instagram</h1>
-  <p>Liga a página da empresa no Facebook e o Instagram profissional dela: as mensagens do Messenger e do Direct caem na Caixa de entrada, e a equipe responde pelo CRM.</p></div></div>
+<div class="topo"><div><h1>Redes sociais</h1>
+  <p>Ligue as redes da empresa uma vez: as mensagens caem na Caixa de entrada, os comentários em Conversas → Comentários e os posts agendados no Marketing saem por elas.</p></div></div>
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
 
 <div class="card">
-  <h2>Páginas ligadas</h2>
+  <h2><span class="rede-ponto facebook"></span> <span class="rede-ponto instagram"></span> Facebook e Instagram</h2>
+  <p class="muted" style="margin-top:-6px">Mensagens do Messenger e do Direct, comentários e posts.</p>
   {% for c in contas %}<div class="rede-conta">
     <div><b>{{ c.page_nome|default:c.page_id }}</b> <span class="selo canal-messenger">Facebook</span>
       {% if c.ig_id %}· <b>@{{ c.ig_usuario }}</b> <span class="selo canal-instagram">Instagram</span>{% else %}<span class="muted">· sem Instagram profissional ligado à página</span>{% endif %}
@@ -29,14 +30,48 @@
   {% else %}<div class="alerta" style="margin-top:12px">Conexão pelo Facebook ainda não disponível nesta plataforma. Dá para ligar com um app próprio da Meta (abaixo).</div>{% endif %}
 </div>
 
+<h2 style="margin:22px 0 10px">Outras redes</h2>
+<div class="redes-grade">
+{% for o in outras %}<div class="card rede-cartao" id="rede-{{ o.p.chave }}">
+  <div class="rede-cab"><span class="rede-ponto {{ o.p.chave }}"></span> <b>{{ o.p.nome }}</b>
+    {% if o.contas %}<span class="selo ok">{{ o.contas|length }} ligada{{ o.contas|length|pluralize }}</span>{% elif not o.ativa %}<span class="selo">em breve</span>{% endif %}</div>
+  <p class="muted" style="font-size:13px;margin:4px 0 10px">{{ o.p.descricao }}</p>
+  {% for c in o.contas %}<div class="rede-conta-mini">
+    <div><b>{{ c.nome }}</b>{% if c.usuario %} <span class="muted">{% if o.p.chave == "google" %}· {{ c.usuario }}{% else %}@{{ c.usuario }}{% endif %}</span>{% endif %}
+      {% if c.extra.canal_nome %}<div class="muted" style="font-size:12.5px">Canal: {{ c.extra.canal_nome }}</div>{% endif %}
+      {% if c.erro %}<div class="alerta erro" style="margin:6px 0 0;font-size:12.5px">{{ c.erro }}</div>{% endif %}</div>
+    <form method="post" action="/admin/conversas/redes/conta/{{ c.id }}" class="rede-opcoes">{% csrf_token %}<input type="hidden" name="acao" value="opcoes">
+      {% if "publicar" in o.p.recursos %}<label class="check-inline"><input type="checkbox" name="publicar" value="1"{% if c.publicar %} checked{% endif %}> Posts</label>{% endif %}
+      {% if "comentarios" in o.p.recursos %}<label class="check-inline"><input type="checkbox" name="comentarios" value="1"{% if c.comentarios %} checked{% endif %}> {% if o.p.chave == "google" %}Avaliações{% else %}Comentários{% endif %}</label>{% endif %}
+      {% if "mensagens" in o.p.recursos %}<label class="check-inline"><input type="checkbox" name="mensagens" value="1"{% if c.mensagens %} checked{% endif %}> Mensagens</label>
+      <label class="check-inline"><input type="checkbox" name="criar_leads" value="1"{% if c.criar_leads %} checked{% endif %}> Quem escrever vira lead</label>{% endif %}
+      <button class="btn claro pequeno">Salvar</button>
+      {% if "comentarios" in o.p.recursos %}<button class="btn claro pequeno" name="acao" value="buscar">Buscar agora</button>{% endif %}
+      <button class="btn claro pequeno" name="acao" value="remover" data-confirmar="Desligar {{ c.nome }} do CRM?">Desligar</button></form>
+  </div>{% endfor %}
+  {% if o.p.oauth %}{% if o.ativa %}<a class="btn {% if o.contas %}claro{% else %}destaque{% endif %} pequeno" href="/admin/conversas/redes/{{ o.p.chave }}/conectar">{% if o.contas %}Ligar outra{% else %}Conectar com o {{ o.p.nome }}{% endif %}</a>
+  {% else %}<p class="muted" style="font-size:12.5px;margin:0">Ainda não ativada nesta plataforma.</p>{% endif %}
+  {% else %}<details{% if not o.contas %} open{% endif %}><summary class="muted" style="cursor:pointer;font-size:13px">{% if o.contas %}Ligar outro bot ou trocar o canal{% else %}Como ligar{% endif %}</summary>
+    <ol style="font-size:13px;line-height:1.6;padding-left:18px;margin:8px 0">
+      <li>No Telegram, abra o <b>@BotFather</b>, mande <code>/newbot</code> e escolha o nome do bot da empresa.</li>
+      <li>Copie o token que ele mostra e cole abaixo.</li>
+      <li>Para publicar num canal, adicione o bot como <b>administrador</b> do canal e informe o @ do canal.</li></ol>
+    <form method="post" action="/admin/conversas/redes/telegram">{% csrf_token %}
+      <div class="campo"><label>Token do bot</label><input name="token" type="password" autocomplete="off" required placeholder="123456789:AA..."></div>
+      <div class="campo"><label>Canal para os posts <span class="muted">(opcional)</span></label><input name="canal" placeholder="@canaldaempresa"></div>
+      <button class="btn destaque pequeno">Ligar o Telegram</button></form></details>{% endif %}
+</div>{% endfor %}
+</div>
+
 <div class="card">
-  <h2>Como funciona</h2>
+  <h2>Como funciona no Facebook e no Instagram</h2>
   <ul style="font-size:13.5px;line-height:1.7;margin:0;padding-left:18px">
     <li>O Instagram precisa ser <b>profissional</b> (comercial ou criador) e estar <b>ligado à página</b> do Facebook. No app do Instagram, ative também "Permitir acesso às mensagens" (Configurações → Mensagens → Ferramentas conectadas).</li>
     <li>Só dá para responder quem escreveu antes: livre até 24 h depois da última mensagem do cliente e, como atendimento humano, até 7 dias. Depois disso, só quando ele escrever de novo.</li>
     <li>Quem escreve não informa telefone nem e-mail: o CRM cria o lead com o nome do perfil (se marcado) ou você vincula a conversa a uma pessoa já cadastrada.</li>
     <li>Respostas dadas pelo app do Instagram ou pela Caixa de entrada da Meta também aparecem aqui.</li>
     <li>Os comentários das publicações vão para Conversas → Comentários, onde a equipe responde em público ou no privado, oculta ou exclui.</li>
+    <li>Nas outras redes, o CRM busca os comentários e as avaliações do Google a cada 15 minutos. Cada rede só deixa fazer o que a API dela permite: o TikTok, o X e o Pinterest não liberam os comentários para outros sistemas, e só o Telegram (além da Meta e do WhatsApp) libera as mensagens.</li>
   </ul>
 </div>
 

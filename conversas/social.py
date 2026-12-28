@@ -33,7 +33,7 @@ CAMPOS_PAGINA = "messages,messaging_postbacks,message_echoes,message_reads,messa
 COFRE_USUARIO = "meta.usuario"
 MIDIA_MAX = 25 * 1024 * 1024
 LIMITE_DIA_USUARIO = 500
-ROTULO = {Canal.MESSENGER: "Facebook", Canal.INSTAGRAM: "Instagram"}
+ROTULO = {Canal.MESSENGER: "Facebook", Canal.INSTAGRAM: "Instagram", Canal.TELEGRAM: "Telegram"}
 SOCIAIS = (Canal.MESSENGER, Canal.INSTAGRAM)
 
 
@@ -52,7 +52,7 @@ def contas(empresa):
 def token(conta: ContaSocial) -> str:
     t = (cofre.ler(conta.empresa, conta.cofre) or {}).get("token", "")
     if not t:
-        raise meta.ErroMeta("Página desconectada: conecte de novo em Configurações → Facebook e Instagram.")
+        raise meta.ErroMeta("Página desconectada: conecte de novo em Configurações → Redes sociais.")
     return t
 
 
@@ -178,7 +178,9 @@ def novo_lead(empresa, canal, nome: str, usuario: str = ""):
     from contatos.models import Contato, Pessoa
     from nucleo.modulos import ligado as modulo_ligado
 
-    origem = ROTULO[canal]
+    from conversas.models import NOMES_REDES
+
+    origem = ROTULO.get(canal) or NOMES_REDES.get(canal, canal)
     nome = (nome or "").strip()[:120] or (f"@{usuario}" if usuario else f"Contato do {origem}")
     nota = f"Escreveu pelo {origem}" + (f" (@{usuario})." if usuario else ".")
     if modulo_ligado(empresa, "leads"):

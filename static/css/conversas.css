@@ -88,3 +88,17 @@
 
 .cm-form { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: 640px; }
 .selo.alerta-selo { color: #92400e; border-color: #fde68a; background: #fffbeb; }
+.selo.canal-telegram, .selo.rede-telegram { color: #0b6b9c; border-color: #bfe3f6; background: #eef8fd; }
+.selo.rede-linkedin { color: #0a66c2; border-color: #c7dcf3; background: #eef5fc; }
+.selo.rede-youtube { color: #c00; border-color: #f6caca; background: #fdeeee; }
+.selo.rede-google { color: #1e7a3c; border-color: #c4e6cf; background: #eff9f2; }
+.selo.rede-threads, .selo.rede-x, .selo.rede-tiktok { color: #111; border-color: #ccc; background: #f4f4f4; }
+.selo.rede-pinterest { color: #b3001b; border-color: #f5c2ca; background: #fdeef0; }
+.selo.rede-facebook { color: #1877f2; border-color: #c9dcf8; background: #eef4fe; }
+.selo.rede-instagram { color: #c13584; border-color: #f0c6df; background: #fcf0f7; }
+.cm-estrelas { color: #f59e0b; letter-spacing: 1px; }
+.redes-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.redes-grade .card { margin: 0; }
+.rede-cab { display: flex; align-items: center; gap: 8px; }
+.rede-conta-mini { border-top: 1px solid var(--line); padding: 8px 0; margin-bottom: 8px; }
+.rede-conta-mini .rede-opcoes { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }

@@ -87,8 +87,16 @@ def configurar(request):
     contas = list(social.contas(empresa))
     for c in contas:
         c.webhook = _url_webhook(request, c)
+    from conversas import provedores
+    from conversas.models import ContaRede
+
+    ligadas = {}
+    for c in ContaRede.objects.filter(empresa=empresa):
+        ligadas.setdefault(c.rede, []).append(c)
+    outras = [{"p": p, "contas": ligadas.get(k, []), "ativa": p.configurado()} for k, p in provedores.todos().items()]
     return render(request, "conversas/redes_config.html", {
-        "contas": contas, "erro": erro, "ok": request.session.pop("redes_ok", ""),
+        "outras": outras, "erro": erro or request.session.pop("redes_erro", ""),
+        "contas": contas, "ok": request.session.pop("redes_ok", ""),
         "plataforma": social.plataforma_configurada(), "meta_app_id": settings.META_APP_ID,
         "meta_versao": meta.versao(), "config_id": settings.META_SOCIAL_CONFIG_ID,
         "escopos": ",".join(social.ESCOPOS),

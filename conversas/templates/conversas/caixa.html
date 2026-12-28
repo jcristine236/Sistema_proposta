@@ -2,7 +2,7 @@
 {% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
 {% block conteudo %}
 <div class="topo">
-  <div><h1>Caixa de entrada</h1><p>E-mail, WhatsApp, Facebook e Instagram num lugar só: as mensagens com seus contatos, enviadas e recebidas.{% if nao_lidas %} <b>{{ nao_lidas }} não lida{{ nao_lidas|pluralize }}.</b>{% endif %}</p></div>
+  <div><h1>Caixa de entrada</h1><p>E-mail, WhatsApp, Facebook, Instagram e Telegram num lugar só: as mensagens com seus contatos, enviadas e recebidas.{% if nao_lidas %} <b>{{ nao_lidas }} não lida{{ nao_lidas|pluralize }}.</b>{% endif %}</p></div>
   <div class="acoes-linha">{% if pode_responder %}<a class="btn claro pequeno" href="/admin/conversas/caixa">Sincronizar meu e-mail</a><a class="btn destaque pequeno" href="/admin/conversas/novo">Escrever e-mail</a>{% endif %}</div>
 </div>
 {% if not configurado %}<div class="alerta">O envio de e-mail da empresa ainda não foi configurado. Peça a um administrador para configurar em Configurações → Envio de e-mail.</div>{% endif %}
@@ -44,7 +44,7 @@
           <input type="search" class="input-inline js-busca" placeholder="Buscar pessoa por nome, e-mail ou empresa" aria-label="Buscar pessoa" autocomplete="off">
           <select name="pessoa" class="input-inline js-opcoes" required aria-label="Pessoa"><option value="">Digite para buscar...</option></select>
           <button class="btn claro pequeno">Vincular</button></form>
-        {% if atual.canal == "messenger" or atual.canal == "instagram" %}<form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="criar_lead"><button class="btn claro pequeno">Criar lead</button></form>{% endif %}
+        {% if atual.canal == "messenger" or atual.canal == "instagram" or atual.canal == "telegram" %}<form method="post" action="/admin/conversas/{{ atual.id }}/acao">{% csrf_token %}<input type="hidden" name="acao" value="criar_lead"><button class="btn claro pequeno">Criar lead</button></form>{% endif %}
       </div>
       <script nonce="{{ request.csp_nonce }}">
         (function () { var f = document.querySelector(".js-vincular"); if (!f) return;
@@ -91,7 +91,7 @@
         {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
         {% if prazo_social == "humano" %}<div class="alerta" style="font-size:13px">Mais de 24 h desde a última mensagem do cliente: a resposta vai como atendimento humano (vale até 7 dias). Evite promoções.</div>{% endif %}
         <textarea name="texto" placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem" maxlength="2000">{{ rascunho }}</textarea>
-        <div class="rodape"><label class="anexar">📎 Anexar <input type="file" name="anexos" multiple></label><span class="muted" style="font-size:12.5px">Sai pela página da empresa no {{ atual.get_canal_display }}.</span><button class="btn destaque">Enviar</button></div>
+        <div class="rodape"><label class="anexar">📎 Anexar <input type="file" name="anexos" multiple></label><span class="muted" style="font-size:12.5px">{% if atual.canal == "telegram" %}Sai pelo bot da empresa no Telegram.{% else %}Sai pela página da empresa no {{ atual.get_canal_display }}.{% endif %}</span><button class="btn destaque">Enviar</button></div>
       </form>
       {% elif pode_responder %}<form class="cx-resposta" method="post" action="/admin/conversas/{{ atual.id }}/responder" enctype="multipart/form-data" data-enviando="Enviando...">{% csrf_token %}
         {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}

@@ -17,13 +17,13 @@ ICONE_SUPRESSAO = '<circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8
 MODULO = Modulo(
     chave="marketing",
     nome="Marketing",
-    descricao="Modelos de e-mail, campanhas com rastreio de aberturas e cliques, cadências de prospecção e posts agendados no Facebook e Instagram.",
+    descricao="Modelos de e-mail, campanhas com rastreio de aberturas e cliques, cadências de prospecção e posts agendados nas redes sociais.",
     ordem=20,
     permissoes={
         "emails": Permissao("Modelos de e-mail e campanhas", ["ver", "criar", "editar", "excluir"]),
         "cadencias": Permissao("Cadências", ["ver", "criar", "editar", "excluir"], escopo=True),
         "envio_email": Permissao("Configurar envio de e-mail", ["ver", "editar"]),
-        "redes": Permissao("Posts no Facebook e Instagram", ["ver", "criar", "editar", "excluir"]),
+        "redes": Permissao("Posts nas redes sociais", ["ver", "criar", "editar", "excluir"]),
     },
     menu=[
         ItemMenu("/admin/marketing/modelos", "Modelos de e-mail", ICONE_MODELO, "emails", departamento="marketing",

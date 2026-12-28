@@ -47,3 +47,11 @@
 .dest-opcoes input, .midia input { width: auto; height: auto; margin: 0; }
 .midia span { display: flex; align-items: center; gap: 4px; }
 .previa-post [hidden] { display: none !important; }
+.rede-ponto.linkedin { background: #0a66c2; }
+.rede-ponto.youtube { background: #ff0000; }
+.rede-ponto.google { background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); }
+.rede-ponto.tiktok { background: #111; box-shadow: 1px 0 0 #25f4ee, -1px 0 0 #fe2c55; }
+.rede-ponto.threads { background: #000; }
+.rede-ponto.x { background: #000; border: 1px solid #555; }
+.rede-ponto.pinterest { background: #e60023; }
+.rede-ponto.telegram { background: #26a5e4; }

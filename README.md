@@ -160,6 +160,11 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   Facebook e do Instagram chegam pelo webhook (e "Trazer comentários recentes" busca os antigos), agrupados
   por publicação, com fila "sem resposta". Responder em público, mandar no privado (Messenger/Direct),
   ocultar, excluir, criar lead. O post do Marketing mostra quantos comentários recebeu.
+- **Outras redes** (Configurações → Redes sociais, `conversas/provedores/`): LinkedIn, YouTube, Google (Perfil da
+  Empresa), TikTok, Threads, X, Pinterest e Telegram. Cada rede é um provedor com login OAuth pelo app da plataforma
+  (Telegram: token do bot), acesso no cofre com renovação automática, publicação dos posts agendados e, onde a API
+  permite, comentários e avaliações (buscados a cada 15 min) e mensagens (bot do Telegram na Caixa de entrada).
+  O que criar em cada rede para lançar: `docs/lancamento.md`.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

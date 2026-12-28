@@ -1,6 +1,6 @@
 from django.urls import path
 
-from conversas import comentarios_views, redes_views, views, whatsapp_views
+from conversas import comentarios_views, outras_redes_views, redes_views, views, whatsapp_views
 
 urlpatterns = [
     path("admin/conversas", views.caixa),
@@ -17,6 +17,12 @@ urlpatterns = [
     path("admin/conversas/comentarios", comentarios_views.lista),
     path("admin/conversas/comentarios/<str:cid>", comentarios_views.acao),
     path("admin/conversas/redes/paginas", redes_views.paginas),
+    path("admin/conversas/redes/escolher", outras_redes_views.escolher),
+    path("admin/conversas/redes/telegram", outras_redes_views.conectar_telegram),
+    path("admin/conversas/redes/conta/<str:cid>", outras_redes_views.conta),
+    path("admin/conversas/redes/<str:rede>/conectar", outras_redes_views.conectar),
+    path("admin/conversas/redes/<str:rede>/retorno", outras_redes_views.retorno),
+    path("api/conversas/telegram/<str:token>", outras_redes_views.webhook_telegram),
     path("admin/conversas/pessoas", views.buscar_pessoas),
     path("api/conversas/meta", redes_views.webhook),
     path("api/conversas/meta/<str:token>", redes_views.webhook),
