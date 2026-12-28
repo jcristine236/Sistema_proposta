@@ -165,6 +165,14 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   (Telegram: token do bot), acesso no cofre com renovação automática, publicação dos posts agendados e, onde a API
   permite, comentários e avaliações (buscados a cada 15 min) e mensagens (bot do Telegram na Caixa de entrada).
   O que criar em cada rede para lançar: `docs/lancamento.md`.
+- **Assistente de IA** (módulo `assistente/`, Conversas → Sugestões da IA): lê o histórico do lead em todos os
+  canais (e-mail, WhatsApp, Facebook, Instagram, Telegram) e o negócio aberto, e sugere 2 ou 3 mensagens com o
+  melhor canal e horário (pelos horários em que o lead costuma responder, dentro do horário comercial). Gera na
+  hora pelo painel da conversa ("Sugerir resposta"/"Sugerir retomada") e sozinho a cada 15 min para leads sem
+  responder há X dias e para leads que escreveram e ficaram sem resposta. As sugestões aparecem na conversa, na
+  lista e no Meu dia ("Toques da IA"); "Usar este texto" leva o rascunho para a tela de envio e "Lembrar no
+  horário" cria a tarefa na agenda. A IA nunca envia sozinha. Usa o Claude (Anthropic) com a chave da plataforma
+  (`ANTHROPIC_API_KEY`), limite de sugestões por mês por empresa.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,
@@ -185,6 +193,7 @@ Sistema_proposta/
   publico/                   proposta pública (/p/<link>), rastreio, aceite, webhook D4Sign
   marketing/                 modelos de e-mail, campanhas, cadências, descadastros
   leads/                     base aberta do CNPJ e busca de leads (comando importar_cnpj)
+  assistente/                assistente de IA: sugestões de resposta e retomada (Claude)
   fila/                      tarefas em segundo plano (comando trabalhador)
   integracoes/               D4Sign, cofre de credenciais, webhooks
   seed/                      empresas e modelos iniciais (comando semear)

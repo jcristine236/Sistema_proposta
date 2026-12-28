@@ -99,6 +99,11 @@ X_CLIENT_SECRET = env("X_CLIENT_SECRET", default="")
 THREADS_APP_ID = env("THREADS_APP_ID", default="")
 THREADS_APP_SECRET = env("THREADS_APP_SECRET", default="")
 
+# Assistente de IA (Claude, da Anthropic). A chave é da plataforma: o cliente final não configura nada.
+ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", default="")
+IA_MODELO = env("IA_MODELO", default="claude-opus-5-6")
+IA_ESFORCO = env("IA_ESFORCO", default="medium")  # low | medium | high
+
 INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.auth",
@@ -113,6 +118,7 @@ INSTALLED_APPS = [
     "marketing",
     "leads",
     "conversas",
+    "assistente",
     "propostas",
     "painel",
     "publico",

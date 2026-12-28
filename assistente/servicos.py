@@ -1,0 +1,323 @@
+"""Regras do assistente: junta o histórico do lead em todos os canais, calcula quando ele costuma responder,
+pede a sugestão à IA, guarda e acompanha (vence quando a conversa anda)."""
+
+from collections import Counter
+from datetime import datetime, time, timedelta
+from statistics import median
+
+from django.db import transaction
+from django.db.models import F, Q
+from django.utils import timezone
+
+from assistente import ia
+from assistente.models import ConfigIA, Situacao, Sugestao, Tipo, UsoIA
+from conversas import correio
+from conversas.models import Conversa, Direcao, Mensagem
+from nucleo.eventos import consultar
+
+DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+NOMES_CANAL = {"email": "E-mail", "whatsapp": "WhatsApp", "messenger": "Facebook Messenger",
+               "instagram": "Instagram Direct", "telegram": "Telegram"}
+OBS_CANAL = {
+    "whatsapp": "no WhatsApp oficial, passadas 24h da última mensagem do lead, só dá para enviar modelo aprovado",
+    "messenger": "mensagem livre só até 24h depois da última mensagem do lead (até 7 dias como atendimento humano)",
+    "instagram": "mensagem livre só até 24h depois da última mensagem do lead (até 7 dias como atendimento humano)",
+    "telegram": "sem prazo, mas só para quem já falou com o bot",
+}
+LIMITE_HISTORICO = 40
+CORTE_TEXTO = 1500
+
+
+def config(empresa) -> ConfigIA:
+    cfg, _ = ConfigIA.objects.get_or_create(empresa=empresa)
+    return cfg
+
+
+def mes_atual() -> str:
+    return timezone.localdate().strftime("%Y-%m")
+
+
+def uso(empresa) -> UsoIA | None:
+    return UsoIA.objects.filter(empresa=empresa, mes=mes_atual()).first()
+
+
+def _contar_uso(empresa, gasto: dict):
+    UsoIA.objects.get_or_create(empresa=empresa, mes=mes_atual())
+    UsoIA.objects.filter(empresa=empresa, mes=mes_atual()).update(
+        sugestoes=F("sugestoes") + 1, tokens_entrada=F("tokens_entrada") + gasto.get("entrada", 0),
+        tokens_saida=F("tokens_saida") + gasto.get("saida", 0))
+
+
+def disponivel(empresa) -> str:
+    """'' se dá para gerar agora; senão o motivo, para mostrar na tela."""
+    if not ia.configurada():
+        return "O assistente de IA ainda não foi ligado nesta instalação."
+    cfg = config(empresa)
+    if not cfg.ativo:
+        return "O assistente de IA está desligado para esta empresa (Configurações → Assistente de IA)."
+    u = uso(empresa)
+    if (u.sugestoes if u else 0) >= cfg.limite_mes:
+        return f"A empresa já usou as {cfg.limite_mes} sugestões do mês."
+    return ""
+
+
+# ---- Leitura do lead ------------------------------------------------------------------------------
+
+def conversas_do_lead(conversa):
+    """A conversa e as outras do mesmo lead (a pessoa, ou a empresa dela), em qualquer canal."""
+    filtro = Q(id=conversa.id)
+    if conversa.pessoa_id:
+        filtro |= Q(pessoa_id=conversa.pessoa_id)
+    elif conversa.contato_id:
+        filtro |= Q(contato_id=conversa.contato_id) | Q(pessoa__organizacao_id=conversa.contato_id)
+    return Conversa.objects.filter(filtro, empresa=conversa.empresa)
+
+
+def mensagens_do_lead(conversa, limite=LIMITE_HISTORICO) -> list:
+    ms = (Mensagem.objects.filter(empresa=conversa.empresa, conversa__in=conversas_do_lead(conversa))
+          .select_related("conversa", "autor").order_by("-data")[:limite])
+    return list(reversed(list(ms)))
+
+
+def padrao_de_resposta(mensagens) -> dict:
+    """Quando o lead costuma responder (horas e dias, no fuso local) e quanto demora."""
+    horas, dias, demoras = Counter(), Counter(), []
+    ultima_nossa = None
+    for m in mensagens:
+        local = timezone.localtime(m.data)
+        if m.direcao == Direcao.ENTRADA:
+            horas[local.hour] += 1
+            dias[local.weekday()] += 1
+            if ultima_nossa is not None:
+                demoras.append((m.data - ultima_nossa).total_seconds() / 3600)
+                ultima_nossa = None
+        else:
+            ultima_nossa = ultima_nossa or m.data
+    return {"horas": [h for h, _ in horas.most_common(3)], "dias": [d for d, _ in dias.most_common(2)],
+            "demora_h": round(median(demoras), 1) if demoras else None, "respostas": sum(horas.values())}
+
+
+def _dia_util(d) -> bool:
+    return d.weekday() < 5
+
+
+def melhor_horario(cfg, padrao: dict, agora=None, ja=False):
+    """Próximo horário bom para chamar: a hora em que o lead costuma responder dentro do horário comercial,
+    em dia útil; sem histórico, 10h. Com `ja`, agora mesmo se estiver no horário comercial."""
+    agora = timezone.localtime(agora or timezone.now())
+    inicio, fim = min(cfg.hora_inicio, 23), max(min(cfg.hora_fim, 24), cfg.hora_inicio + 1)
+    if ja and _dia_util(agora) and inicio <= agora.hour < fim:
+        return agora.replace(second=0, microsecond=0)
+    hora = next((h for h in padrao.get("horas", []) if inicio <= h < fim), None)
+    hora = hora if hora is not None else min(max(10, inicio), fim - 1)
+    dia = agora.date()
+    for _ in range(8):
+        alvo = timezone.make_aware(datetime.combine(dia, time(hora, 0)))
+        if _dia_util(dia) and alvo > agora + timedelta(minutes=15):
+            return alvo
+        dia += timedelta(days=1)
+    return agora
+
+
+def _ler_horario(texto: str, cfg, padrao, agora, ja):
+    """O horário que a IA escolheu, se fizer sentido (no futuro próximo); senão o calculado."""
+    agora = timezone.localtime(agora)
+    try:
+        alvo = timezone.make_aware(datetime.strptime((texto or "").strip()[:16], "%Y-%m-%d %H:%M"))
+    except ValueError:
+        return melhor_horario(cfg, padrao, agora, ja)
+    if alvo < agora - timedelta(minutes=30) or alvo > agora + timedelta(days=14):
+        return melhor_horario(cfg, padrao, agora, ja)
+    return max(alvo, agora.replace(second=0, microsecond=0))
+
+
+def canais_do_lead(conversa) -> list[str]:
+    canais = [conversa.canal]
+    for c in consultar("conversas.canais", conversa.empresa, contato_id=conversa.contato_id,
+                       pessoa_id=conversa.pessoa_id) if (conversa.contato_id or conversa.pessoa_id) else []:
+        if c["canal"] not in canais:
+            canais.append(c["canal"])
+    for c in conversas_do_lead(conversa).values_list("canal", flat=True).distinct():
+        if c not in canais and c in NOMES_CANAL:
+            canais.append(c)
+    return [c for c in canais if c in NOMES_CANAL]
+
+
+def _negocio(conversa) -> str:
+    if not conversa.contato_id:
+        return ""
+    nid = consultar("comercial.negocio_do_contato", conversa.empresa, padrao=None, contato_id=conversa.contato_id)
+    if not nid:
+        return ""
+    from comercial.models import Negocio
+
+    n = Negocio.objects.filter(id=nid, empresa=conversa.empresa).select_related("etapa").first()
+    if n is None:
+        return ""
+    valores = []
+    if n.valor_mensal:
+        valores.append(f"R$ {n.valor_mensal:.2f}/mês")
+    if n.valor_unico:
+        valores.append(f"R$ {n.valor_unico:.2f} único")
+    return f"{n.titulo} — etapa {n.etapa.nome}" + (f" ({', '.join(valores)})" if valores else "")
+
+
+def _quem(m) -> str:
+    if m.direcao == Direcao.ENTRADA:
+        return "LEAD"
+    return f"NÓS ({m.autor.nome})" if m.autor_id else "NÓS"
+
+
+def montar_pedido(conversa, tipo, vendedor, agora=None) -> tuple[str, list[str], dict, list]:
+    """Texto que vai para a IA, os canais possíveis, o padrão de resposta e as mensagens lidas."""
+    agora = timezone.localtime(agora or timezone.now())
+    empresa = conversa.empresa
+    cfg = config(empresa)
+    mensagens = mensagens_do_lead(conversa)
+    padrao = padrao_de_resposta(mensagens)
+    canais = canais_do_lead(conversa)
+    pessoa, contato = conversa.pessoa, conversa.contato or (conversa.pessoa.organizacao if conversa.pessoa else None)
+    linhas = [f"Agora: {DIAS[agora.weekday()]}, {agora:%Y-%m-%d %H:%M} (horário de Brasília)."]
+    if tipo == Tipo.RETOMADA:
+        ultima = conversa.ultima_em
+        dias = (agora - ultima).days if ultima else 0
+        linhas.append(f"Situação: RETOMADA. Mandamos a última mensagem há {dias} dia(s) e o lead não respondeu. "
+                      "Sugira como retomar a conversa.")
+    else:
+        linhas.append("Situação: RESPOSTA. O lead escreveu por último e espera nossa resposta. "
+                      "Sugira o que responder agora.")
+    linhas += ["", "## Nossa empresa", f"Nome: {empresa.nome}", f"Tom de voz: {cfg.tom or 'profissional e cordial'}",
+               f"Horário comercial: {cfg.hora_inicio}h às {cfg.hora_fim}h, segunda a sexta."]
+    if cfg.sobre.strip():
+        linhas += ["Sobre a empresa e o que vendemos:", cfg.sobre.strip()[:3000]]
+    linhas += ["", "## Vendedor", f"Nome: {vendedor.nome if vendedor else '(sem responsável)'}"]
+    linhas += ["", "## Lead", f"Nome: {(pessoa.nome if pessoa else conversa.nome) or conversa.email or 'não informado'}"]
+    if pessoa and pessoa.cargo:
+        linhas.append(f"Cargo: {pessoa.cargo}")
+    if contato:
+        linhas.append(f"Empresa do lead: {contato.organizacao}")
+    negocio = _negocio(conversa)
+    if negocio:
+        linhas.append(f"Negócio aberto: {negocio}")
+    if padrao["respostas"]:
+        horas = ", ".join(f"{h}h" for h in padrao["horas"])
+        dias = ", ".join(DIAS[d] for d in padrao["dias"])
+        demora = f"; costuma levar cerca de {padrao['demora_h']}h para responder" if padrao["demora_h"] else ""
+        linhas.append(f"Costuma responder por volta de: {horas} (mais em: {dias}){demora}.")
+    linhas += ["", "## Canais disponíveis (use a chave entre parênteses)"]
+    for c in canais:
+        obs = OBS_CANAL.get(c)
+        linhas.append(f"- {NOMES_CANAL[c]} ({c})" + (f": {obs}" if obs else ""))
+    linhas += ["", f"## Histórico (últimas {len(mensagens)} mensagens, da mais antiga para a mais nova)", "<historico>"]
+    for m in mensagens:
+        texto = correio.texto_novo(m.texto) if m.direcao == Direcao.ENTRADA else m.texto
+        texto = (texto or "").strip()
+        if len(texto) > CORTE_TEXTO:
+            texto = texto[:CORTE_TEXTO] + " [...]"
+        assunto = f" · assunto: {m.assunto}" if m.conversa.canal == "email" and m.assunto else ""
+        linhas.append(f"[{timezone.localtime(m.data):%Y-%m-%d %H:%M} · {NOMES_CANAL.get(m.conversa.canal, m.conversa.canal)}"
+                      f" · {_quem(m)}{assunto}]\n{texto or '(sem texto: só anexo)'}")
+    linhas.append("</historico>")
+    return "\n".join(linhas), canais, padrao, mensagens
+
+
+# ---- Gerar e acompanhar --------------------------------------------------------------------------
+
+def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
+    """Pede a sugestão à IA e guarda. Levanta ia.ErroIA com a mensagem para o usuário."""
+    empresa = conversa.empresa
+    motivo = disponivel(empresa)
+    if motivo:
+        raise ia.ErroIA(motivo)
+    agora = agora or timezone.now()
+    cfg = config(empresa)
+    vendedor = conversa.responsavel or pedido_por
+    pedido, canais, padrao, mensagens = montar_pedido(conversa, tipo, vendedor, agora)
+    if not mensagens:
+        raise ia.ErroIA("Ainda não há mensagens nesta conversa para a IA ler.")
+    dados, gasto = ia.gerar(pedido, canais)
+    _contar_uso(empresa, gasto)
+    opcoes = [{"titulo": str(o.get("titulo", ""))[:80], "texto": str(o.get("texto", ""))[:4000]}
+              for o in (dados.get("opcoes") or []) if isinstance(o, dict) and str(o.get("texto", "")).strip()][:3]
+    if not opcoes:
+        raise ia.ErroIA("A IA devolveu uma resposta incompleta. Tente de novo.")
+    canal = dados.get("canal") if dados.get("canal") in canais else conversa.canal
+    with transaction.atomic():
+        Sugestao.objects.filter(empresa=empresa, conversa=conversa, situacao=Situacao.PENDENTE) \
+            .update(situacao=Situacao.VENCIDA)
+        return Sugestao.objects.create(
+            empresa=empresa, conversa=conversa, contato=conversa.contato, pessoa=conversa.pessoa,
+            responsavel=conversa.responsavel or pedido_por, pedido_por=pedido_por, tipo=tipo,
+            leitura=str(dados.get("leitura", ""))[:2000], temperatura=dados.get("temperatura") or "",
+            proximo_passo=str(dados.get("proximo_passo", ""))[:300], opcoes=opcoes, canal=canal,
+            enviar_em=_ler_horario(dados.get("enviar_em", ""), cfg, padrao, agora, ja=tipo == Tipo.RESPOSTA),
+            motivo_horario=str(dados.get("motivo_horario", ""))[:300],
+            dias_sem_resposta=(agora - conversa.ultima_em).days if tipo == Tipo.RETOMADA and conversa.ultima_em else 0,
+            base_em=conversa.ultima_em,
+        )
+
+
+def vencer_superadas(empresa=None):
+    """Sugestão pendente perde a vez quando a conversa andou: o lead respondeu (retomada) ou já
+    respondemos (resposta)."""
+    qs = Sugestao.objects.filter(situacao=Situacao.PENDENTE, conversa__ultima_em__gt=F("base_em"))
+    if empresa is not None:
+        qs = qs.filter(empresa=empresa)
+    return qs.update(situacao=Situacao.VENCIDA)
+
+
+def candidatas(empresa, agora=None, limite=10) -> list[tuple[Conversa, str]]:
+    """Conversas que pedem um toque da IA: lead parado há X dias e (se ligado) lead esperando resposta."""
+    agora = agora or timezone.now()
+    cfg = config(empresa)
+    base = Conversa.objects.filter(empresa=empresa, arquivada=False, responsavel__isnull=False,
+                                   canal__in=list(NOMES_CANAL))
+    saida = []
+    paradas = (base.filter(ultima_direcao=Direcao.SAIDA, ultima_em__lte=agora - timedelta(days=cfg.dias_sem_resposta),
+                           ultima_em__gte=agora - timedelta(days=45))
+               .order_by("-ultima_em")[:limite * 3])
+    for c in paradas:
+        if not Sugestao.objects.filter(empresa=empresa, conversa=c, tipo=Tipo.RETOMADA, base_em=c.ultima_em).exists():
+            saida.append((c, Tipo.RETOMADA))
+    if cfg.sugerir_respostas:
+        esperando = (base.filter(ultima_direcao=Direcao.ENTRADA, ultima_em__lte=agora - timedelta(minutes=5),
+                                 ultima_em__gte=agora - timedelta(days=2)).order_by("-ultima_em")[:limite * 3])
+        for c in esperando:
+            if not Sugestao.objects.filter(empresa=empresa, conversa=c, base_em=c.ultima_em).exists():
+                saida.append((c, Tipo.RESPOSTA))
+    return saida[:limite]
+
+
+# ---- Ações do vendedor ---------------------------------------------------------------------------
+
+def destino_do_texto(s: Sugestao) -> str:
+    """Para onde levar o vendedor com o texto escolhido: a conversa no canal sugerido, ou a tela que
+    abre esse canal com o lead."""
+    if s.canal == s.conversa.canal:
+        return f"/admin/conversas?c={s.conversa_id}#fim"
+    outra = conversas_do_lead(s.conversa).filter(canal=s.canal).order_by("-ultima_em").first()
+    if outra is not None:
+        return f"/admin/conversas?c={outra.id}#fim"
+    for c in consultar("conversas.canais", s.empresa, contato_id=s.contato_id, pessoa_id=s.pessoa_id):
+        if c["canal"] == s.canal:
+            return c["url"]
+    return f"/admin/conversas?c={s.conversa_id}#fim"
+
+
+def criar_lembrete(s: Sugestao, opcao: int, usuario) -> str:
+    """Cria a tarefa na agenda do vendedor no horário sugerido, com o texto escolhido nas notas."""
+    from agenda.models import Tarefa, TipoTarefa
+
+    texto = s.opcoes[opcao]["texto"] if 0 <= opcao < len(s.opcoes) else ""
+    nome = (s.pessoa.nome if s.pessoa else s.conversa.nome) or s.conversa.email or "o lead"
+    tipo = {"whatsapp": TipoTarefa.WHATSAPP, "email": TipoTarefa.EMAIL}.get(s.canal, TipoTarefa.OUTRO)
+    canal = NOMES_CANAL.get(s.canal, s.canal)
+    t = Tarefa.objects.create(
+        empresa=s.empresa, contato=s.contato, pessoa=s.pessoa, responsavel=usuario, criado_por=usuario,
+        titulo=f"Enviar mensagem para {nome} por {canal} (sugestão da IA)"[:200], tipo=tipo,
+        prazo=s.enviar_em or melhor_horario(config(s.empresa), {}),
+        notas=f"{texto}\n\nConversa: /admin/conversas?c={s.conversa_id}"[:5000],
+    )
+    s.situacao, s.tarefa_id = Situacao.AGENDADA, t.id
+    s.save(update_fields=["situacao", "tarefa_id", "atualizado_em"])
+    return t.id

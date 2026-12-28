@@ -1,5 +1,5 @@
 {% extends "painel/app.html" %}{% load static %}
-{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/conversas.css' %}"><link rel="stylesheet" href="{% static 'css/assistente.css' %}">{% endblock %}
 {% block conteudo %}
 <div class="topo">
   <div><h1>Caixa de entrada</h1><p>E-mail, WhatsApp, Facebook, Instagram e Telegram num lugar só: as mensagens com seus contatos, enviadas e recebidas.{% if nao_lidas %} <b>{{ nao_lidas }} não lida{{ nao_lidas|pluralize }}.</b>{% endif %}</p></div>
@@ -71,6 +71,7 @@
         </div>{% endfor %}
       </div>
       <div id="fim"></div>
+      {% if ia %}{% include "assistente/_painel.html" %}{% endif %}
       {% if pode_responder and atual.canal == "whatsapp" and wa_ligado and precisa_modelo %}<form class="cx-resposta" method="post" action="/admin/conversas/whatsapp/modelo" data-enviando="Enviando...">{% csrf_token %}<input type="hidden" name="c" value="{{ atual.id }}">
         {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
         {% include "conversas/_modelo_wa.html" %}
@@ -83,7 +84,7 @@
       </form>
       {% elif pode_responder and atual.canal == "whatsapp" %}<form class="cx-resposta" method="post" action="/admin/conversas/whatsapp" target="_blank">{% csrf_token %}
         <input type="hidden" name="numero" value="{{ atual.chave }}">{% if atual.pessoa_id %}<input type="hidden" name="pessoa" value="{{ atual.pessoa_id }}">{% elif atual.contato_id %}<input type="hidden" name="contato" value="{{ atual.contato_id }}">{% endif %}
-        <textarea name="texto" required placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem"></textarea>
+        <textarea name="texto" required placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem">{{ rascunho }}</textarea>
         <div class="rodape"><span class="muted" style="font-size:12.5px">Fica registrada aqui e abre o WhatsApp com o texto pronto. As respostas ainda não voltam para o CRM.</span><button class="btn destaque">Abrir no WhatsApp</button></div>
       </form>
       {% elif pode_responder and prazo_social == "fechada" %}<div class="cx-resposta"><div class="alerta">Passaram mais de 7 dias desde a última mensagem do cliente: a Meta não deixa responder pelo {{ atual.get_canal_display }} até ele escrever de novo. Tente outro canal pelo negócio (botão Chamar).</div></div>

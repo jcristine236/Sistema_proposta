@@ -1,0 +1,31 @@
+{% with s=ia.sugestao %}<div class="ia-painel" id="ia">
+  <div class="ia-cab"><span class="ia-selo">✦ Assistente de IA</span>
+    {% if s %}{% if s.temperatura %}<span class="ia-temp {{ s.temperatura }}">{{ s.temperatura_nome }}</span>{% endif %}
+    <span class="muted">{% if s.tipo == "retomada" %}retomada · sem resposta há {{ s.dias_sem_resposta }} dia{{ s.dias_sem_resposta|pluralize }}{% else %}resposta sugerida{% endif %}</span>{% endif %}</div>
+  {% if ia.erro %}<div class="alerta erro">{{ ia.erro }}</div>{% endif %}
+  {% if s %}
+    {% if s.leitura %}<p class="ia-linha"><b>Leitura:</b> {{ s.leitura }}</p>{% endif %}
+    {% if s.proximo_passo %}<p class="ia-linha"><b>Objetivo:</b> {{ s.proximo_passo }}</p>{% endif %}
+    <p class="ia-linha ia-quando">Enviar por <b>{% for k, n in ia.nomes_canal.items %}{% if k == s.canal %}{{ n }}{% endif %}{% endfor %}</b>{% if s.enviar_em %} em <b>{{ s.enviar_em|data_hora_br }}</b>{% endif %}{% if s.motivo_horario %} · <span class="muted">{{ s.motivo_horario }}</span>{% endif %}</p>
+    <div class="ia-opcoes">{% for o in s.opcoes %}<div class="ia-opcao">
+      <div class="ia-titulo">{{ o.titulo|default:"Opção" }}</div>
+      <div class="ia-texto">{{ o.texto|linebreaksbr }}</div>
+      {% if ia.pode_usar %}<form method="post" action="/admin/assistente/{{ s.id }}" class="ia-botoes">{% csrf_token %}
+        <input type="hidden" name="opcao" value="{{ forloop.counter0 }}"><input type="hidden" name="voltar" value="/admin/conversas?c={{ atual.id }}#ia">
+        <button class="btn pequeno" name="acao" value="usar">Usar este texto</button>
+        <button class="btn claro pequeno" name="acao" value="lembrar" title="Cria uma tarefa na sua agenda no horário sugerido">Lembrar no horário</button>
+      </form>{% endif %}
+    </div>{% endfor %}</div>
+    {% if ia.pode_usar %}<div class="ia-rodape">
+      <form method="post" action="/admin/assistente/gerar" data-enviando="A IA está lendo a conversa...">{% csrf_token %}<input type="hidden" name="conversa" value="{{ atual.id }}"><input type="hidden" name="tipo" value="{{ ia.tipo }}"><input type="hidden" name="voltar" value="/admin/conversas?c={{ atual.id }}"><button class="btn claro pequeno"{% if ia.indisponivel %} disabled title="{{ ia.indisponivel }}"{% endif %}>Gerar outras opções</button></form>
+      <form method="post" action="/admin/assistente/{{ s.id }}">{% csrf_token %}<input type="hidden" name="acao" value="descartar"><input type="hidden" name="voltar" value="/admin/conversas?c={{ atual.id }}"><button class="btn claro pequeno">Descartar</button></form>
+      <span class="muted">A IA só sugere: você revisa e envia.</span>
+    </div>{% endif %}
+  {% else %}
+    <div class="ia-vazio">
+      <span>{% if ia.tipo == "resposta" %}O lead escreveu por último. Quer uma sugestão do que responder?{% else %}A última mensagem foi nossa. Quer uma sugestão de como retomar?{% endif %}</span>
+      {% if ia.pode_usar %}<form method="post" action="/admin/assistente/gerar" data-enviando="A IA está lendo a conversa...">{% csrf_token %}<input type="hidden" name="conversa" value="{{ atual.id }}"><input type="hidden" name="tipo" value="{{ ia.tipo }}"><input type="hidden" name="voltar" value="/admin/conversas?c={{ atual.id }}"><button class="btn pequeno"{% if ia.indisponivel %} disabled{% endif %}>{% if ia.tipo == "resposta" %}Sugerir resposta{% else %}Sugerir retomada{% endif %}</button></form>{% endif %}
+    </div>
+    {% if ia.indisponivel %}<div class="muted ia-aviso">{{ ia.indisponivel }}</div>{% endif %}
+  {% endif %}
+</div>{% endwith %}

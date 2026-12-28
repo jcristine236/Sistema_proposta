@@ -14,6 +14,7 @@ from conversas.ouvintes import visiveis
 from marketing.envio import config_de, normalizar
 from marketing.models import CaixaEnvio, Supressao
 from nucleo.auth import exige_sessao, pode_agir
+from nucleo.eventos import consultar
 from nucleo.permissoes import pode
 
 FILTROS = [("minhas", "Minhas"), ("nao_lidas", "Não lidas"), ("fila", "Sem responsável"), ("todas", "Todas"),
@@ -88,7 +89,8 @@ def caixa(request):
         "qs_lista": urlencode({k: v for k, v in (("ver", ver), ("q", q), ("contato", request.GET.get("contato", "")),
                                                  ("pessoa", request.GET.get("pessoa", ""))) if v}),
         "filtro_contato": request.GET.get("contato") or request.GET.get("pessoa") or "",
-        "msg": request.GET.get("ok") == "1" and "E-mail enviado." or "",
+        "msg": request.GET.get("ok") == "1" and "E-mail enviado." or request.session.pop("conversas_ok", ""),
+        "ia": _painel_ia(request, atual),
         "erro": request.session.pop("conversas_erro", ""),
         "wa_ligado": wa_ligado(empresa),
         "rascunho": request.session.pop("conversas_rascunho", ""),
@@ -245,7 +247,8 @@ def novo(request):
     config = config_de(empresa)
     via = correio.caixa_do_usuario(empresa, u, config) if config else ("", "")
     return render(request, "conversas/novo.html", {
-        "pessoa": pessoa, "contato": contato, "opcoes": opcoes, "erro": erro, "v": request.POST, "voltar": voltar,
+        "pessoa": pessoa, "contato": contato, "opcoes": opcoes, "erro": erro, "voltar": voltar,
+        "v": request.POST if request.method == "POST" else {"texto": request.session.pop("conversas_rascunho", "")},
         "configurado": config is not None, "caixa": via[0], "via": via[1],
         "selecionado": normalizar(request.POST.get("para") or dados.get("para")) or (opcoes[0]["email"] if opcoes else ""),
     })
@@ -347,10 +350,21 @@ def whatsapp(request):
             return redirect(wa.registrar_e_link(empresa, u, escolhido, texto))
     return render(request, "conversas/whatsapp.html", {
         "pessoa": pessoa, "contato": contato, "opcoes": opcoes, "numero": numero, "erro": erro, "voltar": voltar,
-        "texto": request.POST.get("texto", "") if request.method == "POST" else "",
+        "texto": request.POST.get("texto", "") if request.method == "POST"
+        else request.session.pop("conversas_rascunho", ""),
         "historico": wa.historico(empresa, numero) if numero else [], "ligado": ligado,
         "conversa": conversa, **_contexto_modelos(empresa, conversa, ligado),
     })
+
+
+def _painel_ia(request, conversa):
+    """Painel do assistente de IA dentro da conversa (quando o módulo está ligado)."""
+    if conversa is None:
+        return None
+    ia = consultar("assistente.painel", request.empresa, padrao=None, conversa=conversa, usuario=request.usuario)
+    if ia is not None:
+        ia["erro"] = request.session.pop("ia_erro", "")
+    return ia
 
 
 def _prazo_social(c):

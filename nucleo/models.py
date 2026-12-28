@@ -15,7 +15,7 @@ def _pk():
 
 def modulos_padrao():
     """Módulos que uma empresa nova já recebe ligados."""
-    return ["propostas", "comercial", "marketing", "leads", "conversas"]
+    return ["propostas", "comercial", "marketing", "leads", "conversas", "assistente"]
 
 
 class Empresa(models.Model):

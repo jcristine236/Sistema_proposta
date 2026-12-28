@@ -1,0 +1,27 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/assistente.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Assistente de IA</h1>
+  <p>Como a IA escreve para os seus leads e quando ela avisa a equipe.</p></div>
+  <a class="btn claro" href="/admin/assistente">Ver sugestões</a></div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+{% if not instalado %}<div class="alerta">O assistente ainda não foi ligado nesta instalação. Dá para deixar tudo configurado: ele começa a trabalhar assim que for ligado.</div>{% endif %}
+<form method="post" class="card ia-config">{% csrf_token %}
+  <label class="check"><input type="checkbox" name="ativo"{% if cfg.ativo %} checked{% endif %}> Assistente ligado para a empresa</label>
+  <label class="check"><input type="checkbox" name="sugerir_respostas"{% if cfg.sugerir_respostas %} checked{% endif %}> Quando um lead escrever e ficar sem resposta, já deixar uma resposta pronta</label>
+  <div class="ia-grade">
+    <div class="campo"><label>Dias sem resposta para avisar</label><input type="number" name="dias_sem_resposta" min="1" max="60" value="{{ cfg.dias_sem_resposta }}"></div>
+    <div class="campo"><label>Horário comercial: início</label><input type="number" name="hora_inicio" min="0" max="23" value="{{ cfg.hora_inicio }}"></div>
+    <div class="campo"><label>Horário comercial: fim</label><input type="number" name="hora_fim" min="1" max="24" value="{{ cfg.hora_fim }}"></div>
+    <div class="campo"><label>Sugestões por mês (limite)</label><input type="number" name="limite_mes" min="0" value="{{ cfg.limite_mes }}"></div>
+  </div>
+  <div class="campo"><label>Tom de voz</label><input name="tom" maxlength="200" value="{{ cfg.tom }}" placeholder="Ex.: consultivo, próximo e direto"></div>
+  <div class="campo"><label>Sobre a empresa e o que vocês vendem</label>
+    <textarea name="sobre" rows="8" maxlength="5000" placeholder="Produtos e serviços, diferenciais, para quem é, o que nunca prometer, links úteis (agenda, catálogo)...">{{ cfg.sobre }}</textarea>
+    <div class="muted ia-dica">A IA só usa o que estiver aqui e no histórico da conversa. Preço, prazo ou condição que não estiver escrito vira um campo entre colchetes para o vendedor completar.</div></div>
+  <button class="btn">Salvar</button>
+</form>
+<div class="card ia-config"><h2>Uso neste mês</h2>
+  <p>{{ uso.sugestoes|default:0 }} sugestões geradas de {{ cfg.limite_mes }}.</p>
+  <p class="muted">O histórico do lead é enviado à IA só para gerar a sugestão. Nada é enviado ao lead sem um vendedor revisar e clicar em enviar.</p></div>
+{% endblock %}

@@ -1,0 +1,38 @@
+/* Assistente de IA: painel dentro da conversa, lista de sugestões e configuração */
+.ia-painel { margin: 12px 0; border: 1.5px solid #d9cdfb; background: linear-gradient(180deg, #f8f5ff, #fff); border-radius: 12px; padding: 12px 14px; font-size: 13.5px; }
+.ia-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.ia-selo { font-weight: 700; color: #5b3fc4; font-size: 13px; }
+.ia-temp { font-size: 11.5px; font-weight: 700; border-radius: 99px; padding: 2px 9px; background: #eee; color: #444; }
+.ia-temp.quente { background: #ffe3dc; color: #b3361b; }
+.ia-temp.morno { background: #fff1cc; color: #8a5a00; }
+.ia-temp.frio { background: #e1efff; color: #1f5fa8; }
+.ia-linha { margin: 4px 0; line-height: 1.45; }
+.ia-quando b { color: var(--primary); }
+.ia-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 10px; }
+.ia-opcao { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.ia-titulo { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+.ia-texto { white-space: normal; line-height: 1.5; flex: 1; }
+.ia-botoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ia-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: 12.5px; }
+.ia-rodape form { margin: 0; }
+.ia-vazio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.ia-vazio form { margin: 0; }
+.ia-aviso { font-size: 12.5px; margin-top: 6px; }
+.ia-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 14px; }
+.ia-filtros a { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: inherit; text-decoration: none; font-size: 13px; }
+.ia-filtros a.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.ia-filtros .muted { margin-left: auto; font-size: 12.5px; }
+.ia-card { margin-bottom: 12px; }
+.ia-card.atrasada { border-left: 4px solid #e8590c; }
+.ia-card-cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 6px; }
+.ia-card-cab .ia-temp { margin-left: 6px; }
+.ia-sub { font-size: 12.5px; margin-top: 2px; }
+.ia-hora { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ia-hora .atraso { color: #c2410c; }
+.vazio-ia p { margin: 6px 0 0; }
+.ia-config { max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+.ia-config .check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.ia-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.ia-config input[type=number], .ia-config input[name=tom], .ia-config textarea { width: 100%; }
+.ia-dica { font-size: 12.5px; margin-top: 4px; }
+.mini-lista .ia-toque-txt { display: block; font-size: 12.5px; color: var(--muted); font-weight: 400; margin-top: 2px; }

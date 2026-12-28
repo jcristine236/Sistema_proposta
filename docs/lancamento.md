@@ -105,3 +105,29 @@ Em todas, cadastre como endereço de retorno (redirect URI):
 
 O que as APIs não permitem (e por isso não está no CRM): mensagens privadas no LinkedIn, YouTube, TikTok, X e
 Pinterest; comentários no TikTok, no X e no Pinterest; grupos do Facebook.
+
+## Assistente de IA (Conversas → Sugestões da IA)
+
+O assistente usa o **Claude**, da Anthropic, com uma chave **da plataforma**: o cliente final não cria conta nem
+vê nada de fora; ele só liga/desliga e ajusta tom, horário e limite em Configurações → Assistente de IA.
+
+1. Crie a conta da empresa em console.anthropic.com, cadastre a forma de pagamento e gere uma chave de API.
+   Defina um limite de gasto mensal no próprio console.
+2. No `.env` do servidor: `ANTHROPIC_API_KEY=<chave>`. Opcional: `IA_MODELO` (padrão `claude-opus-5-6`) e
+   `IA_ESFORCO` (`low`, `medium` ou `high`; padrão `medium`; mais alto pensa mais e custa mais).
+3. Rode `pip install -r requirements.txt` (biblioteca `anthropic`) e reinicie o painel e o trabalhador da fila.
+4. O servidor precisa chegar em `api.anthropic.com` (HTTPS de saída).
+
+Custo: cada sugestão manda até 40 mensagens do histórico e recebe 2 ou 3 textos. Na tabela atual do modelo padrão
+(US$ 4 por milhão de tokens de entrada e US$ 20 por milhão de saída), fica em torno de **US$ 0,03 a 0,10 por
+sugestão**, conforme o tamanho do histórico e o esforço. O limite por empresa (padrão 300 sugestões/mês) e o uso do
+mês aparecem na configuração; ajuste o limite conforme o plano vendido. Para baratear, `IA_MODELO=claude-sonnet-5-6`
+custa metade.
+
+Cuidados:
+- **LGPD**: o histórico do lead é enviado à Anthropic só para gerar a sugestão. Inclua a Anthropic como operadora
+  na política de privacidade e no contrato com os clientes.
+- O modelo padrão exige a retenção de dados de 30 dias da Anthropic (o padrão da conta). Em conta com retenção zero,
+  use `IA_MODELO=claude-opus-5-5`.
+- A chamada pede ao servidor da Anthropic para tentar outro modelo se o primeiro recusar (fallback automático).
+- A IA nunca envia nada: o vendedor revisa o texto e envia pela tela de sempre.

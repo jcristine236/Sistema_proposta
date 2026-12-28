@@ -1,0 +1,302 @@
+"""Assistente de IA: monta o pedido com o histórico de todos os canais, guarda a sugestão, acha leads parados,
+respeita limite e permissões, e leva o texto para a tela de envio (a IA nunca envia sozinha)."""
+
+import json
+from datetime import timedelta
+from types import SimpleNamespace
+from unittest import mock
+
+from django.test import override_settings
+from django.utils import timezone
+
+from agenda.models import Tarefa
+from assistente import ia, servicos
+from assistente.models import ConfigIA, Situacao, Sugestao, UsoIA
+from assistente.tarefas import varrer
+from contatos.models import Contato, Pessoa
+from conversas import correio
+from conversas.models import Conversa
+from fila.models import Trabalho
+from fila.trabalhador import executar
+from nucleo.models import Usuario
+from painel.tests.test_login import Base
+
+RESPOSTA = {
+    "leitura": "Lead pediu proposta e sumiu depois do preço.",
+    "temperatura": "morno",
+    "proximo_passo": "Marcar uma conversa de 15 minutos.",
+    "opcoes": [{"titulo": "Direta", "texto": "Oi Ana, conseguiu ver a proposta?"},
+               {"titulo": "Consultiva", "texto": "Ana, ficou alguma dúvida sobre [valor]?"}],
+    "canal": "whatsapp",
+    "enviar_em": "",
+    "motivo_horario": "Ela costuma responder no fim da manhã.",
+}
+
+
+def falsa_resposta(dados=None, stop="end_turn"):
+    return SimpleNamespace(
+        stop_reason=stop,
+        content=[SimpleNamespace(type="thinking", thinking=""),
+                 SimpleNamespace(type="text", text=json.dumps(dados or RESPOSTA))],
+        usage=SimpleNamespace(input_tokens=1200, output_tokens=300, cache_read_input_tokens=0,
+                              cache_creation_input_tokens=0))
+
+
+def cliente(resposta=None, efeito=None):
+    c = mock.MagicMock()
+    if efeito is not None:
+        c.beta.messages.create.side_effect = efeito
+    else:
+        c.beta.messages.create.return_value = resposta or falsa_resposta()
+    return c
+
+
+@override_settings(ANTHROPIC_API_KEY="chave-teste", IA_MODELO="modelo-teste", IA_ESFORCO="low")
+class AssistenteBase(Base):
+    def setUp(self):
+        self.admin = Usuario.objects.get(email="admin@propostas.local")
+        self.org = Contato.objects.create(empresa=self.caddi, organizacao="Padaria Boa", email="contato@padaria.com")
+        self.ana = Pessoa.objects.create(empresa=self.caddi, organizacao=self.org, nome="Ana", cargo="Sócia",
+                                         email="ana@padaria.com", celular="11999990000")
+        agora = timezone.now()
+        self.email = Conversa.objects.create(empresa=self.caddi, canal="email", caixa="vendas@caddi.com",
+                                             chave="t1", email="ana@padaria.com", nome="Ana", pessoa=self.ana,
+                                             contato=self.org, responsavel=self.admin)
+        self.wa = Conversa.objects.create(empresa=self.caddi, canal="whatsapp", caixa="whatsapp",
+                                          chave="5511999990000", nome="Ana", pessoa=self.ana, contato=self.org,
+                                          responsavel=self.admin)
+        self.msg(self.email, "entrada", "Quero uma proposta para 3 lojas.", agora - timedelta(days=6, hours=2))
+        self.msg(self.wa, "entrada", "Oi! Vi o e-mail, me manda por aqui", agora - timedelta(days=5, hours=20))
+        self.msg(self.wa, "saida", "Claro, segue a proposta: R$ 900/mês.", agora - timedelta(days=5))
+
+    def msg(self, conversa, direcao, texto, data):
+        n = Conversa.objects.get(id=conversa.id).ultima_em
+        correio._guardar(conversa, direcao=direcao, origem="recebida" if direcao == "entrada" else "crm",
+                         de="ana" if direcao == "entrada" else "nós", para="", assunto="Proposta", texto=texto,
+                         data=data, chave=f"{conversa.id}-{data.timestamp()}-{n}",
+                         autor=self.admin if direcao == "saida" else None)
+        conversa.refresh_from_db()
+
+
+class PedidoTest(AssistenteBase):
+    def test_pedido_junta_canais_e_padrao(self):
+        pedido, canais, padrao, msgs = servicos.montar_pedido(self.wa, "retomada", self.admin)
+        self.assertEqual(len(msgs), 3)  # e-mail e WhatsApp da mesma pessoa
+        self.assertIn("Quero uma proposta para 3 lojas.", pedido)
+        self.assertIn("R$ 900/mês", pedido)
+        self.assertIn("RETOMADA", pedido)
+        self.assertIn("Padaria Boa", pedido)
+        self.assertIn("<historico>", pedido)
+        self.assertEqual(canais[0], "whatsapp")
+        self.assertIn("email", canais)
+        self.assertEqual(padrao["respostas"], 2)
+
+    def test_melhor_horario_em_dia_util_e_no_comercial(self):
+        cfg = servicos.config(self.caddi)
+        sabado = timezone.make_aware(timezone.datetime(2026, 12, 26, 9, 0))
+        alvo = servicos.melhor_horario(cfg, {"horas": [11]}, sabado)
+        self.assertEqual(alvo.weekday(), 0)
+        self.assertEqual(alvo.hour, 11)
+        # hora fora do comercial é ignorada; sem histórico, 10h
+        alvo = servicos.melhor_horario(cfg, {"horas": [22]}, sabado)
+        self.assertEqual(alvo.hour, 10)
+
+
+class GerarTest(AssistenteBase):
+    def test_gera_e_guarda(self):
+        c = cliente()
+        with mock.patch.object(ia, "_cliente", return_value=c):
+            s = servicos.gerar(self.wa, "retomada", pedido_por=self.admin)
+        kw = c.beta.messages.create.call_args.kwargs
+        self.assertEqual(kw["model"], "modelo-teste")
+        self.assertEqual(kw["output_config"]["effort"], "low")
+        self.assertEqual(kw["output_config"]["format"]["schema"]["properties"]["canal"]["enum"][0], "whatsapp")
+        self.assertEqual(kw["thinking"], {"type": "adaptive"})
+        self.assertIn("Quero uma proposta", kw["messages"][0]["content"])
+        self.assertEqual(s.situacao, Situacao.PENDENTE)
+        self.assertEqual(len(s.opcoes), 2)
+        self.assertEqual(s.canal, "whatsapp")
+        self.assertEqual(s.dias_sem_resposta, 5)
+        self.assertEqual(s.responsavel, self.admin)
+        self.assertGreater(s.enviar_em, timezone.now())
+        self.assertEqual(s.base_em, self.wa.ultima_em)
+        uso = UsoIA.objects.get(empresa=self.caddi)
+        self.assertEqual((uso.sugestoes, uso.tokens_entrada, uso.tokens_saida), (1, 1200, 300))
+
+    def test_horario_da_ia_valido_e_canal_invalido(self):
+        amanha = timezone.localtime() + timedelta(days=1)
+        dados = dict(RESPOSTA, canal="sinal-de-fumaca", enviar_em=amanha.strftime("%Y-%m-%d 11:00"))
+        with mock.patch.object(ia, "_cliente", return_value=cliente(falsa_resposta(dados))):
+            s = servicos.gerar(self.wa, "retomada")
+        self.assertEqual(s.canal, "whatsapp")  # canal fora da lista: fica o da conversa
+        local = timezone.localtime(s.enviar_em)
+        self.assertEqual((local.date(), local.hour), (amanha.date(), 11))
+
+    def test_nova_sugestao_substitui_pendente(self):
+        with mock.patch.object(ia, "_cliente", return_value=cliente()):
+            a = servicos.gerar(self.wa, "retomada")
+            servicos.gerar(self.wa, "retomada")
+        a.refresh_from_db()
+        self.assertEqual(a.situacao, Situacao.VENCIDA)
+
+    def test_recusa_e_erro_viram_mensagem(self):
+        import anthropic
+        import httpx2
+
+        with mock.patch.object(ia, "_cliente", return_value=cliente(falsa_resposta(stop="refusal"))):
+            with self.assertRaisesMessage(ia.ErroIA, "preferiu não"):
+                servicos.gerar(self.wa, "retomada")
+        erro = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com"))
+        with mock.patch.object(ia, "_cliente", return_value=cliente(efeito=erro)):
+            with self.assertRaisesMessage(ia.ErroIA, "Não foi possível falar com a IA"):
+                servicos.gerar(self.wa, "retomada")
+        self.assertFalse(Sugestao.objects.exists())
+
+    def test_limite_do_mes_e_desligado(self):
+        cfg = servicos.config(self.caddi)
+        cfg.limite_mes = 0
+        cfg.save()
+        c = cliente()
+        with mock.patch.object(ia, "_cliente", return_value=c):
+            with self.assertRaisesMessage(ia.ErroIA, "sugestões do mês"):
+                servicos.gerar(self.wa, "retomada")
+        cfg.limite_mes, cfg.ativo = 10, False
+        cfg.save()
+        with mock.patch.object(ia, "_cliente", return_value=c):
+            with self.assertRaisesMessage(ia.ErroIA, "desligado"):
+                servicos.gerar(self.wa, "retomada")
+        c.beta.messages.create.assert_not_called()
+
+    @override_settings(ANTHROPIC_API_KEY="")
+    def test_sem_chave(self):
+        self.assertIn("ainda não foi ligado", servicos.disponivel(self.caddi))
+
+
+class VarreduraTest(AssistenteBase):
+    def test_acha_lead_parado_e_gera_uma_vez(self):
+        Conversa.objects.filter(id=self.email.id).update(arquivada=True)
+        with mock.patch.object(ia, "_cliente", return_value=cliente()) as fab:
+            varrer()
+            trabalhos = list(Trabalho.objects.filter(nome="assistente.sugerir"))
+            self.assertEqual(len(trabalhos), 1)
+            executar(trabalhos[0])
+            self.assertEqual(Sugestao.objects.filter(conversa=self.wa, tipo="retomada").count(), 1)
+            varrer()  # mesma situação: não pede de novo
+            self.assertEqual(Trabalho.objects.filter(nome="assistente.sugerir").count(), 1)
+            self.assertEqual(fab.call_count, 1)
+
+    def test_lead_respondeu_vence_a_retomada(self):
+        with mock.patch.object(ia, "_cliente", return_value=cliente()):
+            s = servicos.gerar(self.wa, "retomada")
+        self.msg(self.wa, "entrada", "Desculpa a demora! Vamos fechar.", timezone.now())
+        servicos.vencer_superadas()
+        s.refresh_from_db()
+        self.assertEqual(s.situacao, Situacao.VENCIDA)
+
+    def test_lead_esperando_resposta(self):
+        self.msg(self.wa, "entrada", "E o desconto para 3 lojas?", timezone.now() - timedelta(minutes=30))
+        tipos = {(c.id, t) for c, t in servicos.candidatas(self.caddi)}
+        self.assertIn((self.wa.id, "resposta"), tipos)
+        cfg = servicos.config(self.caddi)
+        cfg.sugerir_respostas = False
+        cfg.save()
+        self.assertNotIn((self.wa.id, "resposta"), {(c.id, t) for c, t in servicos.candidatas(self.caddi)})
+
+    def test_dias_configurados(self):
+        ConfigIA.objects.update_or_create(empresa=self.caddi, defaults={"dias_sem_resposta": 10})
+        self.assertNotIn(self.wa.id, [c.id for c, t in servicos.candidatas(self.caddi) if t == "retomada"])
+
+
+class TelasTest(AssistenteBase):
+    def sugestao(self):
+        with mock.patch.object(ia, "_cliente", return_value=cliente()):
+            return servicos.gerar(self.wa, "retomada")
+
+    def test_painel_na_conversa_e_gerar(self):
+        self.login()
+        r = self.client.get(f"/admin/conversas?c={self.wa.id}")
+        self.assertContains(r, "Sugerir retomada")
+        with mock.patch.object(ia, "_cliente", return_value=cliente()):
+            r = self.client.post("/admin/assistente/gerar", {"conversa": self.wa.id, "tipo": "retomada",
+                                                             "voltar": f"/admin/conversas?c={self.wa.id}"})
+        self.assertEqual(r.status_code, 302)
+        r = self.client.get(f"/admin/conversas?c={self.wa.id}")
+        self.assertContains(r, "Oi Ana, conseguiu ver a proposta?")
+        self.assertContains(r, "Usar este texto")
+        self.assertContains(r, "Lembrar no horário")
+
+    def test_erro_da_ia_aparece_na_conversa(self):
+        self.login()
+        with mock.patch.object(ia, "_cliente", return_value=cliente(falsa_resposta(stop="max_tokens"))):
+            self.client.post("/admin/assistente/gerar", {"conversa": self.wa.id, "tipo": "retomada",
+                                                         "voltar": f"/admin/conversas?c={self.wa.id}"})
+        r = self.client.get(f"/admin/conversas?c={self.wa.id}")
+        self.assertContains(r, "não conseguiu montar a sugestão")
+
+    def test_usar_leva_rascunho(self):
+        s = self.sugestao()
+        self.login()
+        r = self.client.post(f"/admin/assistente/{s.id}", {"acao": "usar", "opcao": "1"})
+        self.assertEqual(r.url, f"/admin/conversas?c={self.wa.id}#fim")
+        r = self.client.get(f"/admin/conversas?c={self.wa.id}")
+        self.assertContains(r, "Ana, ficou alguma dúvida sobre [valor]?</textarea>")
+        s.refresh_from_db()
+        self.assertEqual(s.situacao, Situacao.USADA)
+
+    def test_usar_em_outro_canal(self):
+        s = self.sugestao()
+        Sugestao.objects.filter(id=s.id).update(canal="email")
+        self.login()
+        r = self.client.post(f"/admin/assistente/{s.id}", {"acao": "usar", "opcao": "0"})
+        self.assertEqual(r.url, f"/admin/conversas?c={self.email.id}#fim")
+
+    def test_lembrar_cria_tarefa(self):
+        s = self.sugestao()
+        self.login()
+        self.client.post(f"/admin/assistente/{s.id}", {"acao": "lembrar", "opcao": "0", "voltar": "/admin/assistente"})
+        s.refresh_from_db()
+        t = Tarefa.objects.get(id=s.tarefa_id)
+        self.assertEqual(s.situacao, Situacao.AGENDADA)
+        self.assertEqual(t.prazo, s.enviar_em)
+        self.assertEqual(t.tipo, "whatsapp")
+        self.assertIn("conseguiu ver a proposta", t.notas)
+        self.assertEqual(t.pessoa, self.ana)
+
+    def test_lista_meu_dia_e_descartar(self):
+        s = self.sugestao()
+        Sugestao.objects.filter(id=s.id).update(enviar_em=timezone.now() - timedelta(hours=1))
+        self.login()
+        r = self.client.get("/admin/assistente")
+        self.assertContains(r, "Sem responder há 5 dias")
+        self.assertContains(r, "Oi Ana, conseguiu ver a proposta?")
+        r = self.client.get("/admin/meu-dia")
+        self.assertContains(r, "Toques da IA")
+        self.client.post(f"/admin/assistente/{s.id}", {"acao": "descartar"})
+        s.refresh_from_db()
+        self.assertEqual(s.situacao, Situacao.DESCARTADA)
+        self.assertNotContains(self.client.get("/admin/meu-dia"), "Toques da IA")
+
+    def test_vendedor_nao_ve_conversa_de_outro_nem_configura(self):
+        s = self.sugestao()
+        v = self.vendedor()
+        self.login(email=v.email)
+        self.assertEqual(self.client.post(f"/admin/assistente/{s.id}", {"acao": "usar"}).status_code, 404)
+        self.assertEqual(self.client.post("/admin/assistente/gerar", {"conversa": self.wa.id}).status_code, 404)
+        self.assertNotEqual(self.client.get("/admin/assistente/config").status_code, 200)
+        self.assertEqual(self.client.get("/admin/assistente").status_code, 200)
+
+    def test_config(self):
+        self.login()
+        r = self.client.post("/admin/assistente/config", {
+            "ativo": "1", "dias_sem_resposta": "5", "hora_inicio": "9", "hora_fim": "17", "limite_mes": "50",
+            "tom": "Leve", "sobre": "Vendemos sistemas para padarias."})
+        self.assertEqual(r.status_code, 302)
+        cfg = ConfigIA.objects.get(empresa=self.caddi)
+        self.assertEqual((cfg.dias_sem_resposta, cfg.hora_inicio, cfg.hora_fim, cfg.limite_mes), (5, 9, 17, 50))
+        self.assertFalse(cfg.sugerir_respostas)
+        r = self.client.post("/admin/assistente/config", {"hora_inicio": "18", "hora_fim": "9"})
+        self.assertContains(r, "precisa ser depois do início")
+        with mock.patch.object(ia, "_cliente", return_value=cliente()) as fab:
+            servicos.gerar(self.wa, "retomada")
+        self.assertIn("Vendemos sistemas para padarias.",
+                      fab.return_value.beta.messages.create.call_args.kwargs["messages"][0]["content"])
