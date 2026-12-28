@@ -37,3 +37,21 @@ def importar_historico(trabalho, caixa_id, dias=30):
 
     c = CaixaEnvio.objects.select_related("empresa").filter(pk=caixa_id, sincronizar=True).first()
     return {"trazidas": importar(c.empresa, c, dias) if c else 0}
+
+
+@tarefa("conversas.baixar_anexos", modulo="conversas", max_tentativas=4)
+def baixar_anexos(trabalho, mensagem_id):
+    from conversas.correio import baixar_anexos as baixar
+    from conversas.models import Mensagem
+    from integracoes.microsoft import ErroMicrosoft
+
+    m = Mensagem.objects.select_related("conversa", "empresa").filter(pk=mensagem_id).first()
+    if m is None or not m.graph_id:
+        return {"trazidos": 0}
+    try:
+        return {"trazidos": baixar(m)}
+    except ErroMicrosoft as e:
+        if e.temporario:
+            raise
+        Mensagem.objects.filter(pk=m.pk).update(anexos_obs="Não foi possível trazer os anexos: veja no Outlook")
+        return {"erro": str(e)[:200]}

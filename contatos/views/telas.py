@@ -365,8 +365,12 @@ def _tela_perfil(request, r, valores=None, **msg):
     from nucleo.eventos import consultar
 
     ids = {"pessoa_id": r.id} if pessoa else {"contato_id": r.id}
-    ctx["emails"] = consultar("conversas.do_contato", empresa, padrao=[], usuario=u, **ids)
-    ctx["pode_email"] = pode(u, "conversas", "responder") and consultar("conversas.ligado", empresa, padrao=False)
+    ctx["conversas_on"] = pode(u, "conversas", "ver") and consultar("conversas.ligado", empresa, padrao=False)
+    ctx["historico"] = consultar("conversas.historico", empresa, padrao=[], usuario=u, **ids) \
+        if ctx["conversas_on"] else []
+    ctx["canais"] = consultar("conversas.canais", empresa, padrao=[], **ids) \
+        if pode(u, "conversas", "responder") else []
+    ctx["filtro_hist"] = "&".join(f"{k.split('_')[0]}={v}" for k, v in ids.items())
     ctx.update(naturezas=list(fg.NATUREZAS.items()), portes=list(fg.PORTES.items()),
                faixas=list(fg.FUNCIONARIOS.items()), situacoes_lead=list(fg.SITUACOES_LEAD.items()),
                natureza_conhecida=getattr(r, "natureza", None) in fg.NATUREZAS)

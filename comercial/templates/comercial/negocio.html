@@ -10,7 +10,7 @@
   </div>
   <div class="acoes-linha">
     {% if n.status == "ganho" %}<span class="selo ganho" style="font-size:13px;padding:6px 14px">Ganho em {{ n.fechado_em|data_br }}</span>{% elif n.status == "perdido" %}<span class="selo perdido" style="font-size:13px;padding:6px 14px">Perdido: {{ n.motivo_perda }}</span>{% endif %}
-    {% if pode_email %}<a class="btn claro" href="/admin/conversas/novo?{% if n.pessoa_id %}pessoa={{ n.pessoa_id }}{% else %}contato={{ n.contato_id }}{% endif %}&voltar={{ url|urlencode }}">Enviar e-mail</a>{% endif %}
+    {% include "conversas/_chamar.html" with voltar=url %}
     {% if pode_proposta %}<a class="btn claro" href="{{ url }}/proposta">Gerar proposta</a>{% endif %}
     {% if pode_editar %}{% if n.status == "aberto" %}
       {% for e in etapas %}{% if e.tipo == "ganho" %}<form method="post" action="{{ url }}/etapa">{% csrf_token %}<input type="hidden" name="etapa" value="{{ e.id }}"><button class="btn" style="background:#16a34a;border-color:#16a34a">Ganho</button></form>{% endif %}{% endfor %}
@@ -81,7 +81,7 @@
           <div class="linha2"><div class="campo"><label>Tipo</label><select name="tipo">{% for k, nome in tipos_compromisso %}<option value="{{ k }}">{{ nome }}</option>{% endfor %}</select></div><div class="campo"><label>Local ou link</label><input name="local" placeholder="Endereço"><input name="link" placeholder="Link da reunião online" style="margin-top:6px"></div></div>
           <button class="btn pequeno">Agendar</button></form></details>
     </div>
-    {% if emails %}{% include "conversas/_do_contato.html" with lista=emails %}{% endif %}
+    {% if conversas_on %}{% include "conversas/_historico.html" %}{% endif %}
     <div class="card" id="linha-do-tempo"><h2>Linha do tempo</h2>
       <form method="post" action="{{ url }}/nota" class="nota-form" style="margin-bottom:14px">{% csrf_token %}<textarea name="texto" placeholder="Nota sobre o negócio..." required></textarea><div style="text-align:right;margin-top:6px"><button class="btn pequeno">Salvar nota</button></div></form>
       {% if atividades %}<ul class="tl">{% for a in atividades %}<li class="{{ a.tipo }}"><div class="quando">{{ a.criado_em|data_hora_br }}{% if a.autor %} · {{ a.autor.nome }}{% endif %}</div><div><b>{{ a.titulo }}</b></div>{% if a.texto %}<div class="texto">{{ a.texto }}</div>{% endif %}</li>{% endfor %}</ul>{% else %}<div class="vazio">Nada ainda.</div>{% endif %}

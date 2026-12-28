@@ -1,0 +1,12 @@
+<div class="card" id="conversas"><h2>Conversas com o lead{% if historico %} <span class="muted" style="font-weight:400;font-size:13px">· todos os canais</span>{% endif %}</h2>
+  {% if historico %}<div class="hist-msgs">{% for m in historico %}<div class="hist-msg {% if m.entrada %}entrada{% else %}saida{% endif %}">
+    <div class="cab"><span class="selo canal-{{ m.canal }}">{{ m.canal_rotulo }}</span><b>{{ m.quem }}</b><span>{{ m.data|data_hora_br }}</span>{% if m.origem %}<span class="selo">{{ m.origem }}</span>{% endif %}</div>
+    {% if m.assunto %}<div class="assunto">{{ m.assunto }}</div>{% endif %}
+    <div class="corpo">{{ m.texto|default:"(sem texto)" }}{% if m.cortado %}… <a href="{{ m.link }}">continuar lendo</a>{% endif %}</div>
+    {% if m.arquivos %}<div class="arquivos">{% for a in m.arquivos %}<a href="/admin/conversas/anexos/{{ a.id }}">📎 {{ a.nome }}</a> <span class="muted">({{ a.tamanho|filesizeformat }})</span>{% endfor %}</div>{% endif %}
+    {% if m.anexos_obs %}<div class="muted" style="font-size:12.5px">{% if m.anexos_obs == "baixando" %}Trazendo os anexos do Outlook...{% else %}{{ m.anexos_obs }}{% endif %}</div>{% endif %}
+    <a class="muted" style="font-size:12.5px" href="{{ m.link }}">abrir conversa</a>
+  </div>{% endfor %}</div>
+  <div style="margin-top:10px"><a class="btn claro pequeno" href="/admin/conversas?ver=todas&{{ filtro_hist }}">Ver tudo em Conversas</a></div>
+  {% else %}<div class="vazio">Nenhuma mensagem trocada ainda.{% if canais %} Use <b>Chamar</b> para falar com o lead por e-mail ou WhatsApp.{% endif %}</div>{% endif %}
+</div>

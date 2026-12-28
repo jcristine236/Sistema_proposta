@@ -138,10 +138,104 @@ def _guardar(conversa, *, direcao, origem, de, para, assunto, texto, data, chave
     return m
 
 
+# ------------------------------------------------------------------ anexos
+
+ANEXO_MAX = 15 * 1024 * 1024  # por arquivo, ao enviar
+ANEXOS_TOTAL = 20 * 1024 * 1024  # por e-mail, ao enviar (limites dos servidores, com folga)
+ANEXOS_QTD = 10
+RECEBIDO_MAX = 25 * 1024 * 1024  # por arquivo trazido do Outlook
+BLOQUEADAS = {"exe", "bat", "cmd", "com", "scr", "pif", "vbs", "vbe", "js", "jse", "wsf", "wsh", "msi", "msp",
+              "ps1", "jar", "hta", "cpl", "lnk", "reg", "dll"}
+
+
+def nome_seguro(nome: str) -> str:
+    return re.sub(r"[\x00-\x1f/\\]", "_", (nome or "anexo").strip())[:200] or "anexo"
+
+
+def ler_uploads(arquivos) -> list[dict]:
+    """Arquivos escolhidos no formulário → [{"nome", "mime", "conteudo"}], conferindo limites e tipos."""
+    lista, total = [], 0
+    arquivos = [a for a in arquivos if a and a.size]
+    if len(arquivos) > ANEXOS_QTD:
+        raise ErroEnvio(f"No máximo {ANEXOS_QTD} anexos por e-mail.")
+    for a in arquivos:
+        nome = nome_seguro(a.name)
+        if nome.rsplit(".", 1)[-1].lower() in BLOQUEADAS:
+            raise ErroEnvio(f"“{nome}”: este tipo de arquivo é bloqueado pelos provedores de e-mail. Envie compactado "
+                            "(.zip) ou por link.")
+        if a.size > ANEXO_MAX:
+            raise ErroEnvio(f"“{nome}” passa de 15 MB. Envie por link (OneDrive, Google Drive).")
+        total += a.size
+        if total > ANEXOS_TOTAL:
+            raise ErroEnvio("Os anexos somam mais de 20 MB. Envie os maiores por link.")
+        lista.append({"nome": nome, "mime": (a.content_type or "application/octet-stream")[:100],
+                      "conteudo": b"".join(a.chunks())})
+    return lista
+
+
+def pasta_arquivos():
+    from django.conf import settings
+
+    pasta = settings.UPLOAD_DIR / "conversas"
+    pasta.mkdir(parents=True, exist_ok=True)
+    return pasta
+
+
+def guardar_arquivos(mensagem, arquivos: list[dict]) -> int:
+    import secrets
+
+    from conversas.models import Arquivo
+
+    pasta = pasta_arquivos()
+    for a in arquivos:
+        nome_arquivo = secrets.token_hex(16)
+        with open(pasta / nome_arquivo, "xb") as saida:
+            saida.write(a["conteudo"])
+        Arquivo.objects.create(empresa=mensagem.empresa, mensagem=mensagem, arquivo=nome_arquivo,
+                               nome=nome_seguro(a["nome"]), mime=(a.get("mime") or "application/octet-stream")[:100],
+                               tamanho=len(a["conteudo"]))
+    return len(arquivos)
+
+
+def _anexos_recebidos(m, arquivos: list[dict]) -> None:
+    """IMAP já traz os arquivos; do Microsoft 365 a fila baixa depois (não atrasa a leitura da caixa)."""
+    from fila.tarefas import enfileirar
+
+    if arquivos:
+        guardar_arquivos(m, arquivos)
+    elif m.anexos and m.graph_id:
+        Mensagem.objects.filter(pk=m.pk).update(anexos_obs="baixando")
+        enfileirar("conversas.baixar_anexos", empresa=m.empresa, chave=f"anexos:{m.id}", mensagem_id=m.id)
+
+
+def baixar_anexos(m) -> int:
+    """Traz do Microsoft 365 os arquivos anexos da mensagem (sem imagens da assinatura nem e-mails anexados)."""
+    from integracoes import microsoft
+
+    empresa, caixa = m.empresa, m.conversa.caixa
+    ja = set(m.arquivos.values_list("nome", flat=True))
+    trazidos, grandes = 0, 0
+    for a in microsoft.anexos_da_mensagem(empresa, caixa, m.graph_id):
+        if a.get("isInline") or a.get("@odata.type") != "#microsoft.graph.fileAttachment" or a.get("name") in ja:
+            continue
+        if (a.get("size") or 0) > RECEBIDO_MAX:
+            grandes += 1
+            continue
+        try:
+            conteudo = microsoft.baixar_anexo(empresa, caixa, m.graph_id, a["id"], RECEBIDO_MAX)
+        except ValueError:
+            grandes += 1
+            continue
+        trazidos += guardar_arquivos(m, [{"nome": a.get("name"), "mime": a.get("contentType"), "conteudo": conteudo}])
+    obs = f"{grandes} arquivo(s) acima de 25 MB ficaram só no Outlook" if grandes else ""
+    Mensagem.objects.filter(pk=m.pk).update(anexos_obs=obs)
+    return trazidos
+
+
 # ------------------------------------------------------------------ envio pelo CRM
 
 def enviar(empresa, usuario, *, para: str, texto: str, assunto: str = "", nome: str = "", contato=None, pessoa=None,
-           conversa: Conversa | None = None, rastrear: bool = True) -> Mensagem:
+           conversa: Conversa | None = None, rastrear: bool = True, anexos: list | None = None) -> Mensagem:
     """Envia agora (o vendedor espera o resultado). Erros viram ErroEnvio com a explicação."""
     from integracoes import microsoft
 
@@ -182,10 +276,11 @@ def enviar(empresa, usuario, *, para: str, texto: str, assunto: str = "", nome: 
     try:
         if via == "microsoft365":
             responder = anterior.graph_id if anterior and anterior.graph_id and conversa.caixa == caixa else None
-            r = microsoft.enviar(empresa, caixa, assunto, m.html, para, nome, responder_a=responder)
+            r = microsoft.enviar(empresa, caixa, assunto, m.html, para, nome, responder_a=responder, anexos=anexos or [])
             graph_id, msgid, chave = r.get("id", ""), r.get("internetMessageId", ""), r.get("conversationId", "")
         else:
-            graph_id, msgid, chave = "", _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior), ""
+            graph_id, msgid, chave = "", _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior,
+                                               anexos or []), ""
     except microsoft.ErroMicrosoft as e:
         _falhou(envio, microsoft.explicar(e))
     except (smtplib.SMTPException, OSError, ValueError) as e:
@@ -203,7 +298,9 @@ def enviar(empresa, usuario, *, para: str, texto: str, assunto: str = "", nome: 
                              contato=contato, pessoa=pessoa, responsavel=usuario)
     msg = _guardar(conversa, direcao=Direcao.SAIDA, origem=Origem.CRM, de=caixa, para=[para], assunto=assunto,
                    texto=texto, data=agora, chave=f"crm:{envio.id}", message_id=msgid, graph_id=graph_id, envio=envio,
-                   autor=usuario)
+                   autor=usuario, anexos=bool(anexos))
+    if msg is not None and anexos:
+        guardar_arquivos(msg, anexos)
     conversa.nao_lida = False
     if conversa.responsavel_id is None:
         conversa.responsavel = usuario
@@ -220,7 +317,7 @@ def _falhou(envio, motivo: str):
     raise ErroEnvio(motivo)
 
 
-def _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior) -> str:
+def _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior, anexos) -> str:
     from email.utils import make_msgid
 
     msgid = make_msgid(domain=dominio(caixa) or None)
@@ -235,6 +332,8 @@ def _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior) -> 
                                  to=[f"{nome} <{para}>" if nome else para], connection=conexao(empresa, config),
                                  headers=cab)
     msg.attach_alternative(m.html, "text/html")
+    for a in anexos:
+        msg.attach(a["nome"], a["conteudo"], a["mime"])
     msg.send()
     return msgid
 
@@ -284,6 +383,8 @@ def registrar_recebida(empresa, d: dict, envio_id=None) -> Mensagem | None:
     m = _guardar(conversa, direcao=Direcao.ENTRADA, origem=Origem.RECEBIDA, de=d.get("de", ""), para=d.get("para") or [],
                  assunto=d.get("assunto", ""), texto=d.get("texto", ""), data=_data(d.get("data")), chave=d.get("chave"),
                  message_id=d.get("message_id", ""), graph_id=d.get("graph_id", ""), anexos=bool(d.get("anexos")))
+    if m is not None:
+        _anexos_recebidos(m, d.get("arquivos") or [])
     if m is not None and envio is None:
         # resposta a envio já vai para a linha do tempo pelo Marketing ("Respondeu o e-mail")
         registrar_atividade(empresa, titulo=f"E-mail recebido: {m.assunto[:150]}", texto=texto_novo(m.texto)[:600],
@@ -330,6 +431,7 @@ def registrar_enviada(empresa, r, usuario=None) -> Mensagem | None:
                  texto=r.texto, data=r.data, chave=r.chave, message_id=msgid, graph_id=r.graph_id, autor=usuario,
                  anexos=r.anexos)
     if m is not None:
+        _anexos_recebidos(m, r.arquivos)
         registrar_atividade(empresa, titulo=f"E-mail enviado pelo Outlook: {m.assunto[:150]}",
                             texto=texto_novo(m.texto)[:600], tipo="email", modulo="conversas", link=link(conversa),
                             autor=usuario, contato_id=contato.id if contato else None,

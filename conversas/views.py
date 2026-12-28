@@ -52,6 +52,10 @@ def caixa(request):
             qs = qs.filter(responsavel=u)
         elif ver == "nao_lidas":
             qs = qs.filter(nao_lida=True)
+    if request.GET.get("pessoa"):
+        qs = qs.filter(pessoa_id=request.GET["pessoa"])
+    elif request.GET.get("contato"):
+        qs = qs.filter(Q(contato_id=request.GET["contato"]) | Q(pessoa__organizacao_id=request.GET["contato"]))
     if q:
         qs = qs.filter(Q(assunto__icontains=q) | Q(email__icontains=q) | Q(nome__icontains=q) |
                        Q(contato__organizacao__icontains=q) | Q(previa__icontains=q))
@@ -63,7 +67,7 @@ def caixa(request):
         if atual.nao_lida and (atual.responsavel_id in (None, u.id)):
             atual.nao_lida = False
             atual.save(update_fields=["nao_lida"])
-        for m in atual.mensagens.select_related("envio", "autor"):
+        for m in atual.mensagens.select_related("envio", "autor").prefetch_related("arquivos"):
             m.novo = correio.texto_novo(m.texto) if m.direcao == Direcao.ENTRADA else m.texto
             m.tem_historico = m.direcao == Direcao.ENTRADA and len(m.novo) < len(m.texto.strip())
             m.aberto_em = m.envio.aberto_em if m.envio_id and m.origem == Origem.CRM else None
@@ -78,7 +82,9 @@ def caixa(request):
         "pode_gerenciar": pode(u, "conversas", "gerenciar"),
         "usuarios": _usuarios(empresa) if atual else [],
         "configurado": config_de(empresa) is not None,
-        "qs_lista": urlencode({k: v for k, v in (("ver", ver), ("q", q)) if v}),
+        "qs_lista": urlencode({k: v for k, v in (("ver", ver), ("q", q), ("contato", request.GET.get("contato", "")),
+                                                 ("pessoa", request.GET.get("pessoa", ""))) if v}),
+        "filtro_contato": request.GET.get("contato") or request.GET.get("pessoa") or "",
         "msg": request.GET.get("ok") == "1" and "E-mail enviado." or "",
         "erro": request.session.pop("conversas_erro", ""),
         "rascunho": request.session.pop("conversas_rascunho", ""),
@@ -90,9 +96,12 @@ def caixa(request):
 def responder(request, cid):
     c = _conversa(request, cid)
     destino = f"{correio.link(c)}#fim"
+    if c.canal != "email":
+        raise Http404
     try:
+        anexos = correio.ler_uploads(request.FILES.getlist("anexos"))
         correio.enviar(request.empresa, request.usuario, para=c.email, texto=request.POST.get("texto", ""),
-                       conversa=c, rastrear=bool(request.POST.get("rastrear")))
+                       conversa=c, rastrear=bool(request.POST.get("rastrear")), anexos=anexos)
     except correio.ErroEnvio as e:
         request.session["conversas_erro"] = str(e)
         request.session["conversas_rascunho"] = request.POST.get("texto", "")[:20000]
@@ -166,9 +175,10 @@ def novo(request):
             try:
                 p = Pessoa.objects.filter(empresa=empresa, id=op["pessoa"]).first() if op["pessoa"] else None
                 org = Contato.objects.filter(empresa=empresa, id=op["contato"]).first() if op["contato"] else None
+                anexos = correio.ler_uploads(request.FILES.getlist("anexos"))
                 m = correio.enviar(empresa, u, para=op["email"], nome=op["nome"], assunto=request.POST.get("assunto", ""),
                                    texto=request.POST.get("texto", ""), contato=org, pessoa=p,
-                                   rastrear=bool(request.POST.get("rastrear")))
+                                   rastrear=bool(request.POST.get("rastrear")), anexos=anexos)
                 return redirect(f"{correio.link(m.conversa)}&ok=1#fim")
             except correio.ErroEnvio as e:
                 erro = str(e)
@@ -218,4 +228,60 @@ def minha_caixa(request):
         "disponivel": disponivel, "caixa": c, "email": email, "ok": ok,
         "configurado": config is not None,
         "pode_configurar": pode(u, "envio_email", "editar"),
+    })
+
+
+@exige_sessao("conversas")
+def baixar(request, aid):
+    """Anexo de uma mensagem: só de conversa que o usuário vê; sempre como download."""
+    import re
+
+    from django.http import FileResponse
+
+    from conversas.models import Arquivo
+
+    a = Arquivo.objects.filter(id=aid, empresa=request.empresa).select_related("mensagem").first() \
+        if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", aid) else None
+    if a is None or not visiveis(request.empresa, request.usuario).filter(id=a.mensagem.conversa_id).exists():
+        raise Http404
+    caminho = correio.pasta_arquivos() / a.arquivo
+    if not caminho.is_file():
+        raise Http404
+    resp = FileResponse(open(caminho, "rb"), as_attachment=True, filename=a.nome, content_type="application/octet-stream")
+    resp["X-Content-Type-Options"] = "nosniff"
+    resp["Content-Security-Policy"] = "default-src 'none'; sandbox"
+    resp["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@exige_sessao("conversas", "responder")
+def whatsapp(request):
+    """Chamar no WhatsApp pelo CRM: registra a mensagem na conversa e abre o WhatsApp (Web ou app) com ela.
+    Enquanto o WhatsApp não está ligado ao CRM, as respostas não voltam para cá."""
+    from conversas import whatsapp as wa
+
+    empresa, u = request.empresa, request.usuario
+    dados = request.POST if request.method == "POST" else request.GET
+    pessoa = Pessoa.objects.filter(empresa=empresa, id=dados.get("pessoa"), excluido_em__isnull=True) \
+        .select_related("organizacao").first() if dados.get("pessoa") else None
+    contato = (pessoa.organizacao if pessoa else None) or (Contato.objects.filter(
+        empresa=empresa, id=dados.get("contato"), excluido_em__isnull=True).first() if dados.get("contato") else None)
+    opcoes = wa.numeros(contato, pessoa)
+    numero = wa.normalizar(dados.get("numero") or "") or (opcoes[0]["numero"] if opcoes else "")
+    escolhido = next((o for o in opcoes if o["numero"] == numero), None)
+    voltar = _voltar(dados.get("voltar", ""), "")
+    erro = ""
+    if request.method == "POST":
+        texto = (request.POST.get("texto") or "").strip()[:4000]
+        if escolhido is None:
+            erro = "Escolha um número do contato."
+        elif not texto:
+            erro = "Escreva a mensagem."
+        else:
+            url = wa.registrar_e_link(empresa, u, escolhido, texto)
+            return redirect(url)
+    return render(request, "conversas/whatsapp.html", {
+        "pessoa": pessoa, "contato": contato, "opcoes": opcoes, "numero": numero, "erro": erro, "voltar": voltar,
+        "texto": request.POST.get("texto", "") if request.method == "POST" else "",
+        "historico": wa.historico(empresa, numero) if numero else [],
     })

@@ -46,6 +46,8 @@ _CORTE_CITACAO = re.compile(
     r"on .{5,80} wrote:)", re.I | re.M)
 _EMAIL = re.compile(r"[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _MSGID = re.compile(r"<[^<>\s]+@[^<>\s]+>")
+ANEXO_MAX = 25 * 1024 * 1024  # por arquivo (o que passar fica só na caixa de e-mail)
+ANEXOS_TOTAL = 50 * 1024 * 1024
 
 
 @dataclass
@@ -63,6 +65,7 @@ class Recebida:
     nome_de: str = ""
     para: list = field(default_factory=list)  # destinatários (para e cópia), normalizados
     anexos: bool = False
+    arquivos: list = field(default_factory=list)  # IMAP: [{"nome", "mime", "conteudo": bytes}]
 
     @property
     def message_id(self) -> str:
@@ -73,7 +76,7 @@ class Recebida:
         return {"chave": self.chave, "caixa": self.caixa, "de": self.de, "nome_de": self.nome_de, "para": self.para,
                 "assunto": self.assunto, "data": self.data.isoformat() if self.data else "", "texto": self.texto[:60000],
                 "conversa_id": self.conversa_id, "graph_id": self.graph_id, "message_id": self.message_id,
-                "ids_citados": self.ids_citados[:50], "anexos": self.anexos}
+                "ids_citados": self.ids_citados[:50], "anexos": self.anexos, "arquivos": self.arquivos}
 
     @property
     def ids_citados(self) -> list[str]:
@@ -283,7 +286,18 @@ def _de_email(caixa: str, chave: str, bruto: bytes) -> Recebida:
                 break
     de = getaddresses([cab.get("from", "")])
     para = [normalizar(e) for _, e in getaddresses([cab.get("to", ""), cab.get("cc", "")]) if e]
-    anexos = any(p.get_content_disposition() == "attachment" for p in msg.walk())
+    arquivos, total = [], 0
+    for p in msg.walk():
+        if p.get_content_disposition() != "attachment" or p.get_content_maintype() == "multipart":
+            continue
+        try:
+            conteudo = p.get_payload(decode=True) or b""
+        except (LookupError, ValueError):
+            continue
+        total += len(conteudo)
+        if len(conteudo) <= ANEXO_MAX and total <= ANEXOS_TOTAL:
+            arquivos.append({"nome": p.get_filename() or "anexo", "mime": p.get_content_type(), "conteudo": conteudo})
+    anexos = total > 0
     data = None
     try:
         data = parsedate_to_datetime(cab["date"]) if cab.get("date") else None
@@ -292,7 +306,7 @@ def _de_email(caixa: str, chave: str, bruto: bytes) -> Recebida:
     return Recebida(chave=f"imap:{cab.get('message-id') or chave}", caixa=caixa, de=normalizar(de[0][1] if de else ""),
                     nome_de=(de[0][0] if de else "")[:200], assunto=cab.get("subject", ""), data=data, cabecalhos=cab,
                     texto="\n".join(partes), tipo_conteudo=msg.get_content_type() + " " + cab.get("content-type", ""),
-                    para=para, anexos=anexos)
+                    para=para, anexos=anexos, arquivos=arquivos)
 
 
 def ler_imap(empresa, dados: dict, caixa: str) -> int:

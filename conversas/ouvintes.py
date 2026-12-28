@@ -29,18 +29,65 @@ def ligado(empresa):
     return True
 
 
-@fornecer("conversas.do_contato", modulo="conversas")
-def do_contato(empresa, usuario, contato_id=None, pessoa_id=None, limite=8):
-    """Últimas conversas de e-mail com o contato (empresa e as pessoas dela) ou com a pessoa."""
-    qs = visiveis(empresa, usuario)
-    if pessoa_id:
-        qs = qs.filter(pessoa_id=pessoa_id)
-    elif contato_id:
-        from django.db.models import Q
+def _das(qs, contato_id, pessoa_id):
+    from django.db.models import Q
 
-        qs = qs.filter(Q(contato_id=contato_id) | Q(pessoa__organizacao_id=contato_id))
-    else:
+    if pessoa_id and contato_id:
+        return qs.filter(Q(pessoa_id=pessoa_id) | Q(contato_id=contato_id) | Q(pessoa__organizacao_id=contato_id))
+    if pessoa_id:
+        return qs.filter(pessoa_id=pessoa_id)
+    return qs.filter(Q(contato_id=contato_id) | Q(pessoa__organizacao_id=contato_id))
+
+
+@fornecer("conversas.historico", modulo="conversas")
+def historico(empresa, usuario, contato_id=None, pessoa_id=None, limite=40):
+    """Mensagens de todos os canais com o lead (a empresa e as pessoas dela), da mais antiga para a mais nova."""
+    from conversas.models import Mensagem
+
+    if not (contato_id or pessoa_id):
         return []
-    return [{"id": c.id, "assunto": c.assunto or "(sem assunto)", "previa": c.previa, "ultima_em": c.ultima_em,
-             "nao_lida": c.nao_lida, "entrada": c.ultima_direcao == "entrada", "link": correio.link(c)}
-            for c in qs.order_by("-ultima_em")[:limite]]
+    conversas = _das(visiveis(empresa, usuario), contato_id, pessoa_id)
+    ms = (Mensagem.objects.filter(empresa=empresa, conversa__in=conversas)
+          .select_related("conversa", "autor").prefetch_related("arquivos").order_by("-data")[:limite])
+    saida = []
+    for m in reversed(list(ms)):
+        c = m.conversa
+        texto = correio.texto_novo(m.texto) if m.direcao == "entrada" else m.texto
+        saida.append({
+            "canal": c.canal, "canal_rotulo": c.get_canal_display(), "entrada": m.direcao == "entrada",
+            "quem": (c.nome or c.email) if m.direcao == "entrada" else (m.autor.nome if m.autor else m.de),
+            "data": m.data, "assunto": m.assunto if c.canal == "email" else "", "texto": texto[:1200],
+            "cortado": len(texto) > 1200, "origem": m.get_origem_display() if m.origem != "recebida" else "",
+            "arquivos": [{"id": a.id, "nome": a.nome, "tamanho": a.tamanho} for a in m.arquivos.all()],
+            "anexos_obs": m.anexos_obs, "link": correio.link(c),
+        })
+    return saida
+
+
+@fornecer("conversas.canais", modulo="conversas")
+def canais(empresa, contato_id=None, pessoa_id=None):
+    """Por onde dá para chamar o lead, já com o endereço da tela de Conversas que dispara cada canal."""
+    from contatos.models import Contato, Pessoa
+    from conversas import whatsapp as wa
+
+    pessoa = Pessoa.objects.filter(empresa=empresa, id=pessoa_id, excluido_em__isnull=True) \
+        .select_related("organizacao").first() if pessoa_id else None
+    contato = Contato.objects.filter(empresa=empresa, id=contato_id, excluido_em__isnull=True).first() \
+        if contato_id else (pessoa.organizacao if pessoa else None)
+    saida, vistos = [], set()
+    pessoas = [pessoa] if pessoa else []
+    if contato is not None:
+        pessoas += [p for p in contato.pessoas.filter(excluido_em__isnull=True) if p not in pessoas]
+    for p in pessoas:
+        if p.email and p.email.lower() not in vistos:
+            vistos.add(p.email.lower())
+            saida.append({"canal": "email", "rotulo": "E-mail", "nome": p.nome, "destino": p.email.lower(),
+                          "url": f"/admin/conversas/novo?pessoa={p.id}&para={p.email.lower()}"})
+    if contato is not None and contato.email and contato.email.lower() not in vistos:
+        saida.append({"canal": "email", "rotulo": "E-mail", "nome": contato.organizacao, "destino": contato.email.lower(),
+                      "url": f"/admin/conversas/novo?contato={contato.id}&para={contato.email.lower()}"})
+    for o in wa.numeros(contato, None) if contato else wa.numeros(None, pessoa):
+        alvo = f"pessoa={o['pessoa'].id}" if o["pessoa"] else f"contato={o['contato'].id}"
+        saida.append({"canal": "whatsapp", "rotulo": "WhatsApp", "nome": o["nome"], "destino": f"+{o['numero']}",
+                      "url": f"/admin/conversas/whatsapp?{alvo}&numero={o['numero']}"})
+    return saida

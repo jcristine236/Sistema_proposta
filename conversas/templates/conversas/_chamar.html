@@ -1,0 +1,4 @@
+{% if canais %}<details class="chamar"><summary class="btn claro{% if pequeno %} pequeno{% endif %}">Chamar ▾</summary>
+  <div class="chamar-menu">{% for c in canais %}<a href="{{ c.url }}&voltar={{ voltar|urlencode }}"><span class="selo canal-{{ c.canal }}">{{ c.rotulo }}</span> <b>{{ c.nome }}</b> <span class="muted">{{ c.destino }}</span></a>{% endfor %}
+    <div class="muted" style="font-size:12px;padding:6px 10px 2px">Abre a tela de Conversas do canal escolhido.</div></div>
+</details>{% endif %}

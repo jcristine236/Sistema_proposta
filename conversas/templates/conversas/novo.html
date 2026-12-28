@@ -9,7 +9,7 @@
 {% if not configurado %}<div class="alerta">O envio de e-mail da empresa ainda não foi configurado (Configurações → Envio de e-mail).</div>{% endif %}
 {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
 <div class="card" style="max-width:820px">
-  <form method="post" data-enviando="Enviando...">{% csrf_token %}
+  <form method="post" enctype="multipart/form-data" data-enviando="Enviando...">{% csrf_token %}
     {% if pessoa %}<input type="hidden" name="pessoa" value="{{ pessoa.id }}">{% endif %}{% if contato %}<input type="hidden" name="contato" value="{{ contato.id }}">{% endif %}
     <input type="hidden" name="voltar" value="{{ voltar }}">
     <div class="campo"><label>Para</label>
@@ -21,6 +21,8 @@
     <div class="campo"><label>Assunto</label><input name="assunto" value="{{ v.assunto|default:'' }}" required maxlength="250"></div>
     <div class="campo"><label>Mensagem</label><textarea name="texto" required rows="12" placeholder="Olá {% templatetag openvariable %}contato.primeiro_nome{% templatetag closevariable %}, ...">{{ v.texto|default:'' }}</textarea>
       <div class="muted" style="font-size:12.5px;margin-top:4px">Texto simples, como no Outlook. Dá para usar **negrito**, [link](https://...) e variáveis como {% templatetag openvariable %}contato.primeiro_nome{% templatetag closevariable %}. A assinatura entra sozinha.</div></div>
+    <div class="campo"><label>Anexos</label><input type="file" name="anexos" multiple>
+      <div class="muted" style="font-size:12.5px;margin-top:4px">Até 10 arquivos, 15 MB cada e 20 MB no total. Arquivos maiores: mande por link.{% if erro %} Escolha os arquivos de novo.{% endif %}</div></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <label class="check-inline" style="margin:0"><input type="checkbox" name="rastrear" value="1"{% if not v or v.rastrear %} checked{% endif %}> Avisar quando abrir</label>
       <button class="btn destaque"{% if not configurado %} disabled{% endif %}>Enviar</button>

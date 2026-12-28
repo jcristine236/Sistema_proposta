@@ -112,7 +112,7 @@ def _mensagem(assunto: str, html: str, para: str, nome_para: str = "") -> dict:
 
 
 def enviar(empresa, caixa: str, assunto: str, html: str, para: str, nome_para: str = "",
-           responder_a: str | None = None) -> dict:
+           responder_a: str | None = None, anexos: list | None = None) -> dict:
     """Envia da caixa `caixa` (fica em Itens Enviados dela). Com `responder_a` (id imutável de uma mensagem
     enviada antes), sai como resposta na mesma conversa. Devolve {id, internetMessageId, conversationId}."""
     base = _caixa(caixa)
@@ -128,11 +128,80 @@ def enviar(empresa, caixa: str, assunto: str, html: str, para: str, nome_para: s
             chamar(empresa, "PATCH", f"{base}/messages/{urllib.parse.quote(rascunho['id'])}", {
                 "body": {"contentType": "HTML", "content": _juntar(html, anterior)},
                 "toRecipients": [{"emailAddress": {"address": para, "name": nome_para or para}}]})
+            anexar(empresa, base, rascunho["id"], anexos or [])
             chamar(empresa, "POST", f"{base}/messages/{urllib.parse.quote(rascunho['id'])}/send")
             return {k: rascunho.get(k, "") for k in ("id", "internetMessageId", "conversationId")}
     rascunho = chamar(empresa, "POST", f"{base}/messages", _mensagem(assunto, html, para, nome_para))
+    anexar(empresa, base, rascunho["id"], anexos or [])
     chamar(empresa, "POST", f"{base}/messages/{urllib.parse.quote(rascunho['id'])}/send")
     return {k: rascunho.get(k, "") for k in ("id", "internetMessageId", "conversationId")}
+
+
+LIMITE_SIMPLES = 3 * 1024 * 1024  # acima disso o Graph exige sessão de upload
+PEDACO_UPLOAD = 327680 * 12  # múltiplo de 320 KiB, como o Graph pede
+
+
+def anexar(empresa, base: str, msg_id: str, anexos: list) -> None:
+    """Anexa arquivos ao rascunho. `anexos`: [{"nome", "mime", "conteudo": bytes}]."""
+    import base64
+
+    url = f"{base}/messages/{urllib.parse.quote(msg_id)}/attachments"
+    for a in anexos:
+        conteudo = a["conteudo"]
+        if len(conteudo) < LIMITE_SIMPLES:
+            chamar(empresa, "POST", url, {"@odata.type": "#microsoft.graph.fileAttachment", "name": a["nome"],
+                                          "contentType": a["mime"],
+                                          "contentBytes": base64.b64encode(conteudo).decode()})
+            continue
+        sessao = chamar(empresa, "POST", f"{url}/createUploadSession", {"AttachmentItem": {
+            "attachmentType": "file", "name": a["nome"], "size": len(conteudo), "contentType": a["mime"]}})
+        destino = sessao.get("uploadUrl") or ""
+        host = urllib.parse.urlsplit(destino).hostname or ""
+        if not destino.startswith("https://") or not host.endswith((".office.com", ".office365.com", ".microsoft.com")):
+            raise ErroMicrosoft("A Microsoft devolveu um endereço de upload inesperado.")
+        for inicio in range(0, len(conteudo), PEDACO_UPLOAD):
+            pedaco = conteudo[inicio:inicio + PEDACO_UPLOAD]
+            _put_bytes(destino, pedaco, inicio, len(conteudo))
+
+
+def _put_bytes(url: str, pedaco: bytes, inicio: int, total: int) -> None:
+    fim = inicio + len(pedaco) - 1
+    req = urllib.request.Request(url, data=pedaco, method="PUT", headers={
+        "Content-Type": "application/octet-stream", "Content-Length": str(len(pedaco)),
+        "Content-Range": f"bytes {inicio}-{fim}/{total}"})  # a sessão já autoriza: sem token aqui
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 (host conferido acima)
+            r.read()
+    except urllib.error.HTTPError as e:
+        raise ErroMicrosoft(f"Microsoft {e.code}: falha no envio do anexo", status=e.code,
+                            temporario=e.code in (429, 500, 502, 503, 504)) from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise ErroMicrosoft(f"Sem conexão com a Microsoft: {e}"[:300], temporario=True) from e
+
+
+def anexos_da_mensagem(empresa, caixa: str, msg_id: str) -> list[dict]:
+    """Lista os anexos (sem o conteúdo): id, name, contentType, size, isInline e o tipo."""
+    r = chamar(empresa, "GET", f"{_caixa(caixa)}/messages/{urllib.parse.quote(msg_id)}/attachments",
+               params={"$select": "id,name,contentType,size,isInline"})
+    return r.get("value") or []
+
+
+def baixar_anexo(empresa, caixa: str, msg_id: str, anexo_id: str, limite: int) -> bytes:
+    url = (f"{GRAPH}{_caixa(caixa)}/messages/{urllib.parse.quote(msg_id)}/attachments/"
+           f"{urllib.parse.quote(anexo_id)}/$value")
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token(empresa)}",
+                                               "Prefer": 'IdType="ImmutableId"'})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 (host fixo da Microsoft)
+            dados = r.read(limite + 1)
+    except urllib.error.HTTPError as e:
+        raise ErroMicrosoft(f"Microsoft {e.code}: falha ao baixar o anexo", status=e.code,
+                            temporario=e.code in (429, 500, 502, 503, 504)) from e
+    except (urllib.error.URLError, TimeoutError, OSError) as e:
+        raise ErroMicrosoft(f"Sem conexão com a Microsoft: {e}"[:300], temporario=True) from e
+    if len(dados) > limite:
+        raise ValueError("anexo grande demais")
+    return dados
 
 
 def _juntar(novo: str, anterior: str) -> str:

@@ -7,6 +7,7 @@
 </div>
 {% if not configurado %}<div class="alerta">O envio de e-mail da empresa ainda não foi configurado. Peça a um administrador para configurar em Configurações → Envio de e-mail.</div>{% endif %}
 {% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
+{% if filtro_contato %}<div class="alerta">Mostrando só as conversas deste contato. <a href="/admin/conversas?ver={{ ver }}">Ver todas</a></div>{% endif %}
 <div class="cx{% if atual %} com-conversa{% endif %}">
   <div class="cx-lista">
     <div class="cx-filtros">{% for k, n in filtros %}<a href="/admin/conversas?ver={{ k }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if k == ver %}on{% endif %}">{{ n }}</a>{% endfor %}</div>
@@ -42,17 +43,24 @@
           <div class="cab"><b>{% if m.direcao == "saida" %}{{ m.autor.nome|default:m.de }}{% else %}{{ atual.nome|default:m.de }}{% endif %}</b><span>{{ m.data|data_hora_br }}</span>
             {% if m.origem != "recebida" %}<span class="selo">{{ m.get_origem_display }}</span>{% endif %}
             {% if m.aberto_em %}<span class="selo ok" title="Aberturas podem não ser contadas quando o leitor bloqueia imagens">Aberto em {{ m.aberto_em|data_hora_br }}</span>{% endif %}
-            {% if m.anexos %}<span class="selo">com anexo (veja no Outlook)</span>{% endif %}</div>
+            {% if atual.canal == "whatsapp" %}<span class="selo canal-whatsapp">WhatsApp</span>{% endif %}</div>
           <div class="corpo">{{ m.novo|default:"(mensagem sem texto)" }}</div>
+          {% if m.arquivos.all %}<div class="arquivos">{% for a in m.arquivos.all %}<a href="/admin/conversas/anexos/{{ a.id }}">📎 {{ a.nome }}</a> <span class="muted">({{ a.tamanho|filesizeformat }})</span>{% endfor %}</div>{% endif %}
+          {% if m.anexos_obs %}<div class="muted" style="font-size:12.5px;margin-top:4px">{% if m.anexos_obs == "baixando" %}Trazendo os anexos do Outlook... recarregue em instantes.{% else %}{{ m.anexos_obs }}{% endif %}</div>{% elif m.anexos and not m.arquivos.all %}<div class="muted" style="font-size:12.5px;margin-top:4px">Tinha anexo, que ficou na caixa de e-mail.</div>{% endif %}
           {% if m.tem_historico %}<details><summary>Ver mensagem completa</summary><div class="corpo">{{ m.texto }}</div></details>{% endif %}
         </div>{% endfor %}
       </div>
       <div id="fim"></div>
-      {% if pode_responder %}<form class="cx-resposta" method="post" action="/admin/conversas/{{ atual.id }}/responder" data-enviando="Enviando...">{% csrf_token %}
+      {% if pode_responder and atual.canal == "whatsapp" %}<form class="cx-resposta" method="post" action="/admin/conversas/whatsapp" target="_blank">{% csrf_token %}
+        <input type="hidden" name="numero" value="{{ atual.chave }}">{% if atual.pessoa_id %}<input type="hidden" name="pessoa" value="{{ atual.pessoa_id }}">{% elif atual.contato_id %}<input type="hidden" name="contato" value="{{ atual.contato_id }}">{% endif %}
+        <textarea name="texto" required placeholder="Mensagem para {{ atual.nome }}..." aria-label="Mensagem"></textarea>
+        <div class="rodape"><span class="muted" style="font-size:12.5px">Fica registrada aqui e abre o WhatsApp com o texto pronto. As respostas ainda não voltam para o CRM.</span><button class="btn destaque">Abrir no WhatsApp</button></div>
+      </form>
+      {% elif pode_responder %}<form class="cx-resposta" method="post" action="/admin/conversas/{{ atual.id }}/responder" enctype="multipart/form-data" data-enviando="Enviando...">{% csrf_token %}
         {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
         {% if supressao %}<div class="alerta">{% if supressao.motivo == "descadastro" or supressao.motivo == "manual" %}Este contato pediu para não receber marketing. Uma resposta pessoal pode ser enviada.{% else %}Este e-mail voltou como inexistente ou marcou nossas mensagens como spam: não dá para enviar.{% endif %}</div>{% endif %}
         <textarea name="texto" required placeholder="Escreva a resposta para {{ atual.nome|default:atual.email }}..." aria-label="Resposta">{{ rascunho }}</textarea>
-        <div class="rodape"><label class="check-inline" style="margin:0"><input type="checkbox" name="rastrear" value="1" checked> Avisar quando abrir</label>
+        <div class="rodape"><label class="anexar">📎 Anexar <input type="file" name="anexos" multiple></label><label class="check-inline" style="margin:0"><input type="checkbox" name="rastrear" value="1" checked> Avisar quando abrir</label>
           <span class="muted" style="font-size:12.5px">Sai da sua caixa, com sua assinatura, na mesma conversa.</span><button class="btn destaque">Enviar resposta</button></div>
       </form>{% endif %}
     {% else %}

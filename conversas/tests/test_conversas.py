@@ -113,7 +113,7 @@ class EnvioTest(Base):
         self.config.save()
         chamadas = []
 
-        def enviar(empresa, caixa, assunto, html, para, nome="", responder_a=None):
+        def enviar(empresa, caixa, assunto, html, para, nome="", responder_a=None, anexos=None):
             chamadas.append((caixa, responder_a))
             n = len(chamadas)
             return {"id": f"G{n}", "internetMessageId": f"<m{n}@caddi>", "conversationId": "CONV1"}
@@ -212,7 +212,7 @@ class TelasTest(Base):
         self.assertContains(r, "Posso passar aí?")
         self.assertContains(r, "Enviado pelo CRM")
         r = self.client.get(f"/admin/contatos/pessoas/{self.ana.id}")
-        self.assertContains(r, 'id="emails"')
+        self.assertContains(r, 'id="conversas"')
         self.assertContains(r, "Visita")
 
     def test_destinatario_fora_dos_contatos_recusado(self):

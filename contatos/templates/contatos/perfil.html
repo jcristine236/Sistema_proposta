@@ -13,7 +13,7 @@
     </div>
   </div>
   <div class="acoes-linha">
-    {% if pode_email %}<a class="btn claro pequeno" href="/admin/conversas/novo?{% if pessoa %}pessoa{% else %}contato{% endif %}={{ r.id }}">Enviar e-mail</a>{% endif %}
+    {% include "conversas/_chamar.html" with voltar=url pequeno=1 %}
     {% if pode_editar %}<a class="btn claro pequeno" href="{{ url }}/exportar" title="Todos os dados guardados deste titular (LGPD)">Exportar dados</a>{% endif %}
     {% if pode_excluir %}<form method="post" action="{{ url }}/excluir">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Mover &quot;{{ nome }}&quot; para a lixeira? Dá para restaurar por 30 dias.">Excluir</button></form>{% endif %}
   </div>
@@ -62,7 +62,7 @@
     </fieldset></form>
   </div>
   <div>
-    {% if emails %}{% include "conversas/_do_contato.html" with lista=emails %}{% endif %}
+    {% if conversas_on and historico %}{% include "conversas/_historico.html" %}{% endif %}
     <div class="card" id="linha-do-tempo"><h2>Linha do tempo</h2>
       <form method="post" action="{{ url }}/nota" class="nota-form" style="margin-bottom:16px">{% csrf_token %}<textarea name="texto" placeholder="Escreva uma nota: o que foi conversado, próximos passos..." required></textarea><div style="text-align:right;margin-top:6px"><button class="btn pequeno">Salvar nota</button></div></form>
       {% if atividades %}<ul class="tl">{% for a in atividades %}<li class="{{ a.tipo }}">

@@ -129,6 +129,14 @@ Empresa ─┬─ Produtos (ex.: planos de servidor)
   os últimos 30 dias na primeira vez. E-mails com quem não é contato não entram. Conversas têm
   responsável, não lidas, arquivo e escopo (próprias, equipe ou todas). Respostas pelo CRM saem na
   mesma conversa (createReply no Microsoft 365; In-Reply-To/References no SMTP).
+  Anexos: ao enviar, até 10 arquivos (15 MB cada, 20 MB no total; tipos executáveis bloqueados),
+  com sessão de upload no Microsoft 365 acima de 3 MB; ao receber, o IMAP traz os arquivos na leitura e
+  o Microsoft 365 pela fila (`conversas.baixar_anexos`, até 25 MB cada, sem imagens da assinatura).
+  Ficam em `UPLOAD_DIR/conversas` e só baixam para quem vê a conversa. No negócio e no perfil do
+  contato, "Conversas com o lead" junta as mensagens de todos os canais e o botão **Chamar** leva à tela
+  do canal (e-mail ou WhatsApp). O WhatsApp, por enquanto, registra a mensagem no CRM e abre o
+  WhatsApp Web/app com o texto pronto (`conversas/whatsapp.py`); as respostas entram quando o número
+  da empresa for ligado.
 - **Filtros e segmentos de contatos** (`contatos/filtros.py`): nicho (CNAE ou texto), UF, cidade,
   porte, tipo de empresa (natureza jurídica agrupada: LTDA, S.A. aberta/fechada, individual...),
   capital social, faixa de funcionários, idade da empresa, data de cadastro, origem, situação de lead,

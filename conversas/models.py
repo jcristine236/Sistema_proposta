@@ -13,6 +13,7 @@ def _id():
 
 class Canal(models.TextChoices):
     EMAIL = "email", "E-mail"
+    WHATSAPP = "whatsapp", "WhatsApp"
 
 
 class Conversa(models.Model):
@@ -53,6 +54,7 @@ class Origem(models.TextChoices):
     CADENCIA = "cadencia", "Cadência"
     CAMPANHA = "campanha", "Campanha"
     RECEBIDA = "recebida", "Recebida"
+    WHATSAPP_WEB = "wa_web", "Pelo WhatsApp Web"
 
 
 class Mensagem(models.Model):
@@ -71,6 +73,8 @@ class Mensagem(models.Model):
     message_id = models.CharField(max_length=300, blank=True, default="", db_index=True)
     graph_id = models.CharField(max_length=300, blank=True, default="")
     anexos = models.BooleanField(default=False)
+    # Ex.: "1 arquivo acima de 25 MB ficou só no Outlook"; "baixando" enquanto a fila traz os arquivos
+    anexos_obs = models.CharField(max_length=200, blank=True, default="")
     envio = models.ForeignKey("marketing.Envio", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     autor = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)
@@ -78,3 +82,19 @@ class Mensagem(models.Model):
     class Meta:
         ordering = ["data"]
         constraints = [models.UniqueConstraint(fields=["empresa", "chave"], name="mensagem_unica")]
+
+
+class Arquivo(models.Model):
+    """Anexo de uma mensagem, guardado na pasta privada (UPLOAD_DIR/conversas)."""
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    mensagem = models.ForeignKey(Mensagem, on_delete=models.CASCADE, related_name="arquivos")
+    arquivo = models.CharField(max_length=64, unique=True)
+    nome = models.CharField(max_length=200)
+    mime = models.CharField(max_length=100)
+    tamanho = models.IntegerField()
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["criado_em"]
