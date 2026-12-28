@@ -11,11 +11,33 @@
   <label class="check"><input type="checkbox" name="sugerir_respostas"{% if cfg.sugerir_respostas %} checked{% endif %}> Quando um lead escrever e ficar sem resposta, já deixar uma resposta pronta</label>
   <label class="check"><input type="checkbox" name="modo_estrito"{% if cfg.modo_estrito %} checked{% endif %}> Modo estrito: a IA só usa argumentos, provas, preços e condições do <a href="/admin/assistente/playbook">playbook comercial</a></label>
   <div class="ia-grade">
-    <div class="campo"><label>Dias sem resposta para avisar</label><input type="number" name="dias_sem_resposta" min="1" max="60" value="{{ cfg.dias_sem_resposta }}"></div>
     <div class="campo"><label>Horário comercial: início</label><input type="number" name="hora_inicio" min="0" max="23" value="{{ cfg.hora_inicio }}"></div>
     <div class="campo"><label>Horário comercial: fim</label><input type="number" name="hora_fim" min="1" max="24" value="{{ cfg.hora_fim }}"></div>
     <div class="campo"><label>Sugestões por mês (limite)</label><input type="number" name="limite_mes" min="0" value="{{ cfg.limite_mes }}"></div>
   </div>
+
+  <h2>Sequência de retomada (lead que parou de responder)</h2>
+  <p class="muted ia-dica">Quantos toques a IA sugere e quantos dias esperar. O toque 1 conta da nossa última mensagem sem resposta; os outros contam do toque anterior. Deixe em branco para terminar a sequência ali.</p>
+  <div class="ia-grade ia-toques">
+    <div class="campo"><label>Toque 1: dias sem resposta</label><input type="number" name="dias_sem_resposta" min="1" max="60" value="{{ cfg.dias_sem_resposta }}"></div>
+    {% for n, dias in toques %}<div class="campo"><label>Toque {{ n }}: dias depois</label><input type="number" name="toque{{ n }}" min="1" max="60" value="{{ dias }}" placeholder="sem toque {{ n }}"></div>{% endfor %}
+  </div>
+  <label class="check"><input type="checkbox" name="encerramento"{% if cfg.encerramento %} checked{% endif %}> O último toque é uma mensagem de encerramento ("vou parar por aqui, se fizer sentido é só me chamar")</label>
+  <div class="campo"><label>Se o lead não responder ao último toque</label><select name="apos_sequencia">
+    <option value="parar"{% if cfg.apos_sequencia != "followup" %} selected{% endif %}>Parar de sugerir retomadas para essa conversa</option>
+    <option value="followup"{% if cfg.apos_sequencia == "followup" %} selected{% endif %}>Parar e levar o negócio para o funil de Follow-up</option></select>
+    <div class="muted ia-dica">O funil "Follow-up" precisa existir em Comercial → Funis e etapas (há um modelo pronto com esse nome).</div></div>
+
+  <h2>Negociação</h2>
+  <div class="ia-grade">
+    <div class="campo"><label>Desconto máximo do vendedor (%)</label><input type="number" name="desconto_max" min="0" max="100" value="{{ cfg.desconto_max }}"><div class="muted ia-dica">0 = a IA nunca fala em desconto.</div></div>
+    <div class="campo"><label>Acima disso, quem aprova</label><input name="desconto_aprovacao" maxlength="120" value="{{ cfg.desconto_aprovacao }}" placeholder="o gestor"></div>
+    <div class="campo"><label>"Vai ficar para depois": retomar em (dias)</label><input type="number" name="depois_dias" min="1" max="365" value="{{ cfg.depois_dias }}"><div class="muted ia-dica">Usado quando o lead não diz quando.</div></div>
+  </div>
+  <label class="check"><input type="checkbox" name="desconto_por_ultimo"{% if cfg.desconto_por_ultimo %} checked{% endif %}> Quando acharem caro, desconto só por último (antes: entender o "caro", mostrar o valor e oferecer uma opção menor)</label>
+  <label class="check"><input type="checkbox" name="uma_pergunta"{% if cfg.uma_pergunta %} checked{% endif %}> No máximo uma pergunta por mensagem</label>
+
+  <h2>Jeito de escrever</h2>
   <div class="campo"><label>Método de vendas do time</label><select name="metodo">{% for k, n in metodos %}<option value="{{ k }}"{% if cfg.metodo == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
     <div class="muted ia-dica">SPIN Selling: conduz com perguntas de situação, problema, implicação e necessidade. BANT: ajuda a descobrir orçamento, quem decide, necessidade e prazo, uma coisa por vez.</div></div>
   <div class="campo"><label>Tom de voz</label><input name="tom" maxlength="200" value="{{ cfg.tom }}" placeholder="Ex.: consultivo, próximo e direto"></div>
@@ -24,6 +46,30 @@
     <div class="muted ia-dica">A IA só usa o que estiver aqui e no histórico da conversa. Preço, prazo ou condição que não estiver escrito vira um campo entre colchetes para o vendedor completar.</div></div>
   <button class="btn">Salvar</button>
 </form>
+<div class="card ia-config ia-manual" id="manual"><h2>Manual do assistente</h2>
+  <p>Como a IA trabalha com a configuração acima. Este texto é montado das mesmas regras que vão para a IA: mudou e salvou aqui, mudou lá.</p>
+  <h3>Quando ela age</h3>
+  <ul>
+    <li><b>Lead escreveu e ficou sem resposta</b>{% if not cfg.sugerir_respostas %} (desligado){% endif %}: deixa 2 ou 3 respostas prontas na conversa.</li>
+    <li><b>Lead parou de responder</b>: sugere o próximo toque da sequência, com canal e horário em que o lead costuma responder, e avisa o responsável no Meu dia.</li>
+    <li><b>A pedido</b>: os botões "Sugerir resposta" e "Sugerir retomada" em qualquer conversa.</li>
+  </ul>
+  <h3>Regras do time em vigor</h3>
+  <ul>{% for r in regras %}<li>{{ r }}</li>{% endfor %}</ul>
+  <h3>De onde vêm os argumentos</h3>
+  <ul>
+    <li>Do <a href="/admin/assistente/playbook">playbook comercial</a> ({{ n_materiais }} materiais ativos): pitch, objeções, provas, condições, roteiros por etapa e regras. Cada opção mostra em qual item se baseou.</li>
+    <li>{% if cfg.modo_estrito %}<b>Modo estrito ligado</b>: só usa o playbook; se faltar material, escreve uma mensagem neutra e avisa o que faltou.{% else %}Quando o playbook não cobre a situação, usa boas práticas de venda consultiva e avisa o que faltou ("O que a IA sentiu falta", no playbook).{% endif %}</li>
+    <li>Do histórico do lead em todos os canais (últimas 40 mensagens), do negócio aberto e da etapa do funil.</li>
+  </ul>
+  <h3>O que ela nunca faz</h3>
+  <ul>
+    <li>Enviar mensagem sozinha: o vendedor revisa, escolhe e envia.</li>
+    <li>Inventar preço, prazo, case ou condição: o que não estiver no playbook ou na conversa vira um campo entre colchetes para o vendedor completar.</li>
+  </ul>
+  <h3>Como medir</h3>
+  <p>No playbook aparece a taxa de resposta das sugestões enviadas, no geral e por material, para o time manter o que funciona e trocar o que não funciona.</p>
+</div>
 <div class="card ia-config"><h2>Uso neste mês</h2>
   <p>{{ uso.sugestoes|default:0 }} sugestões geradas de {{ cfg.limite_mes }}.</p>
   <p class="muted">O histórico do lead é enviado à IA só para gerar a sugestão. Nada é enviado ao lead sem um vendedor revisar e clicar em enviar.</p></div>

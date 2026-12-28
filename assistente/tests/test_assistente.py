@@ -384,13 +384,13 @@ class PlaybookTest(AssistenteBase):
                 self.assertTrue(not etapa or etapa in etapas, etapa)
             self.assertIn("regra", {t for t, *_ in itens}, slug)
         self.materiais()
-        Material.objects.filter(numero=2).update(conteudo="Regra editada pelo time.")  # "Desconto" já existe
+        Material.objects.filter(numero=1).update(conteudo="Regra editada pelo time.")  # "Está caro" já existe
         self.login()
         self.assertContains(self.client.get("/admin/assistente/playbook"), "Carregar material de partida")
         self.client.post("/admin/assistente/playbook/partida")
         total = len(PLAYBOOK["caddi"])
-        self.assertEqual(Material.objects.filter(empresa=self.caddi).count(), 3 + total - 2)  # "Desconto" e "Está caro" já existiam
-        self.assertEqual(Material.objects.get(empresa=self.caddi, numero=2).conteudo, "Regra editada pelo time.")
+        self.assertEqual(Material.objects.filter(empresa=self.caddi).count(), 3 + total - 1)  # "Está caro" já existia
+        self.assertEqual(Material.objects.get(empresa=self.caddi, numero=1).conteudo, "Regra editada pelo time.")
         self.assertEqual(Material.objects.get(empresa=self.caddi, titulo="Quem é a CADDI").numero, 4)
         self.assertEqual(servicos.carregar_partida(self.caddi), 0)  # não duplica
         r = self.client.get("/admin/assistente/playbook")
@@ -433,3 +433,77 @@ class PlaybookTest(AssistenteBase):
         self.assertEqual(res["materiais"][1], {"enviadas": 1, "respostas": 1, "taxa": 100})
         self.assertEqual(res["tipos"]["retomada"]["taxa"], 100)
         self.assertContains(self.client.get("/admin/assistente/playbook"), "100%")
+
+
+class RegrasTest(AssistenteBase):
+    def test_parametros_viram_regras(self):
+        cfg = servicos.config(self.caddi)
+        self.assertEqual(servicos.toques(cfg), [3, 5, 7])
+        self.assertEqual(servicos.ler_intervalos(["4", "", "9", ""]), "4")
+        regras = " ".join(servicos.regras_time(cfg))
+        self.assertIn("3 toques", regras)
+        self.assertIn("até 15%", regras)
+        self.assertIn("nunca comece pelo desconto", regras)
+        self.assertIn("daqui a 30 dias", regras)
+        cfg.desconto_max = 0
+        self.assertIn("não ofereça nem mencione desconto", " ".join(servicos.regras_time(cfg)))
+        c = cliente()
+        with mock.patch.object(ia, "_cliente", return_value=c):
+            s = servicos.gerar(self.wa, "retomada")
+        kw = c.beta.messages.create.call_args.kwargs
+        self.assertIn("Regras do time", kw["system"][1]["text"])
+        self.assertIn("até 15%", kw["system"][1]["text"])
+        self.assertIn("toque 1 de 3", kw["messages"][0]["content"])
+        self.assertEqual(s.toque, 1)
+
+    def test_sequencia_de_toques_e_fim(self):
+        from comercial.models import Negocio
+        from comercial.servicos import criar_funil
+        from assistente.models import FimSequencia
+        from nucleo.eventos import consultar
+
+        cfg = servicos.config(self.caddi)
+        agora = timezone.now()
+        self.msg(self.wa, "saida", "Oi Ana, ficou alguma dúvida?", agora - timedelta(days=4))  # toque 1 já enviado
+        retomadas = lambda: [c.id for c, t in servicos.candidatas(self.caddi) if t == "retomada"]  # noqa: E731
+        self.assertNotIn(self.wa.id, retomadas())  # toque 2 só 5 dias depois do anterior
+        cfg.intervalos = "3"
+        cfg.save()
+        self.assertIn(self.wa.id, retomadas())
+        pedido = servicos.montar_pedido(self.wa, "retomada", self.admin)[0]
+        self.assertIn("toque 2 de 2 da sequência de retomada (o último: mensagem de encerramento)", pedido)
+        # Sequência de um toque só: acabou; com Follow-up, o negócio muda de funil (uma vez)
+        nid = consultar("comercial.criar_negocio", self.caddi, padrao=None, contato=self.org, responsavel=self.admin)
+        criar_funil(self.caddi, "Follow-up", "Follow-up")
+        cfg.intervalos, cfg.apos_sequencia = "", "followup"
+        cfg.save()
+        self.assertNotIn(self.wa.id, retomadas())
+        fim = FimSequencia.objects.get(conversa=self.wa)
+        self.assertTrue(fim.movido)
+        self.assertEqual(Negocio.objects.get(id=nid).funil.nome, "Follow-up")
+        servicos.candidatas(self.caddi)
+        self.assertEqual(FimSequencia.objects.filter(conversa=self.wa).count(), 1)
+        # O lead respondeu: a sequência recomeça
+        self.msg(self.wa, "entrada", "Oi, voltei!", agora - timedelta(days=3, hours=1))
+        self.msg(self.wa, "saida", "Que bom! Segue o resumo.", agora - timedelta(days=3))
+        self.assertIn(self.wa.id, retomadas())
+
+    def test_configuracao_salva_e_manual(self):
+        self.login()
+        r = self.client.post("/admin/assistente/config", {
+            "ativo": "on", "dias_sem_resposta": "2", "toque2": "4", "toque3": "", "toque4": "9",
+            "encerramento": "on", "apos_sequencia": "followup", "desconto_max": "10",
+            "desconto_aprovacao": "a diretoria", "depois_dias": "45", "hora_inicio": "8", "hora_fim": "18",
+            "limite_mes": "300", "tom": "direto"})
+        self.assertEqual(r.status_code, 302)
+        cfg = servicos.config(self.caddi)
+        self.assertEqual((cfg.intervalos, cfg.desconto_max, cfg.depois_dias), ("4", 10, 45))
+        self.assertFalse(cfg.desconto_por_ultimo)
+        self.assertFalse(cfg.uma_pergunta)
+        r = self.client.get("/admin/assistente/config")
+        self.assertContains(r, "Manual do assistente")
+        self.assertContains(r, "Retomada em 2 toques: toque 1, 2 dia(s) sem resposta; toque 2, 4 dia(s) depois do anterior")
+        self.assertContains(r, "quem aprova é a diretoria")
+        self.assertContains(r, "daqui a 45 dias")
+        self.assertContains(r, 'name="toque2" min="1" max="60" value="4"')
+        self.assertContains(r, 'name="toque3" min="1" max="60" value=""')

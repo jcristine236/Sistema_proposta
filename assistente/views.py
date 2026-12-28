@@ -140,6 +140,14 @@ def configurar(request):
         cfg.limite_mes = numero("limite_mes", 0, 100000, 300)
         cfg.modo_estrito = bool(p.get("modo_estrito"))
         cfg.metodo = p.get("metodo") if p.get("metodo") in dict(NOMES_METODOS) else ""
+        cfg.intervalos = servicos.ler_intervalos(p.get(f"toque{i}") for i in range(2, servicos.MAX_TOQUES + 1))
+        cfg.encerramento = bool(p.get("encerramento"))
+        cfg.apos_sequencia = "followup" if p.get("apos_sequencia") == "followup" else "parar"
+        cfg.desconto_max = numero("desconto_max", 0, 100, 15)
+        cfg.desconto_aprovacao = (p.get("desconto_aprovacao") or "").strip()[:120] or "o gestor"
+        cfg.desconto_por_ultimo = bool(p.get("desconto_por_ultimo"))
+        cfg.depois_dias = numero("depois_dias", 1, 365, 30)
+        cfg.uma_pergunta = bool(p.get("uma_pergunta"))
         cfg.tom = (p.get("tom") or "").strip()[:200]
         cfg.sobre = (p.get("sobre") or "").strip()[:5000]
         if cfg.hora_fim <= cfg.hora_inicio:
@@ -152,7 +160,15 @@ def configurar(request):
     return render(request, "assistente/config.html", {
         "cfg": cfg, "erro": erro, "ok": request.session.pop("ia_ok", ""), "uso": gasto,
         "instalado": ia.configurada(), "metodos": NOMES_METODOS,
+        "toques": _campos_toques(cfg), "regras": servicos.regras_time(cfg),
+        "n_materiais": Material.objects.filter(empresa=empresa, ativo=True).count(),
     })
+
+
+def _campos_toques(cfg) -> list[tuple[int, str]]:
+    """(nº do toque, dias) dos toques 2 em diante, com campos vazios até o máximo."""
+    seq = servicos.toques(cfg)[1:]
+    return [(i, str(seq[i - 2]) if i - 2 < len(seq) else "") for i in range(2, servicos.MAX_TOQUES + 1)]
 
 
 # ---- Playbook comercial ----------------------------------------------------------------------------

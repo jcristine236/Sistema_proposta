@@ -1,7 +1,7 @@
 {% with s=ia.sugestao %}<div class="ia-painel" id="ia">
   <div class="ia-cab"><span class="ia-selo">✦ Assistente de IA</span>
     {% if s %}{% if s.temperatura %}<span class="ia-temp {{ s.temperatura }}">{{ s.temperatura_nome }}</span>{% endif %}
-    <span class="muted">{% if s.tipo == "retomada" %}retomada · sem resposta há {{ s.dias_sem_resposta }} dia{{ s.dias_sem_resposta|pluralize }}{% else %}resposta sugerida{% endif %}</span>{% endif %}</div>
+    <span class="muted">{% if s.tipo == "retomada" %}retomada{% if s.toque %} · toque {{ s.toque }}{% endif %} · sem resposta há {{ s.dias_sem_resposta }} dia{{ s.dias_sem_resposta|pluralize }}{% else %}resposta sugerida{% endif %}</span>{% endif %}</div>
   {% if ia.erro %}<div class="alerta erro">{{ ia.erro }}</div>{% endif %}
   {% if s %}
     {% if s.leitura %}<p class="ia-linha"><b>Leitura:</b> {{ s.leitura }}</p>{% endif %}

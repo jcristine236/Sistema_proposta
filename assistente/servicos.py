@@ -10,7 +10,7 @@ from django.db.models import F, Q
 from django.utils import timezone
 
 from assistente import ia
-from assistente.models import ConfigIA, Material, Situacao, Sugestao, Tipo, TipoMaterial, UsoIA
+from assistente.models import ConfigIA, FimSequencia, Material, Situacao, Sugestao, Tipo, TipoMaterial, UsoIA
 from conversas import correio
 from conversas.models import Conversa, Direcao, Mensagem
 from nucleo.eventos import consultar
@@ -172,6 +172,79 @@ def _quem(m) -> str:
     return f"NÓS ({m.autor.nome})" if m.autor_id else "NÓS"
 
 
+# ---- Regras do time (configuração) ------------------------------------------------------------------
+
+MAX_TOQUES = 5
+
+
+def toques(cfg) -> list[int]:
+    """Dias de espera de cada toque da sequência de retomada: o 1º conta da nossa mensagem sem resposta,
+    os seguintes contam do toque anterior."""
+    dias = [cfg.dias_sem_resposta]
+    for parte in (cfg.intervalos or "").replace(";", ",").split(","):
+        if parte.strip().isdigit() and int(parte) > 0:
+            dias.append(min(int(parte), 60))
+    return dias[:MAX_TOQUES]
+
+
+def ler_intervalos(valores) -> str:
+    """Os campos do formulário (toque 2 em diante) viram "5,7"; um campo vazio encerra a sequência."""
+    dias = []
+    for v in valores:
+        v = (v or "").strip()
+        if not v.isdigit() or int(v) <= 0:
+            break
+        dias.append(str(min(int(v), 60)))
+    return ",".join(dias[:MAX_TOQUES - 1])
+
+
+def regras_time(cfg) -> list[str]:
+    """As regras configuradas, em frases: vão para a IA e aparecem no manual da configuração."""
+    seq = toques(cfg)
+    r = []
+    if len(seq) == 1:
+        r.append(f"Retomada: um toque só, {seq[0]} dia(s) depois da nossa última mensagem sem resposta.")
+    else:
+        partes = [f"toque 1, {seq[0]} dia(s) sem resposta"] + [f"toque {i + 1}, {d} dia(s) depois do anterior"
+                                                                   for i, d in enumerate(seq[1:], 1)]
+        r.append(f"Retomada em {len(seq)} toques: " + "; ".join(partes) + ".")
+    r.append("Em cada toque, retome o ponto em aberto ou traga algo novo e útil; nunca cobre (\"conseguiu ver?\", "
+             "\"e aí?\") nem repita a mensagem anterior.")
+    if cfg.encerramento and len(seq) > 1:
+        r.append("O último toque é a mensagem de encerramento: leve, sem culpa, avisando que vai parar de escrever e "
+                 "deixando a porta aberta.")
+    if cfg.apos_sequencia == "followup":
+        r.append("Se o lead não responder ao último toque, o negócio vai para o funil de Follow-up e a IA para de sugerir "
+                 "retomadas até haver novidade.")
+    else:
+        r.append("Se o lead não responder ao último toque, a IA para de sugerir retomadas para essa conversa.")
+    if cfg.desconto_max:
+        quem = (cfg.desconto_aprovacao or "o gestor").strip()
+        r.append(f"Desconto: o vendedor pode oferecer até {cfg.desconto_max}%. Acima disso, quem aprova é {quem}: "
+                 "diga ao lead que vai levar o pedido, sem prometer.")
+        if cfg.desconto_por_ultimo:
+            r.append("Quando o lead achar caro: nunca comece pelo desconto. Primeiro entenda o \"caro\" (comparado com "
+                     "quê? valor total, mensalidade ou momento do caixa?), depois mostre o que está incluso e o que "
+                     "deixa de custar, depois ofereça um ponto de partida menor; desconto só no fim.")
+    else:
+        r.append("Desconto: não ofereça nem mencione desconto. Se o lead pedir, diga que vai verificar com o time.")
+    r.append(f"Quando o lead disser que vai deixar para depois: pergunte o que está travando e combine uma data "
+             f"concreta para retomar; se ele não disser quando, proponha daqui a {cfg.depois_dias} dias.")
+    if cfg.uma_pergunta:
+        r.append("No máximo uma pergunta por mensagem.")
+    return r
+
+
+def posicao_na_sequencia(mensagens) -> int:
+    """Quantos toques nossos (dias com mensagem nossa) seguem sem resposta depois da última mensagem do lead."""
+    dias = set()
+    for m in reversed(mensagens):
+        if m.direcao == Direcao.ENTRADA:
+            break
+        dias.add(timezone.localtime(m.data).date())
+    return len(dias)
+
+
 def montar_pedido(conversa, tipo, vendedor, agora=None) -> tuple[str, list[str], dict, list]:
     """Texto que vai para a IA, os canais possíveis, o padrão de resposta e as mensagens lidas."""
     agora = timezone.localtime(agora or timezone.now())
@@ -185,8 +258,12 @@ def montar_pedido(conversa, tipo, vendedor, agora=None) -> tuple[str, list[str],
     if tipo == Tipo.RETOMADA:
         ultima = conversa.ultima_em
         dias = (agora - ultima).days if ultima else 0
+        seq = toques(cfg)
+        n = min(max(posicao_na_sequencia(mensagens), 1), len(seq))
         linhas.append(f"Situação: RETOMADA. Mandamos a última mensagem há {dias} dia(s) e o lead não respondeu. "
-                      "Sugira como retomar a conversa.")
+                      f"Este é o toque {n} de {len(seq)} da sequência de retomada"
+                      + (" (o último: mensagem de encerramento)." if cfg.encerramento and n == len(seq) > 1 else ".")
+                      + " Sugira como retomar a conversa.")
     else:
         linhas.append("Situação: RESPOSTA. O lead escreveu por último e espera nossa resposta. "
                       "Sugira o que responder agora.")
@@ -294,7 +371,7 @@ def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
         raise ia.ErroIA("Ainda não há mensagens nesta conversa para a IA ler.")
     negocio = _negocio_aberto(conversa)
     materiais, numeros = texto_playbook(empresa, negocio.etapa.nome if negocio else "")
-    playbook = ia.bloco_playbook(materiais, cfg.modo_estrito, cfg.metodo)
+    playbook = ia.bloco_playbook(materiais, cfg.modo_estrito, cfg.metodo, regras_time(cfg))
     dados, gasto = ia.gerar(pedido, canais, playbook)
     _contar_uso(empresa, gasto)
 
@@ -318,6 +395,7 @@ def gerar(conversa, tipo, pedido_por=None, agora=None) -> Sugestao:
             motivo_horario=str(dados.get("motivo_horario", ""))[:300],
             dias_sem_resposta=(agora - conversa.ultima_em).days if tipo == Tipo.RETOMADA and conversa.ultima_em else 0,
             base_em=conversa.ultima_em, estrito=cfg.modo_estrito,
+            toque=min(max(posicao_na_sequencia(mensagens), 1), len(toques(cfg))) if tipo == Tipo.RETOMADA else 0,
             sem_material=str(dados.get("sem_material") or "")[:300],
         )
 
@@ -338,11 +416,19 @@ def candidatas(empresa, agora=None, limite=10) -> list[tuple[Conversa, str]]:
     base = Conversa.objects.filter(empresa=empresa, arquivada=False, responsavel__isnull=False,
                                    canal__in=list(NOMES_CANAL))
     saida = []
-    paradas = (base.filter(ultima_direcao=Direcao.SAIDA, ultima_em__lte=agora - timedelta(days=cfg.dias_sem_resposta),
-                           ultima_em__gte=agora - timedelta(days=45))
+    seq = toques(cfg)
+    paradas = (base.filter(ultima_direcao=Direcao.SAIDA, ultima_em__lte=agora - timedelta(days=min(seq)),
+                           ultima_em__gte=agora - timedelta(days=sum(seq) + 45))
+               .exclude(id__in=FimSequencia.objects.filter(empresa=empresa, base_em=F("conversa__ultima_em"))
+                        .values("conversa_id"))
                .order_by("-ultima_em")[:limite * 3])
     for c in paradas:
-        if not Sugestao.objects.filter(empresa=empresa, conversa=c, tipo=Tipo.RETOMADA, base_em=c.ultima_em).exists():
+        if Sugestao.objects.filter(empresa=empresa, conversa=c, tipo=Tipo.RETOMADA, base_em=c.ultima_em).exists():
+            continue
+        n = posicao_na_sequencia(mensagens_do_lead(c))
+        if n > len(seq):
+            encerrar_sequencia(c, cfg)
+        elif n >= 1 and c.ultima_em <= agora - timedelta(days=seq[n - 1]):
             saida.append((c, Tipo.RETOMADA))
     if cfg.sugerir_respostas:
         esperando = (base.filter(ultima_direcao=Direcao.ENTRADA, ultima_em__lte=agora - timedelta(minutes=5),
@@ -351,6 +437,17 @@ def candidatas(empresa, agora=None, limite=10) -> list[tuple[Conversa, str]]:
             if not Sugestao.objects.filter(empresa=empresa, conversa=c, base_em=c.ultima_em).exists():
                 saida.append((c, Tipo.RESPOSTA))
     return saida[:limite]
+
+
+def encerrar_sequencia(conversa, cfg) -> FimSequencia:
+    """O lead não respondeu ao último toque: registra (uma vez) e, se configurado, leva o negócio ao Follow-up."""
+    fim, novo = FimSequencia.objects.get_or_create(empresa=conversa.empresa, conversa=conversa, base_em=conversa.ultima_em)
+    if novo and cfg.apos_sequencia == "followup" and conversa.contato_id:
+        fim.movido = bool(consultar("comercial.para_funil", conversa.empresa, padrao=False, contato_id=conversa.contato_id,
+                                    funil="Follow-up", origem="sequência de retomada sem resposta"))
+        if fim.movido:
+            fim.save(update_fields=["movido"])
+    return fim
 
 
 # ---- Ações do vendedor ---------------------------------------------------------------------------

@@ -133,8 +133,14 @@ Cuidados:
 - A IA nunca envia nada: o vendedor revisa o texto e envia pela tela de sempre.
 
 **Playbook de partida.** CADDI, KOLP e FASE já têm um playbook inicial tirado dos próprios modelos de proposta
-(pitch de cada produto, objeções do FAQ, provas, condições, roteiros e regras, incluindo o limite de desconto de 15%).
+(pitch de cada produto, objeções do FAQ, provas, condições, roteiros e regras).
 Para carregar: botão **Carregar material de partida** em Comercial → Playbook comercial, ou
 `python manage.py semear_playbook` (todas) / `python manage.py semear_playbook caddi`. Só acrescenta o que falta pelo
 título: não altera itens editados e, se o time excluir um item, ele só volta se alguém carregar a partida de novo.
 O texto de fábrica fica em `seed/playbook.py`.
+
+**Regras do time (parâmetros).** Em Configurações → Assistente de IA ficam os números que a IA segue em todas as
+sugestões: a sequência de retomada (até 5 toques, dias de espera de cada um, último toque de encerramento e o que fazer
+quando o lead não responde: parar ou levar o negócio ao funil "Follow-up"), o desconto máximo do vendedor e quem
+aprova acima dele, desconto só por último, o prazo de retomada do "vai ficar para depois" e no máximo uma pergunta
+por mensagem. A mesma página traz o **Manual do assistente**, montado das mesmas regras que vão para a IA.

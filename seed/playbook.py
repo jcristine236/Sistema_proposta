@@ -2,7 +2,8 @@
 
 Tudo aqui saiu do material que as empresas já aprovaram nos modelos de proposta
 (seed/modelos/*.json): textos de abertura, "quem somos", diferenciais, FAQ, planos,
-condições e o limite de desconto (15%). Nada de case ou número que não esteja lá.
+condições. Desconto, sequência de toques e prazos ficam nas configurações do
+assistente (são parâmetros, não texto). Nada de case ou número que não esteja lá.
 O time revisa e completa em Comercial → Playbook comercial; `semear_playbook`
 só acrescenta itens que ainda não existem (pelo título) e nunca altera os editados.
 
@@ -13,10 +14,6 @@ PROPOSTA = "Proposta enviada"
 NEGOCIACAO = "Negociação"
 REUNIAO = "Reunião / diagnóstico"
 
-REGRA_DESCONTO = ("regra", "Desconto", "sempre", "",
-                  "Desconto de até 15% pode ser oferecido pelo vendedor; acima de 15% só com aprovação do gestor. "
-                  "Não abrir a conversa oferecendo desconto: primeiro entender a objeção e mostrar o valor.")
-
 ROTEIRO_PROPOSTA = ("etapa", "Depois de enviar a proposta", "o lead recebeu a proposta e ainda não decidiu", PROPOSTA,
                     "1) Confirmar se conseguiu abrir o link e se ficou alguma dúvida. "
                     "2) Perguntar quem mais participa da decisão e para quando precisam resolver. "
@@ -25,19 +22,18 @@ ROTEIRO_PROPOSTA = ("etapa", "Depois de enviar a proposta", "o lead recebeu a pr
                     "\"Quero seguir com esta proposta\" no próprio link.")
 
 FOLLOWUP_SEM_RESPOSTA = ("followup", "Lead parou de responder", "o lead parou de responder (proposta, reunião ou conversa)", "",
-                         "Sequência de 3 toques, contando as mensagens nossas sem resposta no histórico. Nunca cobrar "
-                         "(\"conseguiu ver?\", \"e aí?\") nem repetir a mensagem anterior; uma pergunta só, fácil de responder.\n"
-                         "Toque 1 (2 a 3 dias): retomar o ponto que ficou em aberto na última conversa e fazer uma "
-                         "pergunta simples, de sim ou não ou de escolha (\"prefere que eu te ligue ou te mande por aqui?\").\n"
-                         "Toque 2 (uns 5 dias depois): trazer algo novo e útil ligado à dor que o lead contou (um item do "
-                         "pitch, uma prova ou uma resposta do FAQ), se possível por outro canal que ele usa.\n"
-                         "Toque 3 (uns 7 dias depois): mensagem de encerramento, leve e sem culpa: \"vou encerrar por aqui "
-                         "para não ficar te enchendo; se fizer sentido mais pra frente, é só me chamar\". Costuma ser a que "
-                         "mais gera resposta. Depois disso, mover o negócio para o funil de Follow-up e só voltar com "
-                         "novidade real.")
+                         "Quantos toques e quantos dias entre eles está nas configurações do assistente; aqui, o que "
+                         "dizer em cada um. Nunca cobrar nem repetir a mensagem anterior.\n"
+                         "Primeiro toque: retomar o ponto que ficou em aberto na última conversa e fazer uma pergunta "
+                         "simples, de sim ou não ou de escolha (\"prefere que eu te ligue ou te mande por aqui?\").\n"
+                         "Toques do meio: trazer algo novo e útil ligado à dor que o lead contou (um item do pitch, uma "
+                         "prova ou uma resposta do FAQ), se possível por outro canal que ele usa.\n"
+                         "Último toque: mensagem de encerramento, leve e sem culpa: \"vou encerrar por aqui para não "
+                         "ficar te enchendo; se fizer sentido mais pra frente, é só me chamar\". Costuma ser a que mais "
+                         "gera resposta.")
 
 FOLLOWUP_NEGOCIACAO = ("followup", "Retomada na negociação", "o lead pediu ajuste de valor ou condição e sumiu", NEGOCIACAO,
-                       "Retomar com a condição que pode ser feita (dentro da regra de desconto), lembrar o que está "
+                       "Retomar com a condição que pode ser feita (dentro da regra de desconto das configurações), lembrar o que está "
                        "incluso no valor e perguntar se, com esse ajuste, conseguem seguir. Se pediu mais do que a "
                        "regra permite, avisar que vai levar ao gestor, em vez de negar ou prometer.")
 
@@ -48,13 +44,14 @@ def ta_caro(alternativa: str, valor: str) -> tuple:
             "Uma pergunta só.\n"
             f"2) Se compara com outra opção: mostrar o que está incluso e o que deixa de custar: {valor}\n"
             f"3) Se é orçamento: oferecer um ponto de partida menor antes de mexer no preço: {alternativa}\n"
-            "4) Só então, se ainda travar, condição dentro da regra de desconto (até 15%; acima disso, levar ao "
-            "gestor sem prometer).")
+            "4) Só então, se ainda travar, condição dentro da regra de desconto das configurações (acima do "
+            "limite, levar a quem aprova, sem prometer).")
 
 
 def depois(motivo: str) -> tuple:
     return ("objecao", "Vai ficar para depois", "lead diz que vai deixar para depois, agora não é o momento ou vai pensar", "",
-            "Respeitar, sem pressionar, e não aceitar um \"depois\" sem data.\n"
+            "Respeitar, sem pressionar, e não aceitar um \"depois\" sem data (se o lead não disser quando, usar o "
+            "prazo das configurações).\n"
             "1) Perguntar com leveza o que faz ficar para depois: prioridade, orçamento, outra pessoa que decide ou "
             "alguma dúvida que ficou. Se for dúvida ou preço, tratar pelo material dessa objeção.\n"
             "2) Combinar uma data concreta para retomar (\"posso te chamar na primeira semana de março?\") e "
@@ -142,7 +139,6 @@ PLAYBOOK = {
          "Assinatura digital do contrato, kickoff técnico, configuração do ambiente e dos acessos, migração segura dos "
          "dados, validação e entrega com a equipe já operando."),
         # Regras
-        REGRA_DESCONTO,
         ("regra", "Escopo e números", "sempre", "",
          "Não prometer o que não está no escopo da proposta (peças, licenças, visitas, treinamentos, SLA diferente do "
          "combinado). Não citar quantidade de clientes, usuários ou casos sem que estejam no playbook."),
@@ -210,7 +206,6 @@ PLAYBOOK = {
          "O registro do domínio (.com.br) é contratado à parte (ex.: Hostgator) e a KOLP configura sem custo. Na "
          "plataforma SaaS a assinatura inclui 5 usuários; cada adicional custa R$ 29/mês. O setup é cobrado uma vez, "
          "no início. Projeto sob medida: valor único parcelável."),
-        REGRA_DESCONTO,
         ("regra", "Valores ilustrativos e escopo", "sempre", "",
          "Os pacotes e planos são pontos de partida; o valor final é sempre o da proposta. Não prometer que o "
          "cliente vai editar o site sozinho nem funcionalidades fora do escopo combinado."),
@@ -286,7 +281,6 @@ PLAYBOOK = {
          "Mensalidade fixa por plano, sem fidelidade obrigatória, com reajuste anual pelo IPCA do período de uso. "
          "Fase X: mensalidade por volume de CNPJs + implantação única. Ecossistema: preço por faixa de CNPJ, "
          "implantação e treinamento em cobrança única."),
-        REGRA_DESCONTO,
         ("regra", "Adicionais e SEFAZ", "sempre", "",
          "Não informar valor de adicional sem confirmar (são sob consulta). No Fase X não garantir captura de "
          "documentos fora do escopo nem download retroativo: dependem da disponibilidade da SEFAZ e dos portais "

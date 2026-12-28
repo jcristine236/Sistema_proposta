@@ -24,6 +24,17 @@ class ConfigIA(models.Model):
     # Modo estrito: a IA só usa argumentos, textos, provas e condições do playbook
     modo_estrito = models.BooleanField(default=False)
     metodo = models.CharField(max_length=10, blank=True, default="")  # "", "spin" ou "bant"
+    # Sequência de retomada: o 1º toque sai após `dias_sem_resposta`; os seguintes, estes dias após o anterior
+    intervalos = models.CharField(max_length=40, blank=True, default="5,7")
+    encerramento = models.BooleanField(default=True)  # o último toque é a mensagem de encerramento
+    apos_sequencia = models.CharField(max_length=10, default="parar")  # "parar" ou "followup"
+    # Negociação
+    desconto_max = models.PositiveSmallIntegerField(default=15)  # % que o vendedor pode dar (0 = não falar em desconto)
+    desconto_aprovacao = models.CharField(max_length=120, blank=True, default="o gestor")  # quem aprova acima disso
+    desconto_por_ultimo = models.BooleanField(default=True)  # antes do desconto: valor e opção menor
+    # "Vai ficar para depois"
+    depois_dias = models.PositiveSmallIntegerField(default=30)  # data sugerida quando o lead não diz quando
+    uma_pergunta = models.BooleanField(default=True)  # no máximo uma pergunta por mensagem
     atualizado_em = models.DateTimeField(auto_now=True)
 
 
@@ -97,6 +108,7 @@ class Sugestao(models.Model):
     # O que faltou no playbook para esta situação (a IA avisa em vez de improvisar)
     sem_material = models.CharField(max_length=300, blank=True, default="")
     estrito = models.BooleanField(default=False)
+    toque = models.PositiveSmallIntegerField(default=0)  # nº do toque na sequência de retomada (0 = resposta)
     # Medição: qual opção foi usada, quando a mensagem saiu de fato e se o lead respondeu depois
     opcao_usada = models.SmallIntegerField(null=True, blank=True)
     usada_em = models.DateTimeField(null=True, blank=True)
@@ -124,3 +136,15 @@ class UsoIA(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["empresa", "mes"], name="uso_ia_mes")]
+
+
+class FimSequencia(models.Model):
+    """A sequência de retomada de uma conversa terminou sem resposta (para agir uma vez só)."""
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    conversa = models.ForeignKey(Conversa, on_delete=models.CASCADE, related_name="+")
+    base_em = models.DateTimeField()  # última mensagem nossa quando a sequência terminou
+    movido = models.BooleanField(default=False)  # negócio levado ao funil de Follow-up
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["conversa", "base_em"], name="fim_sequencia_unico")]

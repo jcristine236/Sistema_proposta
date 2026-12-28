@@ -58,6 +58,10 @@ O playbook abaixo é o material aprovado pelo time comercial. Ele vem antes do s
 escreva em "sem_material" o que faltou, em poucas palavras, para o gestor completar o playbook.
 {modo}
 {metodo}
+
+## Regras do time (configuradas pelo gestor; valem sempre, acima do playbook)
+{regras}
+
 <playbook>
 {materiais}
 </playbook>"""
@@ -79,8 +83,9 @@ METODOS = {
 NOMES_METODOS = [("", "Nenhum"), ("spin", "SPIN Selling"), ("bant", "BANT")]
 
 
-def bloco_playbook(materiais: str, estrito: bool, metodo: str) -> str:
+def bloco_playbook(materiais: str, estrito: bool, metodo: str, regras: list[str] | None = None) -> str:
     return PLAYBOOK.format(modo=MODO_ESTRITO if estrito else MODO_LIVRE, metodo=METODOS.get(metodo, ""),
+                           regras="\n".join(f"- {r}" for r in regras or []) or "(nenhuma)",
                            materiais=materiais or "(o playbook ainda está vazio)")
 
 

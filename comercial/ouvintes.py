@@ -56,6 +56,27 @@ def negocio_do_contato(empresa, contato_id):
     return ids[0] if len(ids) == 1 else None
 
 
+@fornecer("comercial.para_funil", modulo="comercial")
+def para_funil(empresa, contato_id, funil: str, origem: str = "") -> bool:
+    """Leva o negócio aberto do contato para a primeira etapa do funil com esse nome (ex.: Follow-up).
+    Não faz nada se o contato não tem um negócio aberto só, se o funil não existe ou se já está nele."""
+    from comercial.models import Etapa, TipoEtapa
+    from comercial.servicos import MovimentoInvalido, mover
+
+    nid = negocio_do_contato(empresa, contato_id)
+    n = Negocio.objects.select_related("funil", "etapa").filter(id=nid, empresa=empresa).first() if nid else None
+    if n is None or n.funil.nome.strip().lower() == funil.strip().lower():
+        return False
+    etapa = (Etapa.objects.filter(funil__empresa=empresa, funil__nome__iexact=funil.strip(), tipo=TipoEtapa.ABERTA)
+             .order_by("ordem").first())
+    if etapa is None:
+        return False
+    try:
+        return mover(n, etapa, origem_evento=origem or None)
+    except MovimentoInvalido:
+        return False
+
+
 def _negocio(empresa, negocio_id):
     if not negocio_id:
         return None
