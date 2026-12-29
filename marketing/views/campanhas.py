@@ -178,3 +178,34 @@ def excluir(request, cid):
 def descadastros(request):
     lista = Supressao.objects.filter(empresa=request.empresa).order_by("-criado_em")[:500]
     return render(request, "marketing/descadastros.html", {"lista": lista})
+
+
+@exige_sessao("emails")
+def escolher_tipo(request):
+    """Nova campanha: primeiro o tipo (e-mail, redes sociais, cadência, anúncios), depois a tela de cada um."""
+    from nucleo.modulos import ligado
+    from nucleo.permissoes import pode
+
+    u, emp = request.usuario, request.empresa
+    tipos = [
+        {"chave": "email", "nome": "E-mail marketing", "cor": "#0f766e", "sigla": "@",
+         "texto": "Um e-mail para uma lista ou segmento de contatos, com aberturas, cliques e descadastro automático.",
+         "url": "/admin/marketing/campanhas/nova", "pode": pode(u, "emails", "criar")},
+        {"chave": "redes", "nome": "Redes sociais", "cor": "#1877f2", "sigla": "#",
+         "texto": "Um post agendado para Facebook, Instagram, LinkedIn, YouTube, TikTok, X, Pinterest, Threads, "
+                  "Google e Telegram de uma vez.",
+         "url": "/admin/marketing/redes/novo", "pode": pode(u, "redes", "criar")},
+        {"chave": "cadencia", "nome": "Cadência (sequência)", "cor": "#7c3aed", "sigla": "↻",
+         "texto": "Vários e-mails e tarefas em dias seguidos para cada contato; para sozinha quando ele responde.",
+         "url": "/admin/marketing/cadencias/nova", "pode": pode(u, "cadencias", "criar")},
+        {"chave": "anuncios", "nome": "Anúncios (Google Ads e Meta Ads)", "cor": "#ea580c", "sigla": "Ad",
+         "texto": "Os anúncios são criados no Google Ads ou no Gerenciador de Anúncios da Meta. Aqui você liga o "
+                  "formulário dos anúncios ao CRM (os leads entram sozinhos) e gera o link rastreável.",
+         "url": "/admin/leads/formularios" if ligado(emp, "leads") else "", "pode": pode(u, "leads", "ver"),
+         "botao": "Ligar formulários dos anúncios"},
+        {"chave": "whatsapp", "nome": "WhatsApp em massa", "cor": "#16a34a", "sigla": "W",
+         "texto": "Pela regra da Meta, envio em massa só com a API oficial e modelos aprovados. Em breve aqui; por "
+                  "enquanto, use as mensagens modelo na conversa de cada contato.", "url": "", "pode": False,
+         "breve": True},
+    ]
+    return render(request, "marketing/campanha_tipo.html", {"tipos": tipos})

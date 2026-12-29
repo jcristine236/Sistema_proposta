@@ -10,6 +10,7 @@ urlpatterns = [
     # Painel
     path("admin/marketing/envio", config.envio),
     path("admin/marketing/redes", redes.calendario),
+    path("admin/marketing/redes/central", redes.central),
     path("admin/marketing/redes/novo", redes.editor),
     path("admin/marketing/redes/midia/<str:mid>", redes.midia),
     path("admin/marketing/redes/<str:pid>", redes.editor),
@@ -30,6 +31,7 @@ urlpatterns = [
     path("admin/marketing/modelos/<str:mid>/excluir", modelos.excluir),
     path("admin/marketing/campanhas", campanhas.lista),
     path("admin/marketing/campanhas/nova", campanhas.nova),
+    path("admin/marketing/campanhas/tipo", campanhas.escolher_tipo),
     path("admin/marketing/campanhas/publico", campanhas.contar_publico),
     path("admin/marketing/campanhas/<str:cid>", campanhas.detalhe),
     path("admin/marketing/campanhas/<str:cid>/editar", campanhas.editar),

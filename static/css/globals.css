@@ -88,7 +88,7 @@ button, input, select, textarea { font: inherit; }
 .card h2 { font-size: 16px; margin-bottom: 14px; }
 .card + .card { margin-top: 16px; }
 .grade { display: grid; gap: 16px; }
-.grade > .card + .card { margin-top: 0; }
+.grade > .card + .card, .rel-cartoes > .card + .card, .rel-resumo > .card + .card, .canais-grade > .card + .card, .cr-kpis > .card + .card, .cr-contas > .card + .card, .cr-duas > .card + .card { margin-top: 0; }
 .g2 { grid-template-columns: 1.25fr .9fr; }
 .g3 { grid-template-columns: repeat(3, 1fr); }
 .g4 { grid-template-columns: repeat(4, 1fr); }

@@ -29,8 +29,8 @@ class CascaTest(Base):
                    "Sugestões da IA", "Escrever e-mail", "Sincronizar meu e-mail", "Painel de conversas", "Relatórios",
                    "Modelos de proposta", "Produtos e serviços", "Criar proposta", "Consultar propostas",
                    "Painel de propostas", "Relatórios", "Modelos de e-mail", "Cadências", "Minha assinatura de e-mail",
-                   "Campanhas de e-mail", "Descadastros", "Calendário de posts", "Painel de marketing", "Relatórios",
-                   "Minha conta"]
+                   "Central de redes sociais", "Nova campanha", "Campanhas de e-mail", "Descadastros",
+                   "Calendário de posts", "Painel de marketing", "Relatórios", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):

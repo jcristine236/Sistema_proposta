@@ -1,0 +1,39 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/central-redes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Nova campanha</h1><p>Que tipo de campanha você quer criar?</p></div></div>
+<div class="cr-contas tipos-campanha">{% for t in tipos %}
+  <article class="card cr-conta">
+    <div class="cr-conta-cab"><span class="cr-logo" style="background:{{ t.cor }};color:#fff;font-weight:800">{{ t.sigla }}</span><div><h3>{{ t.nome }}</h3>{% if t.breve %}<span class="cr-estado">Em breve</span>{% endif %}</div></div>
+    <p class="muted" style="margin:0;font-size:13.5px">{{ t.texto }}</p>
+    <div class="cr-botoes">{% if t.pode and t.url %}<a class="btn destaque pequeno" href="{{ t.url }}" data-tipo="{{ t.chave }}">{{ t.botao|default:"Criar" }}</a>{% elif not t.breve %}<span class="muted" style="font-size:12.5px">Sem permissão para este tipo.</span>{% endif %}</div>
+  </article>{% endfor %}
+</div>
+<section class="card" style="margin-top:16px">
+  <h2 style="margin:0 0 4px;font-size:16px">Link rastreável para anúncios e posts</h2>
+  <p class="muted" style="margin:0 0 12px;font-size:13px">Use no anúncio do Google ou da Meta, na bio ou no post: o Google Analytics e a Meta mostram de qual campanha veio cada visita.</p>
+  <form class="utm" data-utm>
+    <label>Endereço da página<input name="url" type="url" placeholder="https://www.suaempresa.com.br/oferta" required></label>
+    <label>Origem<select name="utm_source"><option value="google">Google</option><option value="facebook">Facebook</option><option value="instagram">Instagram</option><option value="linkedin">LinkedIn</option><option value="email">E-mail</option><option value="whatsapp">WhatsApp</option></select></label>
+    <label>Tipo<select name="utm_medium"><option value="cpc">Anúncio pago (cpc)</option><option value="social">Post orgânico (social)</option><option value="email">E-mail</option><option value="bio">Link da bio</option></select></label>
+    <label>Nome da campanha<input name="utm_campaign" placeholder="black-friday-2026"></label>
+  </form>
+  <div class="utm-saida"><input readonly data-utm-saida aria-label="Link gerado" placeholder="Preencha o endereço da página"><button type="button" class="btn claro pequeno" data-utm-copiar>Copiar</button></div>
+</section>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var f = document.querySelector("[data-utm]"), out = document.querySelector("[data-utm-saida]");
+  function gerar() {
+    var base = f.url.value.trim(); if (!/^https?:\/\//i.test(base)) { out.value = ""; return; }
+    try { var u = new URL(base); } catch (e) { out.value = ""; return; }
+    ["utm_source", "utm_medium", "utm_campaign"].forEach(function (k) {
+      var v = (f[k].value || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      if (v) u.searchParams.set(k, v); else u.searchParams.delete(k); });
+    out.value = u.toString();
+  }
+  f.addEventListener("input", gerar); f.addEventListener("change", gerar);
+  document.querySelector("[data-utm-copiar]").addEventListener("click", function () {
+    if (!out.value) return; out.select(); if (navigator.clipboard) navigator.clipboard.writeText(out.value); this.textContent = "Copiado"; });
+})();
+</script>
+{% endblock %}

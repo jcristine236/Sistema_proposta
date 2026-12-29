@@ -1,0 +1,38 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/redes.css' %}"><link rel="stylesheet" href="{% static 'css/central-redes.css' %}">{% endblock %}
+{% block conteudo %}
+<header class="cr-topo card">
+  <div class="cr-marca">
+    <div class="cr-avatares">{% for r in ligadas %}{% for c in r.contas|slice:":2" %}<span class="cr-av rede-{{ r.rede }}" title="{{ r.nome }} · {{ c.nome }}">{{ c.nome|default:r.nome|slice:":1"|upper }}<i class="rede-ponto {{ r.rede }}"></i></span>{% endfor %}{% empty %}<span class="cr-av vazio">?</span>{% endfor %}</div>
+    <div><h1>Central de redes sociais</h1>
+      <p>{% if ligadas %}{{ ligadas|length }} rede{{ ligadas|length|pluralize }} conectada{{ ligadas|length|pluralize }}: {% for r in ligadas %}{{ r.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}.{% else %}Nenhuma rede conectada ainda. Comece pelas contas abaixo.{% endif %}</p></div>
+  </div>
+  <div class="acoes-linha">{% if pode_criar %}<a class="btn destaque" href="/admin/marketing/redes/novo">Criar post</a>{% endif %}<a class="btn claro" href="/admin/marketing/redes">Planejador (calendário)</a><a class="btn claro" href="/admin/conversas?canal=instagram&ver=todas">Caixa de entrada</a></div>
+</header>
+<nav class="cr-abas" aria-label="Seções">
+  <a href="#visao" class="on">Página inicial</a><a href="/admin/marketing/redes">Planejador</a><a href="/admin/conversas/comentarios">Comentários</a><a href="/admin/conversas?ver=todas&canal=instagram">Direct e Messenger</a><a href="/admin/relatorios/marketing">Insights</a><a href="#contas">Contas conectadas</a>
+</nav>
+{% if sem_conversas %}<div class="alerta">O módulo Conversas está desligado nesta empresa: ligue-o para conectar redes.</div>{% endif %}
+<section id="visao" class="cr-kpis">{% for rot, n, sub, link in kpis %}<a class="card cr-kpi" href="{{ link }}"><small>{{ rot }}</small><b>{{ n }}</b><span>{{ sub }}</span></a>{% endfor %}</section>
+<div class="cr-duas">
+  <section class="card"><div class="cr-cab"><h2>Próximos posts</h2><a href="/admin/marketing/redes">Ver calendário →</a></div>
+    {% for p in agendados %}<a class="cr-post" href="/admin/marketing/redes/{{ p.id }}"><span class="quando">{{ p.agendado_para|data_hora_br }}</span><span class="texto">{{ p.texto|default:"(sem texto)"|truncatechars:90 }}</span><span class="redes">{% for r in p.redes %}<i class="rede-ponto {{ r }}" title="{{ r }}"></i>{% endfor %}</span></a>
+    {% empty %}<p class="muted">Nada agendado. {% if pode_criar %}<a href="/admin/marketing/redes/novo">Criar um post</a> e escolha o dia e a hora.{% endif %}</p>{% endfor %}</section>
+  <section class="card"><div class="cr-cab"><h2>Publicados recentemente</h2><a href="/admin/relatorios/marketing">Insights →</a></div>
+    {% for p in publicados %}<a class="cr-post" href="/admin/marketing/redes/{{ p.id }}"><span class="quando">{{ p.publicado_em|data_hora_br }}</span><span class="texto">{{ p.texto|default:"(sem texto)"|truncatechars:90 }}</span><span class="redes">{% for r in p.redes %}<i class="rede-ponto {{ r }}" title="{{ r }}"></i>{% endfor %}</span></a>
+    {% empty %}<p class="muted">Nenhum post publicado pelo CRM ainda.</p>{% endfor %}</section>
+</div>
+<h2 id="contas" class="cr-titulo">Contas conectadas</h2>
+<p class="muted" style="margin:-6px 0 14px">Conecte cada rede uma vez. Depois disso os posts saem pelo Planejador, as mensagens caem na Caixa de entrada e os comentários em Comentários.</p>
+<div class="cr-contas">{% for r in redes %}
+  <article class="card cr-conta{% if r.contas %} ligada{% endif %}">
+    <div class="cr-conta-cab"><span class="cr-logo rede-{{ r.rede }}"><i class="rede-ponto {{ r.rede }}"></i></span>
+      <div><h3>{{ r.nome }}</h3><span class="cr-estado">{% if r.contas %}● Conectado{% elif not r.ativa %}Em breve nesta plataforma{% else %}○ Não conectado{% endif %}</span></div></div>
+    <div class="cr-recursos">{% for x in r.recursos %}<span>{{ x }}</span>{% endfor %}</div>
+    {% if r.contas %}<ul class="cr-lista">{% for c in r.contas %}<li><b>{{ c.nome }}</b>{% if c.usuario %} <span class="muted">@{{ c.usuario }}</span>{% endif %}</li>{% endfor %}</ul>
+      {% if r.comentarios or r.nao_lidas %}<p class="cr-pend">{% if r.comentarios %}<a href="/admin/conversas/comentarios">{{ r.comentarios }} comentário{{ r.comentarios|pluralize }} sem resposta</a>{% endif %}{% if r.nao_lidas %} <a href="/admin/conversas?ver=nao_lidas">{{ r.nao_lidas }} mensage{{ r.nao_lidas|pluralize:"m,ns" }}</a>{% endif %}</p>{% endif %}
+    {% else %}<details class="cr-passos"{% if forloop.counter < 3 %} open{% endif %}><summary>Passo a passo para conectar</summary><ol>{% for p in r.passos %}<li>{{ p }}</li>{% endfor %}</ol></details>{% endif %}
+    <div class="cr-botoes">{% if pode_conectar and r.ativa %}<a class="btn {% if r.contas %}claro{% else %}destaque{% endif %} pequeno" href="{{ r.conectar }}">{% if r.contas %}Gerenciar{% else %}Conectar{% endif %}</a>{% elif not pode_conectar and not r.contas %}<span class="muted" style="font-size:12.5px">Peça a um administrador para conectar.</span>{% endif %}</div>
+  </article>{% endfor %}
+</div>
+{% endblock %}

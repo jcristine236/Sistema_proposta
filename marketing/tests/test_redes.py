@@ -167,3 +167,26 @@ class PublicarTest(PostsBase):
         self.criar(acao="publicar", destinos=[self.fb], midias=[png()])
         self.rodar([])
         self.assertIn("endereço público", PostDestino.objects.get().erro)
+
+
+class CentralRedesTest(PostsBase):
+    def test_central_mostra_contas_kpis_e_passos(self):
+        self.criar(destinos=[self.fb])
+        self.assertEqual(Post.objects.get().situacao, "agendado")
+        r = self.client.get("/admin/marketing/redes/central")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Central de redes sociais")
+        self.assertContains(r, "@caddi.oficial")
+        self.assertContains(r, "Promoção de interfones")  # próximo post
+        for rede in ("LinkedIn", "YouTube", "TikTok", "Pinterest", "Telegram", "@BotFather"):
+            self.assertContains(r, rede)
+        self.assertContains(r, "/admin/conversas/redes#rede-telegram")
+        self.assertContains(r, "Em breve nesta plataforma")  # LinkedIn sem app configurado
+
+    def test_nova_campanha_escolhe_o_tipo(self):
+        r = self.client.get("/admin/marketing/campanhas/tipo")
+        self.assertEqual(r.status_code, 200)
+        for t in ("E-mail marketing", "Redes sociais", "Cadência", "Google Ads", "WhatsApp em massa"):
+            self.assertContains(r, t)
+        self.assertContains(r, 'href="/admin/marketing/campanhas/nova"')
+        self.assertContains(r, 'href="/admin/marketing/redes/novo"')

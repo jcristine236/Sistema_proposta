@@ -106,3 +106,73 @@ def canais(empresa, contato_id=None, pessoa_id=None):
             saida.append({"canal": c.canal, "rotulo": c.get_canal_display(), "nome": c.nome, "destino": c.email or "",
                           "url": f"/admin/conversas?c={c.id}#fim"})
     return saida
+
+
+PASSOS_REDES = {
+    "facebook": ["Tenha uma Página do Facebook da empresa (não o perfil pessoal) e seja administrador dela.",
+                 "Clique em Conectar e entre com o Facebook de quem administra a página.",
+                 "Na janela da Meta, marque a página (e o Instagram ligado a ela) e aceite as permissões.",
+                 "Volte ao CRM e escolha quais páginas ligar."],
+    "instagram": ["No Instagram, mude para conta profissional: Configurações → Tipo de conta → Mudar para conta profissional.",
+                  "Ligue o Instagram à página do Facebook (Meta Business Suite → Configurações → Contas do Instagram).",
+                  "Para receber o Direct: Configurações → Mensagens → Ferramentas conectadas → Permitir acesso.",
+                  "Conecte pelo Facebook: o Instagram entra junto com a página."],
+    "linkedin": ["Seja administrador da Página da empresa no LinkedIn.",
+                 "Clique em Conectar e entre com a sua conta do LinkedIn.",
+                 "Escolha a página da empresa que vai publicar e receber comentários."],
+    "youtube": ["Entre com a conta Google dona do canal (ou gerente do canal).",
+                "Autorize o CRM a enviar vídeos e ler comentários.", "Escolha o canal da empresa."],
+    "google": ["O Perfil da Empresa no Google precisa estar verificado.",
+               "Entre com a conta Google que gerencia o perfil.",
+               "Escolha o local: as avaliações chegam em Conversas → Comentários e você responde por lá."],
+    "tiktok": ["Use uma conta TikTok Business ou de criador.", "Clique em Conectar e autorize no TikTok.",
+               "Os vídeos agendados no calendário saem por ela."],
+    "threads": ["O Threads usa o mesmo login do Instagram.", "Clique em Conectar e entre com o Instagram.",
+                "Autorize publicar e ler as respostas."],
+    "x": ["Entre com a conta da empresa no X.", "Autorize o CRM a publicar e a ler as respostas."],
+    "pinterest": ["Use uma conta comercial do Pinterest (business.pinterest.com).",
+                  "Conecte e escolha a pasta onde os pins serão salvos."],
+    "telegram": ["No Telegram, abra o @BotFather, mande /newbot e escolha o nome do bot da empresa.",
+                 "Copie o token que ele mostra e cole na tela de conexão.",
+                 "Para publicar num canal, adicione o bot como administrador do canal."],
+}
+
+
+@fornecer("conversas.redes_conectadas", modulo="conversas")
+def redes_conectadas(empresa):
+    """Para o Marketing: cada rede social, as contas ligadas, o que falta para conectar e o que está pendente."""
+    from django.db.models import Count
+
+    from conversas import provedores
+    from conversas.models import NOMES_REDES, Comentario, ContaRede, ContaSocial, Conversa
+
+    pend = dict(Comentario.objects.filter(empresa=empresa, nosso=False, respondido=False, resolvido=False, apagado=False)
+                .order_by().values("rede").annotate(n=Count("id")).values_list("rede", "n"))
+    canal_msg = {"facebook": "messenger", "instagram": "instagram", "telegram": "telegram"}
+    nao_lidas = dict(Conversa.objects.filter(empresa=empresa, nao_lida=True, arquivada=False).order_by()
+                     .values("canal").annotate(n=Count("id")).values_list("canal", "n"))
+    sociais = list(ContaSocial.objects.filter(empresa=empresa))
+    meta_ok = True  # dá para ligar pelo login do Facebook ou por um app próprio da Meta
+    saida = [
+        {"rede": "facebook", "nome": "Facebook", "recursos": ["Posts", "Mensagens", "Comentários"],
+         "contas": [{"nome": s.page_nome or s.page_id, "usuario": ""} for s in sociais],
+         "conectar": "/admin/conversas/redes", "ativa": meta_ok},
+        {"rede": "instagram", "nome": "Instagram", "recursos": ["Posts", "Direct", "Comentários"],
+         "contas": [{"nome": s.page_nome, "usuario": s.ig_usuario} for s in sociais if s.ig_id],
+         "conectar": "/admin/conversas/redes", "ativa": meta_ok},
+    ]
+    rotulos = {"publicar": "Posts", "comentarios": "Comentários", "mensagens": "Mensagens"}
+    contas = {}
+    for c in ContaRede.objects.filter(empresa=empresa).order_by("nome"):
+        contas.setdefault(c.rede, []).append({"nome": c.extra.get("canal_nome") or c.nome, "usuario": c.usuario})
+    for chave, prov in provedores.todos().items():
+        saida.append({"rede": chave, "nome": NOMES_REDES.get(chave, prov.nome),
+                      "recursos": [rotulos[r] for r in ("publicar", "comentarios", "mensagens") if r in prov.recursos],
+                      "contas": contas.get(chave, []), "ativa": prov.configurado() or not prov.oauth,
+                      "conectar": f"/admin/conversas/redes/{chave}/conectar" if prov.oauth
+                      else f"/admin/conversas/redes#rede-{chave}"})
+    for r in saida:
+        r["passos"] = PASSOS_REDES.get(r["rede"], [])
+        r["comentarios"] = pend.get(r["rede"], 0)
+        r["nao_lidas"] = nao_lidas.get(canal_msg.get(r["rede"], ""), 0)
+    return saida

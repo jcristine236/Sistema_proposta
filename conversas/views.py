@@ -494,7 +494,7 @@ def canais(request):
          "passos": ["No Telegram, fale com o @BotFather e envie /newbot.",
                     "Dê um nome ao bot e copie o token que ele devolve.",
                     "Cole o token aqui em Conectar: as conversas com o bot chegam na caixa."],
-         "config": "/admin/conversas/redes/escolher"},
+         "config": "/admin/conversas/redes#rede-telegram"},
     ]
     for c in lista:
         c.update(abertas=abertas.get(c["chave"], 0), nao_lidas=nao_lidas.get(c["chave"], 0),

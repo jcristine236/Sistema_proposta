@@ -220,3 +220,38 @@ def _arquivo(m: PostMidia):
     r["X-Content-Type-Options"] = "nosniff"
     r["Cache-Control"] = "private, max-age=3600"
     return r
+
+
+@exige_sessao("redes")
+def central(request):
+    """Central das redes sociais (no jeito do Meta Business Suite): contas ligadas, o que está agendado,
+    o que já saiu, comentários e mensagens esperando, e como conectar cada rede."""
+    from nucleo.eventos import consultar
+    from nucleo.permissoes import pode
+
+    empresa, agora = request.empresa, timezone.now()
+    redes_lista = consultar("conversas.redes_conectadas", empresa, padrao=[]) or []
+    ligadas = [r for r in redes_lista if r["contas"]]
+    posts = Post.objects.filter(empresa=empresa).prefetch_related("destinos")
+    agendados = list(posts.filter(situacao=SituacaoPost.AGENDADO, agendado_para__gte=agora).order_by("agendado_para")[:6])
+    publicados = list(posts.filter(situacao__in=(SituacaoPost.PUBLICADO, SituacaoPost.PARCIAL))
+                      .order_by("-publicado_em")[:6])
+    kpis = [
+        ("Contas conectadas", sum(len(r["contas"]) for r in redes_lista), f"em {len(ligadas)} rede{'s' if len(ligadas) != 1 else ''}",
+         "#contas"),
+        ("Posts agendados", posts.filter(situacao=SituacaoPost.AGENDADO, agendado_para__gte=agora).count(), "a publicar",
+         "/admin/marketing/redes"),
+        ("Publicados em 30 dias", posts.filter(situacao__in=(SituacaoPost.PUBLICADO, SituacaoPost.PARCIAL),
+                                               publicado_em__gte=agora - timedelta(days=30)).count(), "posts", "/admin/marketing/redes"),
+        ("Comentários sem resposta", sum(r["comentarios"] for r in redes_lista), "nas publicações", "/admin/conversas/comentarios"),
+        ("Mensagens não lidas", sum(r["nao_lidas"] for r in redes_lista if r["rede"] in ("facebook", "instagram", "telegram")),
+         "Direct, Messenger e Telegram", "/admin/conversas?ver=nao_lidas"),
+    ]
+    for lista in (agendados, publicados):
+        for p in lista:
+            p.redes = sorted({d.rede for d in p.destinos.all()})
+    return render(request, "marketing/redes_central.html", {
+        "redes": redes_lista, "ligadas": ligadas, "kpis": kpis, "agendados": agendados, "publicados": publicados,
+        "pode_criar": pode(request.usuario, "redes", "criar"),
+        "pode_conectar": pode(request.usuario, "conversas", "gerenciar"),
+        "sem_conversas": not redes_lista})

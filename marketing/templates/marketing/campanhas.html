@@ -1,7 +1,7 @@
 {% extends "painel/app.html" %}
 {% block conteudo %}
 <div class="topo"><div><h1>Campanhas de e-mail</h1><p>Envios em massa para quem aceitou receber marketing, com aberturas, cliques e descadastros.</p></div>
-{% if pode_criar %}<a class="btn destaque" href="/admin/marketing/campanhas/nova">+ Nova campanha</a>{% endif %}</div>
+{% if pode_criar %}<a class="btn destaque" href="/admin/marketing/campanhas/nova">+ Nova campanha de e-mail</a>{% endif %}</div>
 <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Campanha</th><th>Situação</th><th>Enviados</th><th>Abertura</th><th>Cliques</th><th>Data</th></tr></thead><tbody>
 {% for c in campanhas %}<tr><td><a href="/admin/marketing/campanhas/{{ c.id }}"><b>{{ c.nome }}</b></a><div class="muted" style="font-size:12.5px">{{ c.assunto }}</div></td>
 <td><span class="status {{ c.classe }}">{{ c.get_status_display }}</span></td><td>{{ c.enviados }}</td><td>{% if c.taxa is not None %}{{ c.taxa }}%{% else %}—{% endif %}</td><td>{{ c.clicados }}</td>
