@@ -2,14 +2,14 @@
 
 from urllib.parse import urlencode
 
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from contatos.models import Contato, Pessoa
 from conversas import correio
-from conversas.models import Direcao, Origem
+from conversas.models import Canal, Direcao, Origem
 from conversas.ouvintes import visiveis
 from marketing.envio import config_de, normalizar
 from marketing.models import CaixaEnvio, Supressao
@@ -59,6 +59,11 @@ def caixa(request):
             qs = qs.filter(responsavel__isnull=True)
         elif ver == "aguardando":
             qs = qs.filter(ultima_direcao=Direcao.ENTRADA)
+    canal = request.GET.get("canal") or ""
+    if canal not in Canal.values:
+        canal = ""
+    if canal:
+        qs = qs.filter(canal=canal)
     if request.GET.get("pessoa"):
         qs = qs.filter(pessoa_id=request.GET["pessoa"])
     elif request.GET.get("contato"):
@@ -80,16 +85,22 @@ def caixa(request):
             m.aberto_em = m.envio.aberto_em if m.envio_id and m.origem == Origem.CRM else None
             mensagens.append(m)
     lista = list(qs.order_by("-ultima_em")[:200])
-    nao_lidas = visiveis(empresa, u).filter(nao_lida=True, arquivada=False).count()
+    por_canal = dict(visiveis(empresa, u).filter(nao_lida=True, arquivada=False).order_by()
+                     .values("canal").annotate(n=Count("id")).values_list("canal", "n"))
+    nao_lidas = sum(por_canal.values())
+    abas = [{"chave": "", "nome": "Todos", "n": nao_lidas}] + [
+        {"chave": k, "nome": n, "n": por_canal.get(k, 0)} for k, n in Canal.choices]
     sup = Supressao.objects.filter(empresa=empresa, email=atual.email).first() if atual and atual.email else None
     return render(request, "conversas/caixa.html", {
         "lista": lista, "atual": atual, "mensagens": mensagens, "ver": ver, "q": q, "filtros": FILTROS,
+        "abas": abas, "canal": canal,
         "nao_lidas": nao_lidas, "supressao": sup,
         "pode_responder": pode(u, "conversas", "responder"),
         "pode_gerenciar": pode(u, "conversas", "gerenciar"),
         "usuarios": _usuarios(empresa) if atual else [],
         "configurado": config_de(empresa) is not None,
-        "qs_lista": urlencode({k: v for k, v in (("ver", ver), ("q", q), ("contato", request.GET.get("contato", "")),
+        "qs_lista": urlencode({k: v for k, v in (("ver", ver), ("q", q), ("canal", canal),
+                                                 ("contato", request.GET.get("contato", "")),
                                                  ("pessoa", request.GET.get("pessoa", ""))) if v}),
         "filtro_contato": request.GET.get("contato") or request.GET.get("pessoa") or "",
         "msg": request.GET.get("ok") == "1" and "E-mail enviado." or request.session.pop("conversas_ok", ""),
@@ -429,3 +440,65 @@ def wa_ligado(empresa) -> bool:
     from conversas import whatsapp as wa
 
     return wa.ligado(empresa)
+
+
+@exige_sessao("conversas")
+def canais(request):
+    """Todos os canais da caixa de entrada num lugar: o que está conectado, quantas conversas e como ligar cada um."""
+    from conversas import whatsapp as wa
+    from conversas.models import ContaRede, ContaSocial
+
+    empresa, u = request.empresa, request.usuario
+    base = visiveis(empresa, u).filter(arquivada=False).order_by()
+    abertas = dict(base.values("canal").annotate(n=Count("id")).values_list("canal", "n"))
+    nao_lidas = dict(base.filter(nao_lida=True).values("canal").annotate(n=Count("id")).values_list("canal", "n"))
+    aguardando = dict(base.filter(ultima_direcao=Direcao.ENTRADA).values("canal").annotate(n=Count("id"))
+                      .values_list("canal", "n"))
+    envio = config_de(empresa)
+    caixa_sinc = CaixaEnvio.objects.filter(empresa=empresa, email=normalizar(u.email), ultima_leitura_em__isnull=False).exists()
+    wa_cfg = wa.config(empresa)
+    sociais = list(ContaSocial.objects.filter(empresa=empresa))
+    telegram = list(ContaRede.objects.filter(empresa=empresa, rede="telegram"))
+    fb = [s for s in sociais if s.messenger]
+    ig = [s for s in sociais if s.instagram and s.ig_id]
+    lista = [
+        {"chave": "email", "nome": "E-mail", "cor": "#475569", "sigla": "@",
+         "ligado": bool(envio), "detalhe": (f"Envia como {envio.email_remetente}" if envio else "Remetente da empresa não configurado")
+         + (" · sua caixa está sincronizada" if caixa_sinc else ""),
+         "passos": ["Configure o remetente da empresa (Microsoft 365, Gmail, SMTP de Hostgator, UOL, Locaweb...).",
+                    "Cada vendedor liga a sincronização da própria caixa em “Sincronizar meu e-mail”.",
+                    "Respostas dos contatos chegam aqui e no histórico do contato."],
+         "config": "/admin/marketing/envio", "extra": ("Sincronizar meu e-mail", "/admin/conversas/caixa")},
+        {"chave": "whatsapp", "nome": "WhatsApp", "cor": "#16a34a", "sigla": "W",
+         "ligado": bool(wa_cfg and wa_cfg.conectado),
+         "detalhe": (f"Número +{wa_cfg.numero}" if wa_cfg and wa_cfg.numero else "Conectado") if wa_cfg and wa_cfg.conectado
+         else "Nenhum número conectado",
+         "passos": ["Escolha: API oficial da Meta (WhatsApp Business) ou leitura do QR Code.",
+                    "Na API oficial, entre com a conta do Facebook da empresa e escolha o número.",
+                    "No QR Code, abra o WhatsApp no celular → Aparelhos conectados → Conectar e leia o código."],
+         "config": "/admin/conversas/whatsapp/config"},
+        {"chave": "instagram", "nome": "Instagram Direct", "cor": "#c026d3", "sigla": "IG", "ligado": bool(ig),
+         "detalhe": ", ".join("@" + s.ig_usuario for s in ig if s.ig_usuario) or "Nenhuma conta conectada",
+         "passos": ["A conta do Instagram precisa ser Profissional e estar ligada a uma página do Facebook.",
+                    "Clique em Conectar e entre com o Facebook de quem administra a página.",
+                    "Marque a página e permita “mensagens do Instagram”."],
+         "config": "/admin/conversas/redes"},
+        {"chave": "messenger", "nome": "Facebook Messenger", "cor": "#2563eb", "sigla": "f", "ligado": bool(fb),
+         "detalhe": ", ".join(s.page_nome for s in fb if s.page_nome) or "Nenhuma página conectada",
+         "passos": ["Você precisa ser administrador da página do Facebook da empresa.",
+                    "Clique em Conectar, entre com o Facebook e escolha a página.",
+                    "As mensagens e comentários da página passam a chegar aqui."],
+         "config": "/admin/conversas/redes"},
+        {"chave": "telegram", "nome": "Telegram", "cor": "#0284c7", "sigla": "T", "ligado": bool(telegram),
+         "detalhe": ", ".join("@" + t.usuario if t.usuario else t.nome for t in telegram) or "Nenhum bot conectado",
+         "passos": ["No Telegram, fale com o @BotFather e envie /newbot.",
+                    "Dê um nome ao bot e copie o token que ele devolve.",
+                    "Cole o token aqui em Conectar: as conversas com o bot chegam na caixa."],
+         "config": "/admin/conversas/redes/escolher"},
+    ]
+    for c in lista:
+        c.update(abertas=abertas.get(c["chave"], 0), nao_lidas=nao_lidas.get(c["chave"], 0),
+                 aguardando=aguardando.get(c["chave"], 0))
+    return render(request, "conversas/canais.html", {
+        "canais": lista, "pode_gerenciar": pode(u, "conversas", "gerenciar"),
+        "pode_envio": pode(u, "envio_email", "editar"), "conectados": sum(1 for c in lista if c["ligado"])})

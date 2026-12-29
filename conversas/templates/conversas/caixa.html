@@ -3,18 +3,19 @@
 {% block conteudo %}
 <div class="topo">
   <div><h1>Caixa de entrada</h1><p>E-mail, WhatsApp, Facebook, Instagram e Telegram num lugar só: as mensagens com seus contatos, enviadas e recebidas.{% if nao_lidas %} <b>{{ nao_lidas }} não lida{{ nao_lidas|pluralize }}.</b>{% endif %}</p></div>
-  <div class="acoes-linha">{% if pode_responder %}<a class="btn claro pequeno" href="/admin/conversas/caixa">Sincronizar meu e-mail</a><a class="btn destaque pequeno" href="/admin/conversas/novo">Escrever e-mail</a>{% endif %}</div>
+  <div class="acoes-linha"><a class="btn claro pequeno" href="/admin/conversas/canais">Canais conectados</a>{% if pode_responder %}<a class="btn claro pequeno" href="/admin/conversas/caixa">Sincronizar meu e-mail</a><a class="btn destaque pequeno" href="/admin/conversas/novo">Escrever e-mail</a>{% endif %}</div>
 </div>
 {% if not configurado %}<div class="alerta">O envio de e-mail da empresa ainda não foi configurado. Peça a um administrador para configurar em Configurações → Envio de e-mail.</div>{% endif %}
 {% if msg %}<div class="alerta ok">{{ msg }}</div>{% endif %}
 {% if filtro_contato %}<div class="alerta">Mostrando só as conversas deste contato. <a href="/admin/conversas?ver={{ ver }}">Ver todas</a></div>{% endif %}
 <div class="cx{% if atual %} com-conversa{% endif %}">
   <div class="cx-lista">
-    <div class="cx-filtros">{% for k, n in filtros %}<a href="/admin/conversas?ver={{ k }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if k == ver %}on{% endif %}">{{ n }}</a>{% endfor %}</div>
-    <form class="cx-busca" method="get"><input type="hidden" name="ver" value="{{ ver }}"><input name="q" value="{{ q }}" placeholder="Buscar por nome, e-mail ou assunto" aria-label="Buscar"></form>
+    <div class="cx-canais" role="tablist" aria-label="Canal">{% for a in abas %}<a role="tab" href="/admin/conversas?ver={{ ver }}{% if a.chave %}&canal={{ a.chave }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}" class="aba-canal{% if a.chave %} canal-{{ a.chave }}{% endif %}{% if a.chave == canal %} on{% endif %}" aria-selected="{% if a.chave == canal %}true{% else %}false{% endif %}"><span class="pinta"></span>{{ a.nome }}{% if a.n %}<b>{{ a.n }}</b>{% endif %}</a>{% endfor %}<a class="aba-canal mais" href="/admin/conversas/canais" title="Conectar canais">+ Canais</a></div>
+    <div class="cx-filtros">{% for k, n in filtros %}<a href="/admin/conversas?ver={{ k }}{% if canal %}&canal={{ canal }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if k == ver %}on{% endif %}">{{ n }}</a>{% endfor %}</div>
+    <form class="cx-busca" method="get"><input type="hidden" name="ver" value="{{ ver }}">{% if canal %}<input type="hidden" name="canal" value="{{ canal }}">{% endif %}<input name="q" value="{{ q }}" placeholder="Buscar por nome, e-mail ou assunto" aria-label="Buscar"></form>
     <div class="cx-itens">
       {% for c in lista %}<a class="cx-item{% if c.nao_lida %} nao-lida{% endif %}{% if atual and c.id == atual.id %} on{% endif %}" href="/admin/conversas?c={{ c.id }}{% if qs_lista %}&{{ qs_lista }}{% endif %}">
-        <div class="l1"><span class="quem">{{ c.nome|default:c.email }}</span><span class="quando">{{ c.ultima_em|data_hora_br }}</span></div>
+        <div class="l1"><span class="quem"><i class="ponto-canal canal-{{ c.canal }}" title="{{ c.get_canal_display }}"></i>{{ c.nome|default:c.email }}</span><span class="quando">{{ c.ultima_em|data_hora_br }}</span></div>
         <div class="l2">{{ c.assunto|default:"(sem assunto)" }}</div>
         <div class="l3">{% if c.ultima_direcao == "saida" %}Você: {% endif %}{{ c.previa }}</div>
       </a>{% empty %}<div class="cx-vazio" style="padding:30px 16px">Nenhuma conversa{% if ver == "minhas" %} sua{% endif %} por aqui.{% if ver == "minhas" %}<br><a href="/admin/conversas?ver=todas">Ver todas</a>{% endif %}</div>{% endfor %}

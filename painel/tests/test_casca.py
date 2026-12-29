@@ -25,11 +25,12 @@ class CascaTest(Base):
                    "Formulários e integrações", "Painel de leads", "Relatórios", "Contatos", "Novo contato",
                    "Nova oportunidade", "Produtos e serviços", "Meu dia", "Funil de vendas", "Negócios",
                    "Contatos duplicados", "Playbook comercial", "Painel do comercial", "Relatórios",
-                   "Gráficos do funil", "Caixa de entrada", "Comentários", "Sugestões da IA", "Escrever e-mail",
-                   "Sincronizar meu e-mail", "Painel de conversas", "Relatórios", "Modelos de proposta",
-                   "Produtos e serviços", "Criar proposta", "Consultar propostas", "Painel de propostas", "Relatórios",
-                   "Modelos de e-mail", "Cadências", "Minha assinatura de e-mail", "Campanhas de e-mail",
-                   "Descadastros", "Calendário de posts", "Painel de marketing", "Relatórios", "Minha conta"]
+                   "Gráficos do funil", "Caixa de entrada", "Comentários", "Canais (WhatsApp, Instagram...)",
+                   "Sugestões da IA", "Escrever e-mail", "Sincronizar meu e-mail", "Painel de conversas", "Relatórios",
+                   "Modelos de proposta", "Produtos e serviços", "Criar proposta", "Consultar propostas",
+                   "Painel de propostas", "Relatórios", "Modelos de e-mail", "Cadências", "Minha assinatura de e-mail",
+                   "Campanhas de e-mail", "Descadastros", "Calendário de posts", "Painel de marketing", "Relatórios",
+                   "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):

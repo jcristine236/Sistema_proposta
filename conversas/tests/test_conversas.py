@@ -290,3 +290,34 @@ class TelasTest(Base):
                                    contato=self.org, pessoa=self.ana, responsavel=self.eu)
         r = self.client.get(f"/admin/comercial/negocios/{n.id}")
         self.assertContains(r, f"/admin/conversas/novo?pessoa={self.ana.id}")
+
+
+class CanaisTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.login()
+        from conversas.models import Conversa
+
+        agora = timezone.now()
+        Conversa.objects.create(empresa=self.caddi, canal="whatsapp", caixa="wa", chave="wa:1", nome="Zé do Zap",
+                                email="5511999990000", ultima_em=agora, nao_lida=True, ultima_direcao="entrada")
+        Conversa.objects.create(empresa=self.caddi, canal="email", caixa="x", chave="e:1", nome="Maria Mail",
+                                email="m@x.com", ultima_em=agora)
+
+    def test_abas_filtram_por_canal(self):
+        r = self.client.get("/admin/conversas?ver=todas&canal=whatsapp")
+        self.assertContains(r, "Zé do Zap")
+        self.assertNotContains(r, "Maria Mail")
+        self.assertContains(r, 'aria-selected="true"')
+        r = self.client.get("/admin/conversas?ver=todas")
+        self.assertContains(r, "Zé do Zap")
+        self.assertContains(r, "Maria Mail")
+        r = self.client.get("/admin/conversas?ver=todas&canal=xyz")
+        self.assertContains(r, "Maria Mail")
+
+    def test_pagina_de_canais(self):
+        r = self.client.get("/admin/conversas/canais")
+        self.assertEqual(r.status_code, 200)
+        for nome in ("WhatsApp", "Instagram Direct", "Facebook Messenger", "Telegram", "E-mail", "@BotFather"):
+            self.assertContains(r, nome)
+        self.assertContains(r, "/admin/conversas/whatsapp/config")

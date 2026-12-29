@@ -1,0 +1,21 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/conversas.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Canais de atendimento</h1><p>Tudo que chega por estes canais cai na mesma caixa de entrada, com o histórico no contato. {{ conectados }} de {{ canais|length }} conectados.</p></div>
+  <div class="acoes-linha"><a class="btn destaque pequeno" href="/admin/conversas">Abrir caixa de entrada</a></div></div>
+<div class="canais-grade">{% for c in canais %}
+  <section class="card canal-card">
+    <div class="cab"><span class="logo" style="background:{{ c.cor }}">{{ c.sigla }}</span>
+      <div><h2>{{ c.nome }}</h2><span class="estado {% if c.ligado %}ok{% else %}nao{% endif %}">{% if c.ligado %}● Conectado{% else %}○ Não conectado{% endif %}</span></div></div>
+    <p class="muted" style="margin:0;font-size:13px">{{ c.detalhe }}</p>
+    {% if c.ligado %}<div class="numeros"><div><b>{{ c.abertas }}</b>conversas</div><div><b>{{ c.nao_lidas }}</b>não lidas</div><div><b>{{ c.aguardando }}</b>aguardando</div></div>
+    {% else %}<ol>{% for p in c.passos %}<li>{{ p }}</li>{% endfor %}</ol>{% endif %}
+    <div class="botoes">
+      {% if c.ligado %}<a class="btn claro pequeno" href="/admin/conversas?ver=todas&canal={{ c.chave }}">Ver conversas</a>{% endif %}
+      {% if c.chave == "email" %}{% if pode_envio %}<a class="btn {% if c.ligado %}claro{% else %}destaque{% endif %} pequeno" href="{{ c.config }}">{% if c.ligado %}Configurar{% else %}Conectar{% endif %}</a>{% endif %}<a class="btn claro pequeno" href="{{ c.extra.1 }}">{{ c.extra.0 }}</a>
+      {% elif pode_gerenciar %}<a class="btn {% if c.ligado %}claro{% else %}destaque{% endif %} pequeno" href="{{ c.config }}">{% if c.ligado %}Configurar{% else %}Conectar{% endif %}</a>
+      {% elif not c.ligado %}<span class="muted" style="font-size:12.5px">Peça a um administrador para conectar.</span>{% endif %}
+    </div>
+  </section>{% endfor %}
+</div>
+{% endblock %}

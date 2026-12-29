@@ -16,8 +16,8 @@ ICONE_RELATORIO = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>'
 MODULO = Modulo(
     chave="conversas",
     nome="Conversas",
-    descricao="Caixa de entrada única: e-mails com os contatos, enviados e respondidos pelo CRM, e a caixa do "
-              "Outlook sincronizada. Usa o envio de e-mail configurado no Marketing.",
+    descricao="Caixa de entrada única: e-mail, WhatsApp, Instagram Direct, Facebook Messenger e Telegram, "
+              "com abas por canal e o histórico no contato.",
     ordem=22,
     permissoes={"conversas": Permissao("Conversas", ["ver", "responder", "gerenciar"], escopo=True)},
     menu=[
@@ -25,6 +25,8 @@ MODULO = Modulo(
                  secao="cadastro", ordem=1, ativo_exato=True),
         ItemMenu("/admin/conversas/comentarios", "Comentários", ICONE_COMENT, "conversas", departamento="conversas",
                  secao="cadastro", ordem=2),
+        ItemMenu("/admin/conversas/canais", "Canais (WhatsApp, Instagram...)", ICONE_REDES, "conversas",
+                 departamento="conversas", secao="cadastro", ordem=3),
         ItemMenu("/admin/conversas/novo", "Escrever e-mail", ICONE_NOVO, "conversas", acao="responder",
                  departamento="conversas", ordem=2),
         ItemMenu("/admin/conversas/caixa", "Sincronizar meu e-mail", ICONE_SINC, "conversas", acao="responder",

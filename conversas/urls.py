@@ -5,6 +5,7 @@ from conversas import comentarios_views, outras_redes_views, redes_views, views,
 urlpatterns = [
     path("admin/conversas", views.caixa),
     path("admin/conversas/novo", views.novo),
+    path("admin/conversas/canais", views.canais),
     path("admin/conversas/caixa", views.minha_caixa),
     path("admin/conversas/whatsapp", views.whatsapp),
     path("admin/conversas/whatsapp/config", whatsapp_views.configurar),
