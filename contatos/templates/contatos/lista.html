@@ -29,9 +29,16 @@
   {% if pode_criar %}<div class="card" id="nova-empresa"><h2>Nova empresa</h2>
     <form method="post" data-enviando="Salvando..." data-autopreencher>{% csrf_token %}<input type="hidden" name="tipo" value="empresa">
       <div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ v.cnpj|default:'' }}" placeholder="Digite e os dados são buscados" data-cnpj{% if request.GET.novo %} autofocus{% endif %}></div>
+      <div class="ajuda" data-receita hidden></div>
       <div class="campo"><label>Nome da empresa</label><input name="organizacao" value="{{ v.organizacao|default:'' }}" required></div>
-      <div class="campo"><label>Contato principal</label><input name="responsavel" value="{{ v.responsavel|default:'' }}"></div>
-      <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ v.email|default:'' }}"></div><div class="campo"><label>Celular</label><input name="celular" value="{{ v.celular|default:'' }}"></div></div>
+      <div class="campo"><label>Razão social</label><input name="razaoSocial" value="{{ v.razaoSocial|default:'' }}"></div>
+      <div class="linha2"><div class="campo"><label>Contato principal</label><input name="responsavel" value="{{ v.responsavel|default:'' }}"></div><div class="campo"><label>Segmento</label><input name="segmento" value="{{ v.segmento|default:'' }}"></div></div>
+      <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ v.email|default:'' }}"></div><div class="campo"><label>Celular / WhatsApp</label><input name="celular" value="{{ v.celular|default:'' }}"></div></div>
+      <div class="linha2"><div class="campo"><label>Telefone</label><input name="telefone" value="{{ v.telefone|default:'' }}"></div><div class="campo"><label>Site</label><input name="site" value="{{ v.site|default:'' }}"></div></div>
+      {% include "contatos/_endereco.html" with r=v %}
+      <input type="hidden" name="cnae" value="{{ v.cnae|default:'' }}"><input type="hidden" name="natureza" value="{{ v.natureza|default:'' }}"><input type="hidden" name="porte" value="{{ v.porte|default:'' }}"><input type="hidden" name="capital_social" value="{{ v.capital_social|default:'' }}"><input type="hidden" name="abertura" value="{{ v.abertura|default:'' }}">
+      <label class="check-inline" data-socios hidden><input type="checkbox" name="com_socios" value="1" checked> Cadastrar os sócios como pessoas da empresa <span class="muted" data-socios-nomes></span></label>
+      <input type="hidden" name="socios" value="{{ v.socios|default:'' }}">
       {% if duplicado %}<label class="check-inline"><input type="checkbox" name="mesmo_assim" value="1"> Cadastrar mesmo assim</label>{% endif %}
       <button class="btn destaque">Cadastrar empresa</button>
     </form></div>{% endif %}
@@ -48,11 +55,12 @@
     </tr>{% empty %}<tr><td colspan="4" class="vazio">Nenhuma pessoa encontrada.</td></tr>{% endfor %}</tbody>
   </table></div>
   {% if pode_criar %}<div class="card"><h2>Nova pessoa</h2>
-    <form method="post" data-enviando="Salvando...">{% csrf_token %}<input type="hidden" name="tipo" value="pessoa">
+    <form method="post" data-enviando="Salvando..." data-autopreencher>{% csrf_token %}<input type="hidden" name="tipo" value="pessoa">
       <div class="campo"><label>Nome</label><input name="nome" value="{{ v.nome|default:'' }}" required></div>
       <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ v.email|default:'' }}"></div><div class="campo"><label>Celular / WhatsApp</label><input name="celular" value="{{ v.celular|default:'' }}"></div></div>
       <div class="linha2"><div class="campo"><label>Cargo</label><input name="cargo" value="{{ v.cargo|default:'' }}"></div>
       <div class="campo"><label>Empresa</label><select name="organizacao_id"><option value="">Sem empresa</option>{% for o in organizacoes %}<option value="{{ o.id }}"{% if o.id == v.organizacao_id %} selected{% endif %}>{{ o.organizacao }}</option>{% endfor %}</select></div></div>
+      {% include "contatos/_endereco.html" with r=v %}
       {% if duplicado %}<label class="check-inline"><input type="checkbox" name="mesmo_assim" value="1"> Cadastrar mesmo assim</label>{% endif %}
       <button class="btn destaque">Cadastrar pessoa</button>
     </form></div>{% endif %}

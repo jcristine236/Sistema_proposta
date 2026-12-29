@@ -31,6 +31,7 @@
       <div class="linha2"><div class="campo"><label>E-mail</label><input name="email" type="email" value="{{ r.email|default_if_none:'' }}"></div><div class="campo"><label>Celular / WhatsApp</label><input name="celular" type="tel" value="{{ r.celular|default_if_none:'' }}"></div></div>
       <div class="campo"><label>LinkedIn</label><input name="linkedin" value="{{ r.linkedin|default_if_none:'' }}" placeholder="https://www.linkedin.com/in/..."></div>
       <div class="linha2"><div class="campo"><label>Telefone</label><input name="telefone" type="tel" value="{{ r.telefone|default_if_none:'' }}"></div><div class="campo"><label>Aniversário</label><input name="aniversario" type="date" value="{{ r.aniversario|date:'Y-m-d' }}"></div></div>
+      {% include "contatos/_endereco.html" %}
     {% else %}
       <div class="linha2"><div class="campo"><label>CNPJ</label><input name="cnpj" value="{{ r.cnpj|default_if_none:'' }}" data-cnpj></div><div class="campo"><label>Nome da empresa</label><input name="organizacao" value="{{ r.organizacao }}" required></div></div>
       <div class="campo"><label>Razão social</label><input name="razaoSocial" value="{{ r.razao_social|default_if_none:'' }}"></div>
@@ -45,10 +46,7 @@
         <div class="campo"><label>Capital social (R$)</label><input name="capital_social" value="{{ r.capital_social|default_if_none:''|floatformat:'2' }}" inputmode="decimal"></div>
         <div class="campo"><label>Data de abertura</label><input name="abertura" type="date" value="{{ r.abertura|date:'Y-m-d' }}"></div></div>
       <div class="campo"><label>Situação de lead</label><select name="situacao_lead"><option value="">Não é lead (cliente ou contato)</option>{% for k, n in situacoes_lead %}<option value="{{ k }}"{% if k == r.situacao_lead %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
-      <div class="secao-form">Endereço</div>
-      <div class="linha3"><div class="campo"><label>CEP</label><input name="cep" value="{{ r.cep|default_if_none:'' }}" data-cep></div><div class="campo" style="grid-column:span 2"><label>Endereço</label><input name="endereco" value="{{ r.endereco|default_if_none:'' }}"></div></div>
-      <div class="linha3"><div class="campo"><label>Número</label><input name="numero" value="{{ r.numero|default_if_none:'' }}"></div><div class="campo"><label>Complemento</label><input name="complemento" value="{{ r.complemento|default_if_none:'' }}"></div><div class="campo"><label>Bairro</label><input name="bairro" value="{{ r.bairro|default_if_none:'' }}"></div></div>
-      <div class="linha2"><div class="campo"><label>Cidade</label><input name="cidade" value="{{ r.cidade|default_if_none:'' }}"></div><div class="campo"><label>UF</label><input name="uf" value="{{ r.uf|default_if_none:'' }}" maxlength="2"></div></div>
+      {% include "contatos/_endereco.html" %}
     {% endif %}
     {% if campos_extras %}<div class="secao-form">Campos da empresa</div>{% for x in campos_extras %}{% include "contatos/_campo_extra.html" %}{% endfor %}{% endif %}
     <div class="secao-form">Gestão</div>

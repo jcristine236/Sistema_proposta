@@ -270,7 +270,11 @@ def _firmografia(f, dados) -> str | None:
 
 def _criar_empresa(request):
     f = request.POST
-    digitado = {k: txt(f, k, 300) for k in ("organizacao", "cnpj", "responsavel", "email", "celular")}
+    digitado = {k: txt(f, k, 300) for k in ("organizacao", "cnpj", "responsavel", "email", "celular", "razaoSocial",
+                                            "segmento", "telefone", "site", "cep", "endereco", "numero", "complemento",
+                                            "bairro", "cidade", "uf", "cnae", "natureza", "porte", "capital_social",
+                                            "abertura")}
+    digitado["socios"] = (f.get("socios") or "")[:3000]
     if not pode_agir(request, PERM, "criar"):
         return _tela_lista(request, "empresas", digitado, erro=SEM_PERMISSAO)
     dados, problema = _validar_empresa(f)
@@ -284,12 +288,20 @@ def _criar_empresa(request):
     c = Contato.objects.create(empresa=request.empresa, dono=request.usuario, **dados)
     auditar(request, usuario=request.usuario, empresa_id=request.empresa.id, acao="CRIAR", entidade="Contato",
             entidade_id=c.id, descricao=c.organizacao)
+    if f.get("com_socios") == "1":
+        for linha in (f.get("socios") or "").splitlines()[:15]:
+            nome, _, cargo = linha.partition("|")
+            nome = nome.strip()[:120]
+            if nome and not Pessoa.objects.filter(empresa=request.empresa, organizacao=c, nome__iexact=nome).exists():
+                Pessoa.objects.create(empresa=request.empresa, organizacao=c, nome=nome, cargo=cargo.strip()[:80] or None,
+                                      dono=request.usuario, origem="Sócio (Receita)")
     return redirect(_url(c))
 
 
 def _criar_pessoa(request):
     f = request.POST
-    digitado = {k: txt(f, k, 300) for k in ("nome", "email", "celular", "cargo", "organizacao_id")}
+    digitado = {k: txt(f, k, 300) for k in ("nome", "email", "celular", "cargo", "organizacao_id", "cep", "endereco",
+                                            "numero", "complemento", "bairro", "cidade", "uf")}
     if not pode_agir(request, PERM, "criar"):
         return _tela_lista(request, "pessoas", digitado, erro=SEM_PERMISSAO)
     nome = txt(f, "nome", 120)
@@ -299,6 +311,9 @@ def _criar_pessoa(request):
     if email and not email_valido(email):
         return _tela_lista(request, "pessoas", digitado, erro="E-mail inválido.")
     celular = txt(f, "celular", 20)
+    endereco, problema = _endereco(f)
+    if problema:
+        return _tela_lista(request, "pessoas", digitado, erro=problema)
     if f.get("mesmo_assim") != "1":
         existe = _pessoa_igual(request.empresa, email, celular)
         if existe:
@@ -307,7 +322,7 @@ def _criar_pessoa(request):
     org_id = txt(f, "organizacao_id", 40)
     org = Contato.objects.filter(id=org_id, empresa=request.empresa).first() if org_id else None
     p = Pessoa.objects.create(empresa=request.empresa, nome=nome, email=email or None, celular=celular or None,
-                              cargo=txt(f, "cargo", 80) or None, organizacao=org, dono=request.usuario)
+                              cargo=txt(f, "cargo", 80) or None, organizacao=org, dono=request.usuario, **endereco)
     auditar(request, usuario=request.usuario, empresa_id=request.empresa.id, acao="CRIAR", entidade="Pessoa",
             entidade_id=p.id, descricao=p.nome)
     return redirect(f.get("voltar") if f.get("voltar", "").startswith("/admin/contatos/") else _url(p))
@@ -413,10 +428,34 @@ def perfil(request, tipo, rid):
     return _tela_perfil(request, r, ok="Dados salvos.")
 
 
+def _endereco(f) -> tuple[dict, str | None]:
+    """Endereço opcional (só os campos que vieram no formulário)."""
+    dados = {}
+    uf = txt(f, "uf", 2).upper()
+    if uf and not _UF.match(uf):
+        return {}, "UF inválida."
+    cep = servicos.so_digitos(txt(f, "cep", 9))
+    if cep and len(cep) != 8:
+        return {}, "CEP inválido."
+    for campo, maximo in (("endereco", 200), ("numero", 20), ("complemento", 80), ("bairro", 80), ("cidade", 80)):
+        if campo in f:
+            dados[campo] = txt(f, campo, maximo) or None
+    if "uf" in f:
+        dados["uf"] = uf or None
+    if "cep" in f:
+        dados["cep"] = f"{cep[:5]}-{cep[5:]}" if cep else None
+    return dados, None
+
+
 def _aplicar_pessoa(request, p, f) -> str | None:
     nome = txt(f, "nome", 120)
     if not nome:
         return "Informe o nome da pessoa."
+    endereco, problema = _endereco(f)
+    if problema:
+        return problema
+    for k, v in endereco.items():
+        setattr(p, k, v)
     email = txt(f, "email", 160)
     if email and not email_valido(email):
         return "E-mail inválido."

@@ -111,6 +111,14 @@ class Pessoa(Base):
     celular = models.CharField(max_length=20, null=True, blank=True)
     telefone = models.CharField(max_length=20, null=True, blank=True)
     aniversario = models.DateField(null=True, blank=True)
+    # Endereço (opcional), igual ao da empresa
+    cep = models.CharField(max_length=9, null=True, blank=True)
+    endereco = models.CharField(max_length=200, null=True, blank=True)
+    numero = models.CharField(max_length=20, null=True, blank=True)
+    complemento = models.CharField(max_length=80, null=True, blank=True)
+    bairro = models.CharField(max_length=80, null=True, blank=True)
+    cidade = models.CharField(max_length=80, null=True, blank=True)
+    uf = models.CharField(max_length=2, null=True, blank=True)
     etiquetas = models.ManyToManyField(Etiqueta, blank=True, related_name="pessoas")
     criado_em = models.DateTimeField(auto_now_add=True)
 

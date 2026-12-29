@@ -335,6 +335,42 @@ class ConsultaTest(Comum):
         j = r.json()
         self.assertEqual((j["organizacao"], j["cep"], j["cidade"], j["endereco"]), ("Acme", "01310-100", "Sao Paulo", "Avenida Paulista"))
 
+    def test_cnpj_completo_e_socios(self):
+        corpo = {"razao_social": "ACME COMERCIO LTDA", "nome_fantasia": "ACME", "cep": "01310100", "municipio": "SAO PAULO",
+                 "uf": "SP", "descricao_situacao_cadastral": "ATIVA", "logradouro": "PAULISTA", "numero": "1000",
+                 "bairro": "BELA VISTA", "ddd_telefone_1": "1133334444", "email": "CONTATO@ACME.COM",
+                 "cnae_fiscal": 6201501, "codigo_natureza_juridica": 2062, "codigo_porte": 3, "opcao_pelo_mei": False,
+                 "capital_social": 50000, "data_inicio_atividade": "2015-03-02", "porte": "EMPRESA DE PEQUENO PORTE",
+                 "qsa": [{"nome_socio": "MARIA SILVA", "qualificacao_socio": "Sócio-Administrador"}]}
+        with mock.patch("contatos.views.consulta.urllib.request.urlopen", return_value=_resposta(corpo)):
+            j = self.client.get("/admin/contatos/consulta/cnpj?cnpj=11222333000181").json()
+        self.assertEqual((j["telefone"], j["email"], j["numero"], j["bairro"]), ("1133334444", "contato@acme.com", "1000",
+                                                                                  "Bela Vista"))
+        self.assertEqual((j["cnae"], j["natureza"], j["porte"], j["abertura"]), ("6201501", "2062", "epp", "2015-03-02"))
+        self.assertEqual(j["socios"], [{"nome": "Maria Silva", "cargo": "Sócio-Administrador"}])
+        # O cadastro guarda tudo e, se marcado, cria os sócios como pessoas
+        self.client.post("/admin/contatos?aba=empresas", {
+            "tipo": "empresa", "cnpj": "11222333000181", "organizacao": "Acme", "razaoSocial": "Acme Comercio Ltda",
+            "telefone": "1133334444", "cep": "01310100", "endereco": "Avenida Paulista", "numero": "1000",
+            "bairro": "Bela Vista", "cidade": "Sao Paulo", "uf": "SP", "cnae": "6201501", "natureza": "2062",
+            "porte": "epp", "capital_social": "50000.00", "abertura": "2015-03-02", "com_socios": "1",
+            "socios": "Maria Silva|Sócio-Administrador"})
+        c = Contato.objects.get(organizacao="Acme")
+        self.assertEqual((c.cep, c.numero, c.uf, c.porte, c.cnae, str(c.abertura)),
+                         ("01310-100", "1000", "SP", "epp", "6201501", "2015-03-02"))
+        self.assertEqual(list(c.pessoas.values_list("nome", "cargo")), [("Maria Silva", "Sócio-Administrador")])
+
+    def test_endereco_da_pessoa(self):
+        self.client.post("/admin/contatos?aba=pessoas", {"tipo": "pessoa", "nome": "João", "cep": "01310100",
+                                                         "cidade": "São Paulo", "uf": "sp"})
+        p = Pessoa.objects.get(nome="João")
+        self.assertEqual((p.cep, p.cidade, p.uf), ("01310-100", "São Paulo", "SP"))
+        r = self.client.get(f"/admin/contatos/pessoas/{p.id}")
+        self.assertContains(r, "Endereço <span class=\"muted\">(opcional)</span>")
+        self.assertContains(r, 'value="01310-100"')
+        self.client.post("/admin/contatos?aba=pessoas", {"tipo": "pessoa", "nome": "Ana", "cep": "123"})
+        self.assertFalse(Pessoa.objects.filter(nome="Ana").exists())
+
     def test_cnpj_invalido_e_falha(self):
         self.assertEqual(self.client.get("/admin/contatos/consulta/cnpj?cnpj=123").status_code, 400)
         import urllib.error

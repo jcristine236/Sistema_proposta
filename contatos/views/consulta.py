@@ -8,6 +8,7 @@ import urllib.request
 from django.core.cache import cache
 from django.http import JsonResponse
 
+from contatos.firmografia import porte_da_receita
 from contatos.servicos import so_digitos
 from nucleo.auth import exige_acao
 from nucleo.limite import permitir
@@ -75,6 +76,17 @@ def cnpj(request):
             "cidade": (d.get("municipio") or "").title()[:80],
             "uf": (d.get("uf") or "").upper()[:2],
             "situacao": d.get("descricao_situacao_cadastral") or "",
+            # perfil para segmentar (campos escondidos do cadastro)
+            "cnae": str(d.get("cnae_fiscal") or "")[:7],
+            "natureza": so_digitos(str(d.get("codigo_natureza_juridica") or ""))[:4],
+            "porte": porte_da_receita(str(d.get("codigo_porte") or "").zfill(2), bool(d.get("opcao_pelo_mei"))) or "",
+            "capital_social": f"{float(d.get('capital_social') or 0):.2f}" if d.get("capital_social") else "",
+            "abertura": (d.get("data_inicio_atividade") or "")[:10],
+            "porteNome": (d.get("porte") or "").title(),
+            "telefone2": so_digitos(d.get("ddd_telefone_2"))[:20],
+            "socios": [{"nome": (s.get("nome_socio") or "").title()[:120],
+                        "cargo": (s.get("qualificacao_socio") or "").title()[:80]}
+                       for s in (d.get("qsa") or [])[:15] if s.get("nome_socio")],
         }
 
     return _consultar(f"cnpj:{numero}", f"cnpj/v1/{numero}", montar)

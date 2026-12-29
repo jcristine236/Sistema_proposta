@@ -1,0 +1,7 @@
+{% comment %}Endereço opcional (empresa ou pessoa). r = registro (ou dados digitados); aberto = mostra já expandido.{% endcomment %}
+<details class="endereco-opcional"{% if aberto or r.cep or r.endereco or r.cidade %} open{% endif %} data-endereco>
+  <summary>Endereço <span class="muted">(opcional)</span></summary>
+  <div class="linha3"><div class="campo"><label>CEP</label><input name="cep" value="{{ r.cep|default_if_none:'' }}" data-cep inputmode="numeric" placeholder="Busca o endereço"></div><div class="campo" style="grid-column:span 2"><label>Endereço</label><input name="endereco" value="{{ r.endereco|default_if_none:'' }}"></div></div>
+  <div class="linha3"><div class="campo"><label>Número</label><input name="numero" value="{{ r.numero|default_if_none:'' }}"></div><div class="campo"><label>Complemento</label><input name="complemento" value="{{ r.complemento|default_if_none:'' }}"></div><div class="campo"><label>Bairro</label><input name="bairro" value="{{ r.bairro|default_if_none:'' }}"></div></div>
+  <div class="linha2"><div class="campo"><label>Cidade</label><input name="cidade" value="{{ r.cidade|default_if_none:'' }}"></div><div class="campo"><label>UF</label><input name="uf" value="{{ r.uf|default_if_none:'' }}" maxlength="2"></div></div>
+</details>

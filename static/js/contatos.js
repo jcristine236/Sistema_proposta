@@ -44,7 +44,32 @@
       if (d.length !== 14 || d === ultimoCnpj) return;
       ultimoCnpj = d;
       consultar(cnpj, "/admin/contatos/consulta/cnpj?cnpj=" + d, function (j) {
-        preencher(form, j, false);
+        var socios = j.socios || [];
+        var dados = {};
+        Object.keys(j).forEach(function (k) { if (k !== "socios") dados[k] = j[k]; });
+        preencher(form, dados, false);
+        var tel = form.querySelector('[name="telefone"]');
+        if (tel && j.telefone2 && !tel.value.trim()) tel.value = j.telefone2;
+        var end = form.querySelector("[data-endereco]");
+        if (end && (j.cep || j.endereco)) end.open = true;
+        var resumo = form.querySelector("[data-receita]");
+        if (resumo) {
+          var partes = [];
+          if (j.situacao) partes.push("Situação: " + j.situacao);
+          if (j.porteNome) partes.push(j.porteNome);
+          if (j.abertura) partes.push("aberta em " + j.abertura.split("-").reverse().join("/"));
+          if (j.segmento) partes.push(j.segmento);
+          resumo.textContent = "Dados da Receita: " + partes.join(" · ");
+          resumo.hidden = !partes.length;
+        }
+        var caixa = form.querySelector("[data-socios]");
+        var campo = form.querySelector('[name="socios"]');
+        if (caixa && campo) {
+          campo.value = socios.map(function (s) { return s.nome + "|" + (s.cargo || ""); }).join("\n");
+          caixa.hidden = !socios.length;
+          var nomes = caixa.querySelector("[data-socios-nomes]");
+          if (nomes) nomes.textContent = socios.length ? "(" + socios.map(function (s) { return s.nome; }).join(", ") + ")" : "";
+        }
         if (j.situacao && j.situacao !== "ATIVA") aviso(cnpj, "Situação na Receita: " + j.situacao, true);
       });
     });
