@@ -18,7 +18,7 @@ MODULO = Modulo(
         "painel": Permissao("Painel", ["ver"]),
         "propostas": Permissao("Propostas", ["ver", "criar", "editar", "excluir"], escopo=True),
         "modelos": Permissao("Modelos e seções", ["ver", "criar", "editar", "excluir"]),
-        "catalogo": Permissao("Produtos e planos", ["ver", "criar", "editar", "excluir"]),
+        "catalogo": Permissao("Produtos e serviços", ["ver", "criar", "editar", "excluir"]),
     },
     menu=[
         ItemMenu("/admin/propostas/painel", "Painel de propostas", ICONE_PAINEL, "painel", departamento="propostas",
@@ -29,13 +29,17 @@ MODULO = Modulo(
                  ordem=20, favorito_padrao=True),
         ItemMenu("/admin/modelos", "Modelos de proposta", ICONE_MODELOS, "modelos", departamento="propostas", secao="cadastro",
                  ordem=25),
-        ItemMenu("/admin/catalogo", "Produtos e planos", ICONE_CATALOGO, "catalogo", departamento="propostas", secao="cadastro",
+        # O mesmo catálogo aparece no Comercial (oportunidades) e em Propostas (modelos)
+        ItemMenu("/admin/comercial/produtos", "Produtos e serviços", ICONE_CATALOGO, "catalogo", departamento="comercial",
+                 secao="cadastro", ordem=4),
+        ItemMenu("/admin/catalogo", "Produtos e serviços", ICONE_CATALOGO, "catalogo", departamento="propostas", secao="cadastro",
                  ordem=26),
     ],
     perfis={
         "administrador": {"painel": "*", "propostas": "*", "modelos": "*", "catalogo": "*"},
         "gerente": {"painel": "*", "propostas": "*", "modelos": "*", "catalogo": "*"},
-        "vendedor": {"painel": ["ver"], "propostas": ["ver", "criar", "editar"], "modelos": ["ver"], "catalogo": ["ver"]},
+        "vendedor": {"painel": ["ver"], "propostas": ["ver", "criar", "editar"], "modelos": ["ver"],
+                     "catalogo": ["ver", "criar"]},
         "leitura": {"painel": ["ver"], "propostas": ["ver"], "modelos": ["ver"], "catalogo": ["ver"]},
     },
 )

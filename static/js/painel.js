@@ -201,4 +201,19 @@
       lista.appendChild(a);
     }).catch(function () {});
   });
+
+  // Oportunidade: busca no catálogo de produtos/serviços; se não achar, oferece cadastrar um novo
+  document.addEventListener("input", function (e) {
+    var campo = e.target.closest && e.target.closest("[data-busca-produto]");
+    if (!campo) return;
+    var form = campo.form, valor = campo.value.trim().toLowerCase();
+    var op = null;
+    var lista = document.getElementById(campo.getAttribute("list"));
+    if (lista) Array.prototype.forEach.call(lista.options, function (o) { if (o.value.toLowerCase() === valor) op = o; });
+    var aviso = form.querySelector("[data-novo-produto]");
+    if (aviso) aviso.hidden = !valor || !!op;
+    var preco = form.querySelector('[name="preco"]');
+    if (preco) preco.placeholder = op ? "Preço (" + op.dataset.preco.replace(".", ",") + ")" : "Preço";
+    if (preco && !op) preco.required = !!valor;
+  });
 })();

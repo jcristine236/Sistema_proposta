@@ -258,6 +258,9 @@ def _tela(request, n, **msg):
         "contatos": Contato.objects.filter(empresa=empresa, excluido_em__isnull=True).order_by("organizacao"),
         "pessoas": Pessoa.objects.filter(empresa=empresa, excluido_em__isnull=True).order_by("nome"),
         "itens": n.itens.all(), "produtos": consultar("catalogo.produtos", empresa),
+        "categorias_produto": sorted({p["categoria"] for p in (consultar("catalogo.produtos", empresa) or [])}),
+        "pode_cadastrar_produto": pode(request.usuario, "catalogo", "criar") and consultar("propostas.ligado", empresa,
+                                                                                            padrao=False),
         "propostas": consultar("propostas.do_negocio", empresa, negocio_id=n.id),
         "tarefas_abertas": [t for t in tarefas if t.concluida_em is None],
         "tarefas_feitas": [t for t in tarefas if t.concluida_em][-10:],
@@ -372,15 +375,24 @@ def item(request, nid):
     """Adiciona um item (do catálogo ou avulso)."""
     n = _negocio(request, nid)
     f = request.POST
+    catalogo = consultar("catalogo.produtos", request.empresa) or []
     produto_id = txt(f, "produto_id", 40)
-    produto = next((p for p in consultar("catalogo.produtos", request.empresa) if p["id"] == produto_id), None)
-    nome = produto["nome"] if produto else txt(f, "nome", 120)
+    busca = txt(f, "nome", 120)
+    produto = next((p for p in catalogo if p["id"] == produto_id), None)
+    if produto is None and busca:  # digitou o nome de um item que já está no catálogo
+        produto = next((p for p in catalogo if p["nome"].lower() == busca.lower()), None)
+    nome = produto["nome"] if produto else busca
     preco = decimal_br(txt(f, "preco", 20)) if txt(f, "preco", 20) or not produto else Decimal(str(produto["preco"]))
     qtd = decimal_br(txt(f, "quantidade", 10) or "1")
     desconto = decimal_br(txt(f, "desconto", 6) or "0")
     if not nome or preco is None or not qtd or desconto is None or desconto > 100:
         return _tela(request, n, erro="Confira o item: nome, quantidade, preço e desconto (0 a 100%).")
     rec = txt(f, "recorrencia", 10) or (produto["recorrencia"] if produto else "MENSAL")
+    if produto is None and f.get("salvar_catalogo") == "1" and pode(request.usuario, "catalogo", "criar"):
+        novo = consultar("catalogo.criar", request.empresa, padrao=None, titulo=nome, preco=preco, recorrencia=rec,
+                         categoria=txt(f, "categoria", 60) or "serviços")
+        if novo:
+            produto = {"id": novo}
     ItemNegocio.objects.create(negocio=n, produto_id=produto["id"] if produto else None, nome=nome, quantidade=qtd,
                                preco=preco, desconto_pct=desconto, recorrencia="UNICO" if rec == "UNICO" else "MENSAL",
                                ordem=n.itens.count())

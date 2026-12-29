@@ -173,6 +173,24 @@ class NegocioTest(Comum):
         self.assertEqual((n.valor_mensal, n.valor_unico), (Decimal("270.00"), Decimal("500.00")))
         self.assertContains(self.client.get(url), "Plano Pro")
 
+    def test_buscar_e_cadastrar_produto_na_oportunidade(self):
+        Produto.objects.create(empresa=self.caddi, categoria="planos", nome="Plano Pro", preco=Decimal("100"))
+        n = self.negocio()
+        url = f"/admin/comercial/negocios/{n.id}"
+        r = self.client.get(url)
+        self.assertContains(r, 'list="lista-produtos"')
+        self.assertContains(r, "Cadastrar como novo produto/serviço")
+        self.client.post(f"{url}/item", {"nome": "plano pro", "quantidade": "2"})  # achou pelo nome digitado
+        self.client.post(f"{url}/item", {"nome": "Consultoria", "preco": "800", "recorrencia": "UNICO",
+                                         "salvar_catalogo": "1", "categoria": "serviços"})
+        novo = Produto.objects.get(empresa=self.caddi, nome="Consultoria")
+        self.assertEqual((novo.preco, novo.recorrencia, novo.categoria), (Decimal("800.00"), "UNICO", "serviços"))
+        self.assertEqual(list(n.itens.order_by("ordem").values_list("produto_id", flat=True)),
+                         [Produto.objects.get(nome="Plano Pro").id, novo.id])
+        n.refresh_from_db()
+        self.assertEqual((n.valor_mensal, n.valor_unico), (Decimal("200.00"), Decimal("800.00")))
+        self.assertContains(self.client.get("/admin/comercial/produtos"), "Consultoria")
+
     def test_catalogo_some_sem_o_modulo_propostas(self):
         Produto.objects.create(empresa=self.caddi, categoria="planos", nome="Plano Oculto", preco=Decimal("1"))
         self.caddi.modulos = ["comercial"]

@@ -50,8 +50,15 @@
         <td>{% if pode_editar %}<form method="post" action="{{ url }}/item/{{ i.id }}/excluir">{% csrf_token %}<button class="btn claro pequeno" aria-label="Remover {{ i.nome }}">×</button></form>{% endif %}</td></tr>{% endfor %}
       </tbody></table></div>{% else %}<p class="muted" style="font-size:13px">Adicione itens para o valor do negócio ser calculado sozinho.</p>{% endif %}
       {% if pode_editar %}<form method="post" action="{{ url }}/item" class="form-itens">{% csrf_token %}
-        <div class="linha-nome">{% if produtos %}<select name="produto_id" aria-label="Produto do catálogo"><option value="">Item avulso…</option>{% for p in produtos %}<option value="{{ p.id }}">{{ p.nome }} ({{ p.preco|brl }})</option>{% endfor %}</select>{% endif %}
-        <input name="nome" placeholder="{% if produtos %}ou nome do item avulso{% else %}Nome do item{% endif %}" aria-label="Nome do item"></div>
+        <div class="linha-nome"><input name="nome" list="lista-produtos" placeholder="Buscar produto ou serviço, ou digitar um novo" aria-label="Produto ou serviço" autocomplete="off" data-busca-produto required>
+        <datalist id="lista-produtos">{% for p in produtos %}<option value="{{ p.nome }}" data-preco="{{ p.preco|stringformat:'.2f' }}" data-recorrencia="{{ p.recorrencia }}">{{ p.preco|brl }}{% if p.recorrencia == "MENSAL" %}/mês{% else %} único{% endif %}</option>{% endfor %}</datalist></div>
+        <div class="novo-produto" data-novo-produto hidden>
+          <span>Não está no catálogo.</span>
+          {% if pode_cadastrar_produto %}<label class="check-inline"><input type="checkbox" name="salvar_catalogo" value="1" checked> Cadastrar como novo produto/serviço</label>
+          <input name="categoria" placeholder="Categoria (ex.: serviços)" list="lista-categorias" aria-label="Categoria"><datalist id="lista-categorias">{% for c in categorias_produto %}<option value="{{ c }}">{% endfor %}</datalist>
+          {% else %}<span class="muted">Vai como item avulso só nesta oportunidade.</span>{% endif %}
+          <a href="/admin/comercial/produtos" class="muted" target="_blank" rel="noopener">Abrir o catálogo</a>
+        </div>
         <div class="linha-valores"><input name="quantidade" value="1" inputmode="decimal" aria-label="Quantidade" title="Quantidade">
         <input name="preco" placeholder="Preço" inputmode="decimal" aria-label="Preço">
         <input name="desconto" placeholder="Desc. %" inputmode="decimal" aria-label="Desconto %">

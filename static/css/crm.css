@@ -151,3 +151,6 @@ details.endereco-opcional { margin: 4px 0 12px; border: 1px dashed #cbd5e1; bord
 details.endereco-opcional > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; }
 details.endereco-opcional[open] > summary { margin-bottom: 10px; }
 [data-receita] { margin: -4px 0 10px; color: #0f766e; }
+
+.form-itens .novo-produto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft, #f1f5f9); font-size: 13px; }
+.form-itens .novo-produto input[name="categoria"] { width: 180px; height: 32px; }

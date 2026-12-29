@@ -76,7 +76,7 @@ class PainelTest(Base):
         u = Usuario.objects.create_user("c@x.com", SENHA, nome="C", permissoes={"modulos": {"catalogo": {"ver": True}}})
         Membro.objects.create(usuario=u, empresa=self.caddi)
         self.login(email="c@x.com")
-        self.assertRedirects(self.client.get("/admin"), "/admin/catalogo", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/admin"), "/admin/comercial/produtos", fetch_redirect_response=False)
 
 
 class ListaTest(Base):

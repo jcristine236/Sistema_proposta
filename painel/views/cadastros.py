@@ -111,6 +111,7 @@ def _tela_catalogo(request, editar=None, valores=None, **msg):
         p.attrs = texto_atributos(p)
     return render(request, "painel/cadastros/catalogo.html", {
         "produtos": produtos,
+        "categorias": sorted({p.categoria for p in produtos} | {"serviços", "produtos"}),
         "editar": editar,
         "atual": atual,
         "pode_form": pode_form,

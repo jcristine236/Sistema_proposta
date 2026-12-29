@@ -6,6 +6,7 @@ from painel.views import auditoria, cadastros, cadastros_uploads, empresa, usuar
 
 urlpatterns = [
     path("admin/catalogo", cadastros.catalogo),
+    path("admin/comercial/produtos", cadastros.catalogo),
     path("admin/catalogo/<str:pid>/alternar", cadastros.alternar_produto),
     path("admin/catalogo/<str:pid>/excluir", cadastros.excluir_produto),
     path("admin/empresa", empresa.empresa),

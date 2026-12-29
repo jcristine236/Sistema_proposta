@@ -72,14 +72,15 @@ class CatalogoTest(Comum):
         self.assertFalse(Produto.objects.filter(id=p.id).exists())
         self.assertTrue(LogAuditoria.objects.filter(acao="EXCLUIR", entidade="Produto", entidade_id=p.id).exists())
 
-    def test_vendedor_so_ve(self):
+    def test_vendedor_cadastra_mas_nao_edita(self):
         self.client.logout()
         self.vendedor()
         self.login(email="vend@x.com")
         r = self.client.get("/admin/catalogo")
-        self.assertNotContains(r, "Novo produto")
-        self.client.post("/admin/catalogo", self.dados(codigo="nao"))
-        self.assertFalse(Produto.objects.filter(codigo="nao").exists())
+        self.assertContains(r, "Novo produto")  # vendedor cadastra item novo (ex.: direto na oportunidade)
+        self.assertNotContains(r, ">Editar</a>")
+        self.client.post("/admin/catalogo", self.dados(codigo="sim"))
+        self.assertTrue(Produto.objects.filter(codigo="sim").exists())
         p = Produto.objects.filter(empresa=self.caddi).first()
         self.assertRedirects(self.client.post(f"/admin/catalogo/{p.id}/alternar"), "/admin/sem-permissao",
                              fetch_redirect_response=False)

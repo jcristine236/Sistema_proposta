@@ -10,6 +10,20 @@ def produtos(empresa):
             for p in Produto.objects.filter(empresa=empresa, ativo=True).order_by("categoria", "ordem", "nome")]
 
 
+@fornecer("catalogo.criar", modulo="propostas")
+def criar_produto(empresa, titulo, preco, recorrencia="MENSAL", categoria="serviços"):
+    """Cadastra no catálogo um item digitado na oportunidade (o Comercial confere a permissão)."""
+    from decimal import Decimal
+
+    existe = Produto.objects.filter(empresa=empresa, nome__iexact=titulo).first()
+    if existe:
+        return existe.id
+    p = Produto.objects.create(empresa=empresa, nome=titulo[:120], categoria=(categoria or "serviços")[:60],
+                               preco=Decimal(str(preco)).quantize(Decimal("0.01")),
+                               recorrencia="UNICO" if recorrencia == "UNICO" else "MENSAL")
+    return p.id
+
+
 @fornecer("propostas.ligado", modulo="propostas")
 def ligado(empresa):
     return True
