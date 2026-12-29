@@ -158,12 +158,15 @@ def dominio(email: str) -> str:
     return normalizar(email).rsplit("@", 1)[-1]
 
 
-def assinatura_de(empresa, usuario) -> str:
+def assinatura_de(empresa, usuario) -> str | dict:
+    """Texto da assinatura ou, no modo visual, os campos do editor (o HTML é montado no envio)."""
     if usuario is None:
         return ""
     from marketing.models import Assinatura
 
     a = Assinatura.objects.filter(empresa=empresa, usuario=usuario).first()
+    if a and a.modo == "visual" and a.dados:
+        return a.dados
     return a.texto if a else assinatura_padrao(empresa, usuario)
 
 

@@ -277,17 +277,95 @@ def retomar_caixa(request, cid):
 
 @exige_sessao("cadencias")
 def assinatura(request):
+    from marketing import assinatura as visual
+
     empresa, eu = request.empresa, request.usuario
     a = Assinatura.objects.filter(empresa=empresa, usuario=eu).first()
+    avisos = []
     if request.method == "POST":
+        modo = "visual" if request.POST.get("modo") == "visual" else "texto"
         texto = (request.POST.get("texto") or "").strip()[:1500]
-        Assinatura.objects.update_or_create(empresa=empresa, usuario=eu, defaults={"texto": texto})
-        return redirect("/admin/marketing/assinatura?ok=1")
-    from marketing.render import Destino, montar_pessoal
+        dados, avisos = visual.limpar(request.POST)
+        a, _ = Assinatura.objects.update_or_create(empresa=empresa, usuario=eu,
+                                                   defaults={"texto": texto, "modo": modo, "dados": dados})
+        if not avisos:
+            return redirect("/admin/marketing/assinatura?ok=1")
+    padrao = sv.assinatura_padrao(empresa, eu)
+    dados = (a.dados if a and a.dados else {"nome": eu.nome, "empresa": empresa.nome, "email": eu.email,
+                                             "layout": "lado", "cor": "#1e3a8a"})
+    return render(request, "marketing/assinatura.html", {
+        "a": a, "padrao": padrao, "modo": a.modo if a else "texto", "d": dados, "redes_d": dados.get("redes") or {},
+        "previa": _previa_assinatura(empresa, a.dados if a and a.modo == "visual" and a.dados else
+                                     (a.texto if a else padrao)),
+        "layouts": visual.LAYOUTS, "redes": visual.REDES, "ok": request.GET.get("ok"), "avisos": avisos})
+
+
+def _previa_assinatura(empresa, assinatura):
+    from marketing.render import montar_pessoal
 
     exemplo = [{"tipo": "texto", "texto": "Olá, Maria, tudo bem?\n\nTexto do e-mail da cadência."}]
-    padrao = sv.assinatura_padrao(empresa, eu)
-    previa = montar_pessoal(empresa, "Assunto", exemplo, Destino(nome="Maria"),
-                            assinatura=a.texto if a else padrao, previa=True)
-    return render(request, "marketing/assinatura.html", {"a": a, "padrao": padrao, "previa": previa.html,
-                                                          "ok": request.GET.get("ok")})
+    return montar_pessoal(empresa, "Assunto", exemplo, Destino(nome="Maria"), assinatura=assinatura, previa=True).html
+
+
+@exige_sessao("cadencias")
+@require_POST
+def assinatura_previa(request):
+    """Prévia ao vivo do editor (nada é salvo)."""
+    from django.http import JsonResponse
+
+    from marketing import assinatura as visual
+
+    if request.POST.get("modo") == "visual":
+        dados, avisos = visual.limpar(request.POST)
+        return JsonResponse({"html": _previa_assinatura(request.empresa, dados), "avisos": avisos})
+    return JsonResponse({"html": _previa_assinatura(request.empresa, (request.POST.get("texto") or "")[:1500]),
+                         "avisos": []})
+
+
+@exige_sessao("cadencias")
+@require_POST
+def assinatura_imagem(request):
+    """Foto, logo ou banner da assinatura: confere o tipo pelos bytes, reduz para o tamanho de e-mail e tira os
+    metadados (recodifica a imagem)."""
+    import io
+
+    from django.conf import settings
+    from django.http import JsonResponse
+    from PIL import Image, UnidentifiedImageError
+
+    from nucleo.limite import permitir
+    from nucleo.models import Upload
+    from painel.views.cadastros_uploads import tipo_imagem
+
+    if not permitir(f"assinatura-img:{request.usuario.id}", 30, 60 * 60):
+        return JsonResponse({"erro": "Muitos envios. Tente mais tarde."}, status=429)
+    arq = request.FILES.get("arquivo")
+    if arq is None or arq.size > 3 * 1024 * 1024:
+        return JsonResponse({"erro": "Envie uma imagem de até 3 MB."}, status=400)
+    bruto = arq.read()
+    if not tipo_imagem(bruto):
+        return JsonResponse({"erro": "Formato não aceito. Use PNG, JPG, WebP ou GIF."}, status=415)
+    largura = 960 if request.POST.get("tipo") == "banner" else 320
+    try:
+        img = Image.open(io.BytesIO(bruto))
+        img.load()
+    except (UnidentifiedImageError, OSError):
+        return JsonResponse({"erro": "Não foi possível ler a imagem."}, status=400)
+    if img.width * img.height > 40_000_000:
+        return JsonResponse({"erro": "Imagem grande demais."}, status=400)
+    img.thumbnail((largura, largura * 3))
+    transparente = img.mode in ("RGBA", "LA", "P")
+    saida = io.BytesIO()
+    if transparente:
+        img.convert("RGBA").save(saida, "PNG", optimize=True)
+        ext, mime = "png", "image/png"
+    else:
+        img.convert("RGB").save(saida, "JPEG", quality=85, optimize=True)
+        ext, mime = "jpg", "image/jpeg"
+    nome = f"{secrets.token_hex(16)}.{ext}"
+    settings.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    with open(settings.UPLOAD_DIR / nome, "xb") as f:
+        f.write(saida.getvalue())
+    Upload.objects.create(empresa=request.empresa, arquivo=nome, nome=(arq.name or "")[:200], mime=mime,
+                          tamanho=len(saida.getvalue()))
+    return JsonResponse({"url": f"/uploads/{nome}"})

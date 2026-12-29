@@ -401,3 +401,71 @@ class DominioRevisaoTest(Base):
         self.assertRegex(m.html, r'<img src="/empresas/caddi/')
         m = rd.montar(self.caddi, "a", BLOCOS, rd.Destino())
         self.assertRegex(m.html, r'<img src="https?://[^"]+/empresas/caddi/')
+
+
+class AssinaturaVisualTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.login()
+
+    def salvar(self, **extra):
+        dados = {"modo": "visual", "nome": "Ana <b>Admin</b>", "cargo": "Comercial", "empresa": "CADDI",
+                 "email": "ana@caddi.com.br", "celular": "(11) 99999-0000", "whatsapp": "1", "site": "www.caddi.com.br",
+                 "layout": "lado", "cor": "#123456", "rede_linkedin": "linkedin.com/company/caddi",
+                 "rede_instagram": "javascript:alert(1)", **extra}
+        return self.client.post("/admin/marketing/assinatura", dados)
+
+    def test_gera_html_seguro_com_redes_e_whatsapp(self):
+        from marketing import assinatura as visual
+
+        self.salvar()
+        a = Assinatura.objects.get(usuario=self.eu)
+        self.assertEqual(a.modo, "visual")
+        self.assertEqual(a.dados["redes"], {"linkedin": "https://linkedin.com/company/caddi"})
+        html = visual.html(a.dados, "https://crm.x")
+        self.assertIn("Ana &lt;b&gt;Admin&lt;/b&gt;", html)
+        self.assertNotIn("<b>Admin", html)
+        self.assertIn("https://wa.me/5511999990000", html)
+        self.assertIn("#123456", html)
+        self.assertNotIn("javascript", html)
+
+    def test_imagem_so_do_crm_ou_https(self):
+        r = self.salvar(foto="http://evil/x.png\" onerror=\"x", logo="/uploads/../segredo")
+        self.assertContains(r, "Imagem recusada")
+        a = Assinatura.objects.get(usuario=self.eu)
+        self.assertNotIn("foto", a.dados)
+        self.assertNotIn("logo", a.dados)
+
+    def test_upload_reduz_e_vai_no_email(self):
+        import io
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        b = io.BytesIO()
+        Image.new("RGB", (1200, 1200), (10, 20, 30)).save(b, "JPEG")
+        r = self.client.post("/admin/marketing/assinatura/imagem",
+                             {"tipo": "foto", "arquivo": SimpleUploadedFile("eu.jpg", b.getvalue(), "image/jpeg")})
+        url = r.json()["url"]
+        self.assertRegex(url, r"^/uploads/[0-9a-f]{32}\.jpg$")
+        from django.conf import settings
+
+        self.assertEqual(Image.open(settings.UPLOAD_DIR / url.rsplit("/", 1)[1]).width, 320)
+        self.salvar(foto=url)
+        m = rd.montar_pessoal(self.caddi, "Oi", rd.validar_blocos(BLOCOS), rd.Destino(nome="Ana"),
+                              assinatura=sv.assinatura_de(self.caddi, self.eu))
+        self.assertIn(url, m.html)
+        self.assertIn("Ana <b>Admin</b>", m.texto)  # parte só texto, sem HTML interpretado
+
+    def test_upload_recusa_o_que_nao_e_imagem(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        r = self.client.post("/admin/marketing/assinatura/imagem",
+                             {"arquivo": SimpleUploadedFile("x.png", b"<svg onload=alert(1)>", "image/png")})
+        self.assertEqual(r.status_code, 415)
+
+    def test_previa_ao_vivo_e_modo_texto_continua(self):
+        r = self.client.post("/admin/marketing/assinatura/previa", {"modo": "visual", "nome": "Beto", "cor": "#ff0000"})
+        self.assertIn("Beto", r.json()["html"])
+        self.client.post("/admin/marketing/assinatura", {"modo": "texto", "texto": "Só texto\nCADDI"})
+        self.assertEqual(sv.assinatura_de(self.caddi, self.eu), "Só texto\nCADDI")

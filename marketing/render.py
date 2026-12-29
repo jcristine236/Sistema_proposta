@@ -226,7 +226,7 @@ def _paragrafos_pessoais(texto: str, valores: dict, link_de) -> list[str]:
             for par in re.split(r"\n\s*\n", texto) if par.strip()]
 
 
-def montar_pessoal(empresa, assunto: str, blocos: list[dict], destino: Destino, assinatura: str = "",
+def montar_pessoal(empresa, assunto: str, blocos: list[dict], destino: Destino, assinatura: str | dict = "",
                    token: str | None = None, rastrear_cliques: bool = False, rastrear_aberturas: bool = False,
                    texto_saida: str = "", previa: bool = False) -> Montado:
     """E-mail com cara de escrito no Outlook: só texto, fonte padrão, sem cabeçalho, logo, cores, rodapé de
@@ -266,7 +266,12 @@ def montar_pessoal(empresa, assunto: str, blocos: list[dict], destino: Destino, 
             corpo.append(f'<p style="margin:0 0 12px">{img}</p>')
         elif t == "divisor":
             corpo.append("<p style=\"margin:0 0 12px\">&nbsp;</p>")
-    if assinatura.strip():
+    if isinstance(assinatura, dict):
+        from marketing import assinatura as visual
+
+        corpo.append(visual.html(assinatura, base_img))
+        texto.append("--\n" + visual.texto(assinatura))
+    elif assinatura.strip():
         corpo.append('<div style="margin-top:16px">' + "".join(_paragrafos_pessoais(assinatura, valores, lambda u: u))
                      + "</div>")
         texto.append("--\n" + _LINK_MD.sub(r"\1 (\2)", _NEGRITO.sub(r"\1", preencher(assinatura, valores))))

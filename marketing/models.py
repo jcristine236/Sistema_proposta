@@ -279,6 +279,9 @@ class Assinatura(models.Model):
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="+")
     texto = models.TextField(blank=True, default="")
+    # "texto" = só texto (entrega melhor em prospecção); "visual" = montada do editor (foto, logo, banner, redes)
+    modo = models.CharField(max_length=10, default="texto")
+    dados = models.JSONField(default=dict, blank=True)  # campos do editor visual (o HTML é gerado na hora)
     atualizado_em = models.DateTimeField(auto_now=True)
 
     class Meta:

@@ -21,6 +21,8 @@ urlpatterns = [
     path("admin/marketing/saude", config.saude),
     path("admin/marketing/saude/caixas/<str:cid>/retomar", config.retomar_caixa),
     path("admin/marketing/assinatura", config.assinatura),
+    path("admin/marketing/assinatura/previa", config.assinatura_previa),
+    path("admin/marketing/assinatura/imagem", config.assinatura_imagem),
     path("admin/marketing/modelos", modelos.lista),
     path("admin/marketing/modelos/novo", modelos.novo),
     path("admin/marketing/previa", modelos.previa),
