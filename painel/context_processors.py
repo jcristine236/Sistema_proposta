@@ -24,6 +24,10 @@ def _casa(item, path: str) -> int:
 def _visivel(usuario, empresa, modulo, item) -> bool:
     if item.permissao == "super":
         return usuario.super_admin
+    if item.permissao == "staff":
+        from nucleo.plataforma import eh_staff
+
+        return eh_staff(usuario)
     if usuario.trocar_senha:
         return item.permissao is None
     if not ligado(empresa, modulo.chave):

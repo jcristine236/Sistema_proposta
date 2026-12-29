@@ -1,0 +1,38 @@
+/* Painel de staff e Plano e uso */
+.st-selo { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #9a3412; background: #ffedd5; padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+.st-abas { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid #e5e7eb; margin-bottom: 14px; }
+.st-abas a { padding: 8px 12px; color: #475569; text-decoration: none; border-bottom: 2px solid transparent; font-size: 14px; }
+.st-abas a.on { color: #0f172a; border-color: var(--accent, #2563eb); font-weight: 600; }
+.st-kpis, .st-duas, .st-planos, .st-col { display: grid; gap: 14px; }
+.st-kpis > .card, .st-duas > .card, .st-planos > .card, .st-col > .card, .st-duas > .st-col { margin: 0; }
+.st-kpis { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 14px; }
+.st-kpi small { color: #64748b; font-size: 12.5px; }
+.st-kpi b { display: block; font-size: 24px; margin-top: 4px; }
+.st-duas { grid-template-columns: 1.1fr 1fr; align-items: start; }
+@media (max-width: 960px) { .st-duas { grid-template-columns: 1fr; } }
+.st-pedidos { margin-bottom: 14px; border-left: 4px solid #f59e0b; }
+.st-pedido { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #f1f5f9; font-size: 13.5px; }
+.st-pedido p { margin: 2px 0 0; color: #334155; }
+.st-pedido time { color: #94a3b8; font-size: 12px; }
+.st-pedido form { margin: 0; }
+.st-tag { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: #e0e7ff; color: #3730a3; }
+.st-tag.aviso { background: #fef3c7; color: #92400e; }
+.st-sit { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: #dcfce7; color: #166534; }
+.st-sit.teste { background: #e0f2fe; color: #075985; }
+.st-sit.vencido, .st-sit.suspenso { background: #fee2e2; color: #991b1b; }
+.st-uso { display: grid; gap: 4px; min-width: 120px; font-size: 13.5px; }
+.st-barra { display: block; height: 6px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+.st-barra > i { display: block; height: 100%; background: #16a34a; }
+.st-barra.quase > i { background: #f59e0b; }
+.st-barra.cheia > i { background: #dc2626; }
+.st-uso-linha { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #f1f5f9; font-size: 14px; }
+.st-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 10px; margin: 6px 0 12px; }
+.st-emp { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid #f1f5f9; }
+.st-emp form, .st-vincular { margin: 0; }
+.st-vincular { display: flex; gap: 6px; margin-top: 10px; }
+.st-vincular select { flex: 1; }
+.st-plano-cab { display: flex; justify-content: space-between; align-items: center; }
+.st-plano-cab h2 { margin: 0; font-size: 16px; }
+.st-plano ul { margin: 8px 0; padding-left: 18px; font-size: 13.5px; }
+.st-plano.inativo { opacity: .6; }
+.st-preco { font-size: 18px; }

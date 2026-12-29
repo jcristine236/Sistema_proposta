@@ -273,6 +273,12 @@ def _salvar(request, d: dict):
     todas_empresas = bool(d.get("todasEmpresas")) if eu.super_admin or eu.todas_empresas else bool(alvo and alvo.todas_empresas)
     if not super_admin and not todas_empresas and len(empresas) + len(preservar) == 0:
         return JsonResponse({"erro": "Escolha pelo menos uma empresa."})
+    if not super_admin and not todas_empresas:
+        from nucleo.plataforma import problema_usuario
+
+        limite = problema_usuario(alvo.id if alvo else None, empresas + preservar, bool(d.get("ativo")))
+        if limite:
+            return JsonResponse({"erro": limite})
     entrada = d.get("permissoes") if isinstance(d.get("permissoes"), dict) else {"modulos": {}}
     if not isinstance(entrada.get("modulos"), dict):
         entrada = {**entrada, "modulos": {}}

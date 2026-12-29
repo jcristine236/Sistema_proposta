@@ -1,0 +1,20 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/staff.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Plano e uso</h1><p>O que o seu plano inclui e quanto já está em uso.</p></div></div>
+{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+{% if not c %}<div class="card"><p>Esta empresa não tem limites de plano.</p></div>{% else %}
+<div class="st-duas">
+  <section class="card"><h2>{{ c.plano.nome|default:"Plano personalizado" }}</h2>{% if c.plano.descricao %}<p class="muted">{{ c.plano.descricao }}</p>{% endif %}
+    {% if situacao == "teste" %}<div class="alerta">Período de teste{% if c.teste_ate %} até {{ c.teste_ate|date:"d/m/Y" }}{% endif %}.</div>{% endif %}
+    <div class="st-uso-linha"><span>Empresas</span>{% include "painel/staff/_barra.html" with n=uso.empresas lim=uso.lim.empresas pct=uso.empresas_pct %}</div>
+    <div class="st-uso-linha"><span>Usuários</span>{% include "painel/staff/_barra.html" with n=uso.usuarios lim=uso.lim.usuarios pct=uso.usuarios_pct %}</div>
+    <h3 style="font-size:14px;margin:14px 0 6px">Módulos incluídos</h3><p>{{ modulos|join:", "|default:"Só a base (contatos e agenda)" }}</p>
+  </section>
+  <form method="post" class="card">{% csrf_token %}<h2>Precisa de mais?</h2>
+    <p class="muted" style="font-size:13px">Conte o que precisa (mais usuários, outra empresa, um módulo). Nossa equipe responde e ajusta o plano; nada é cobrado automaticamente.</p>
+    <div class="campo"><textarea name="texto" rows="4" maxlength="500" required placeholder="Ex.: Precisamos de mais 3 usuários para o time de vendas."></textarea></div>
+    <button class="btn destaque">Pedir ampliação</button>{% if pendentes %}<p class="muted" style="font-size:12.5px">{{ pendentes }} pedido{{ pendentes|pluralize }} aguardando a equipe.</p>{% endif %}
+  </form>
+</div>{% endif %}
+{% endblock %}

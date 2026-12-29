@@ -50,7 +50,7 @@ def editar(request, gid):
     g = Equipe(empresa=empresa) if gid == "novo" else Equipe.objects.filter(empresa=empresa, id=gid).first()
     if g is None:
         raise Http404
-    if g.pk and not _gerenciavel(eu, g):
+    if not g._state.adding and not _gerenciavel(eu, g):
         request.session["grupos_ok"] = "Este grupo dá permissões que você não tem: só quem tem esse acesso pode alterá-lo."
         return redirect("/admin/grupos")
     usuarios = _usuarios(empresa)
@@ -79,7 +79,7 @@ def editar(request, gid):
         elif Equipe.objects.filter(empresa=empresa, nome__iexact=nome).exclude(pk=g.pk).exists():
             erro = "Já existe um grupo com esse nome."
         else:
-            novo = not g.pk
+            novo = g._state.adding
             g.nome, g.descricao = nome, " ".join((request.POST.get("descricao") or "").split())[:200]
             g.cor = cor if _COR.match(cor) else "#2563eb"
             g.lider = lider
@@ -101,9 +101,9 @@ def editar(request, gid):
         for m, info in MODULOS.items()]
     escopos = [{"chave": m, "nome": info["nome"], "valor": escopo_nas_permissoes(p, m) if p["modulos"].get(m) else ""}
                for m, info in MODULOS.items() if info["escopo"]]
-    membros = set(g.membros.values_list("id", flat=True)) if g.pk else set()
+    membros = set(g.membros.values_list("id", flat=True)) if not g._state.adding else set()
     return render(request, "painel/cadastros/grupo.html", {
-        "g": g, "novo": not g.pk, "usuarios": usuarios, "membros": membros, "matriz": matriz, "escopos": escopos,
+        "g": g, "novo": g._state.adding, "usuarios": usuarios, "membros": membros, "matriz": matriz, "escopos": escopos,
         "opcoes_escopo": ESCOPOS, "acoes": [NOMES_ACOES[a] for a in ACOES_MATRIZ], "erro": erro})
 
 

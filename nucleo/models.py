@@ -39,6 +39,9 @@ class Empresa(models.Model):
     motivos_recusa = models.JSONField(default=list)
     # Módulos contratados (chaves de nucleo.modulos.REGISTRO com contratavel=True)
     modulos = models.JSONField(default=modulos_padrao)
+    # Cliente da plataforma (quem assina). Vazio = empresa da casa, sem limites de plano.
+    cliente = models.ForeignKey("nucleo.ClientePlataforma", null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="empresas")
     ativo = models.BooleanField(default=True)
     criado_em = models.DateTimeField(auto_now_add=True)
     atualizado_em = models.DateTimeField(auto_now=True)
@@ -48,6 +51,71 @@ class Empresa(models.Model):
 
     def __str__(self):
         return self.nome
+
+
+class Plano(models.Model):
+    """Plano vendido aos clientes da plataforma. 0 nos limites = sem limite. Só o staff edita."""
+
+    id = _pk()
+    nome = models.CharField(max_length=80, unique=True)
+    descricao = models.CharField(max_length=250, blank=True, default="")
+    max_empresas = models.PositiveIntegerField(default=1)
+    max_usuarios = models.PositiveIntegerField(default=5)
+    modulos = models.JSONField(default=list, blank=True)  # módulos contratáveis incluídos
+    preco_mensal = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # informativo
+    ativo = models.BooleanField(default=True)
+    ordem = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["ordem", "nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class ClientePlataforma(models.Model):
+    """Quem assina a plataforma (pode ter várias empresas). Limites vêm do plano, com exceções por cliente."""
+
+    class Situacao(models.TextChoices):
+        ATIVO = "ativo", "Ativo"
+        TESTE = "teste", "Em teste"
+        SUSPENSO = "suspenso", "Suspenso"
+
+    id = _pk()
+    nome = models.CharField(max_length=160)
+    documento = models.CharField(max_length=20, blank=True, default="")  # CNPJ/CPF
+    email_contato = models.CharField(max_length=160, blank=True, default="")
+    plano = models.ForeignKey(Plano, null=True, blank=True, on_delete=models.SET_NULL, related_name="clientes")
+    # Exceções ao plano (vazio = vale o do plano)
+    max_empresas = models.PositiveIntegerField(null=True, blank=True)
+    max_usuarios = models.PositiveIntegerField(null=True, blank=True)
+    modulos = models.JSONField(null=True, blank=True)
+    situacao = models.CharField(max_length=10, choices=Situacao.choices, default=Situacao.ATIVO)
+    teste_ate = models.DateField(null=True, blank=True)
+    observacoes = models.TextField(blank=True, default="")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["nome"]
+
+    def __str__(self):
+        return self.nome
+
+
+class PedidoPlano(models.Model):
+    """Pedido do cliente para ampliar o plano (atendido pela equipe, sem cobrança automática)."""
+
+    id = _pk()
+    cliente = models.ForeignKey(ClientePlataforma, on_delete=models.CASCADE, related_name="pedidos")
+    empresa = models.ForeignKey(Empresa, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    usuario = models.ForeignKey("nucleo.Usuario", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    texto = models.CharField(max_length=500)
+    atendido_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["atendido_em", "-criado_em"]
 
 
 class UsuarioManager(BaseUserManager):

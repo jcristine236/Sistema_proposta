@@ -397,6 +397,21 @@ Sem o Caddy, configure no seu proxy:
 3. Inclua o domínio na lista de `deploy/Caddyfile` e em `CSRF_TRUSTED_ORIGINS` no `.env`.
 4. `nssm restart caddy` e `nssm restart propostas`.
 
+## 11. Vender para outros clientes (painel de staff)
+
+O painel de staff (`/admin/staff`, Configurações → Plataforma) é só dos criadores: superadministradores e, se
+`STAFF_EMAILS` estiver no `.env`, só os e-mails listados ali.
+
+1. Em **Planos**, crie os planos (ex.: Essencial, Profissional) com limite de empresas, de usuários e módulos.
+2. Em **Clientes**, cadastre quem assina, escolha o plano (e exceções, se tiver) e a situação (teste até tal dia,
+   ativo ou suspenso).
+3. Crie a empresa do cliente em **Empresas** e vincule-a ao cliente na tela dele.
+
+O sistema barra o que passar do plano: usuário a mais, empresa a mais e módulo fora do plano. Cliente suspenso ou
+com teste vencido perde o acesso. O administrador do cliente vê o uso em **Configurações → Plano e uso** e pede
+ampliação por lá; o pedido aparece no painel de staff. Não há cobrança automática. As empresas da casa (sem
+cliente) ficam sem limites.
+
 ## Problemas comuns
 
 | Sintoma | Causa provável |

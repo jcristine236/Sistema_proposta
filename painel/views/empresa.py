@@ -10,6 +10,7 @@ from nucleo.auditoria import auditar
 from nucleo.auth import SEM_PERMISSAO, empresas_do_usuario, exige_sessao, pode_agir
 from nucleo.models import Empresa, modulos_padrao
 from nucleo.modulos import contrataveis
+from nucleo.plataforma import modulos_permitidos, problema_empresa
 from nucleo.permissoes import pode
 from nucleo.tema import CORES_TEMA, tema_de
 from painel.views.cadastros import com_query, txt
@@ -251,6 +252,13 @@ def empresas(request):
              "razao_social": d["razaoSocial"], "site": d["site"]}
     modulos = _modulos_enviados(f)
     if modulos is not None:
+        atual = Empresa.objects.select_related("cliente__plano").filter(id=d["id"]).first() if d["id"] else None
+        permitidos = modulos_permitidos(atual)
+        fora = [m for m in modulos if permitidos is not None and m not in permitidos]
+        if fora:
+            nomes = ", ".join(m.nome for m in contrataveis() if m.chave in fora)
+            return _tela_empresas(request, editar=eid or None, valores=_valores_plataforma(atual), modulos=modulos,
+                                  erro=f"O plano do cliente não inclui: {nomes}. Amplie o plano no painel de staff.")
         dados["modulos"] = modulos
     if d["id"]:
         # No Next, um id inexistente estoura no update (erro 500); aqui vira mensagem
@@ -270,7 +278,9 @@ def empresas(request):
 @exige_sessao()
 def alternar_empresa(request, eid):
     if request.usuario.super_admin:
-        e = Empresa.objects.filter(id=eid).first()
+        e = Empresa.objects.select_related("cliente__plano").filter(id=eid).first()
+        if e and not e.ativo and problema_empresa(e.cliente, e):
+            return redirect(com_query("/admin/empresas", request))
         if e:
             e.ativo = not e.ativo
             e.save(update_fields=["ativo", "atualizado_em"])

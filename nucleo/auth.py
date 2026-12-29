@@ -58,11 +58,14 @@ def opcoes_cookie() -> dict:
 
 
 def empresas_do_usuario(usuario: Usuario) -> list[Empresa]:
-    if usuario.super_admin or usuario.todas_empresas:
+    from nucleo.plataforma import q_bloqueadas
+
+    if usuario.super_admin:
         return list(Empresa.objects.filter(ativo=True).order_by("nome"))
-    return list(
-        Empresa.objects.filter(ativo=True, membros__usuario=usuario).distinct().order_by("nome")
-    )
+    base = Empresa.objects.filter(ativo=True).exclude(q_bloqueadas())
+    if usuario.todas_empresas:
+        return list(base.order_by("nome"))
+    return list(base.filter(membros__usuario=usuario).distinct().order_by("nome"))
 
 
 def _carregar(request):

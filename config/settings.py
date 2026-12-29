@@ -32,6 +32,8 @@ PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", default="")
 PUBLIC_PROTOCOL = env("PUBLIC_PROTOCOL", default="https")
 ADMIN_BASE_URL = env("ADMIN_BASE_URL", default="")
 UPLOAD_DIR = (BASE_DIR / env("UPLOAD_DIR", default="./uploads")).resolve()
+# Criadores da plataforma (painel de staff). Vazio = qualquer superadministrador.
+STAFF_EMAILS = [e.strip().lower() for e in env("STAFF_EMAILS", default="").split(",") if e.strip()]
 
 # Atrás do Caddy (HTTPS no proxy, waitress em http://127.0.0.1): confia no X-Forwarded-Proto
 # para o Django saber que a requisição original era HTTPS (cookies seguros e checagem de CSRF).

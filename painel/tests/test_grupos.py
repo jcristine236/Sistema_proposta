@@ -85,3 +85,9 @@ class GruposTest(Base):
     def test_vendedor_nao_abre_grupos(self):
         self.login(email="vend@x.com")
         self.assertNotEqual(self.client.get("/admin/grupos/novo").status_code, 200)
+
+    def test_tela_de_novo_grupo_sem_excluir(self):
+        self.login()
+        r = self.client.get("/admin/grupos/novo")
+        self.assertContains(r, "Novo grupo")
+        self.assertNotContains(r, "/excluir")
