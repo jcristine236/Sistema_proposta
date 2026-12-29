@@ -118,12 +118,18 @@ class Membro(models.Model):
 
 
 class Equipe(models.Model):
-    """Time dentro da empresa. Quem tem escopo "equipe" vê os registros dos colegas de equipe."""
+    """Grupo (time) dentro da empresa. Quem tem escopo "equipe" vê os registros dos colegas de grupo, e as
+    permissões do grupo somam às de cada membro nesta empresa."""
 
     id = _pk()
     empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="equipes")
     nome = models.CharField(max_length=80)
+    descricao = models.CharField(max_length=200, blank=True, default="")
+    cor = models.CharField(max_length=7, default="#2563eb")
+    lider = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     membros = models.ManyToManyField(Usuario, related_name="equipes", blank=True)
+    # Mesmo formato de Usuario.permissoes ({} = o grupo só organiza e define quem é "da equipe")
+    permissoes = models.JSONField(default=dict, blank=True)
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:

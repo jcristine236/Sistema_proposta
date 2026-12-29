@@ -22,7 +22,7 @@ from nucleo.auth import SEM_PERMISSAO, exige_acao, exige_sessao
 from nucleo.models import Empresa, Membro, Usuario
 from nucleo.permissoes import (
     ESCOPOS, MODULOS, NIVEL_ESCOPO, NOMES_ACOES, PERFIS, escopo_nas_permissoes, ler_permissoes, perfil_de, pode,
-    sanitizar_permissoes,
+    combinar, efetivas, sanitizar_permissoes,
 )
 from nucleo.senha import validar_senha
 from propostas.regras.documentos import email_valido
@@ -47,15 +47,26 @@ def _visiveis(request):
     return Usuario.objects.filter(q | Q(id=eu.id))
 
 
-def _permissoes_contidas(alvo, eu) -> bool:
-    """Permissões do alvo ⊆ minhas (não posso assumir a conta de quem tem mais poder)."""
-    dele, meu = ler_permissoes(alvo.permissoes), ler_permissoes(eu.permissoes)
+def permissoes_totais(usuario) -> dict:
+    """As do usuário somadas às de todos os grupos dele, em qualquer empresa (para comparar poder)."""
+    from nucleo.models import Equipe
+
+    grupos = [ler_permissoes(g) for g in Equipe.objects.filter(membros=usuario).values_list("permissoes", flat=True) if g]
+    return combinar(ler_permissoes(usuario.permissoes), *grupos)
+
+
+def contidas(dele: dict, meu: dict) -> bool:
     for m, acoes in dele["modulos"].items():
         for a, v in (acoes or {}).items():
             if v and not (meu["modulos"].get(m) or {}).get(a):
                 return False
     return all(NIVEL_ESCOPO[escopo_nas_permissoes(dele, m)] <= NIVEL_ESCOPO[escopo_nas_permissoes(meu, m)]
                for m, info in MODULOS.items() if info["escopo"])
+
+
+def _permissoes_contidas(alvo, eu) -> bool:
+    """Permissões do alvo ⊆ minhas (não posso assumir a conta de quem tem mais poder)."""
+    return contidas(permissoes_totais(alvo), efetivas(eu))
 
 
 def _alvo_gerenciavel(request, uid):
@@ -179,7 +190,7 @@ def _limitar_ao_concedente(p: dict, concedente: Usuario) -> dict:
     """Quem não é superadmin não pode conceder o que não tem."""
     if concedente.super_admin:
         return p
-    meu = ler_permissoes(concedente.permissoes)
+    meu = efetivas(concedente)
     modulos = {}
     for m in MODULOS:
         acoes = {a: v for a, v in (p["modulos"].get(m) or {}).items() if v and (meu["modulos"].get(m) or {}).get(a)}

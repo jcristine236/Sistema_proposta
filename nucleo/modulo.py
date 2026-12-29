@@ -9,6 +9,8 @@ ICONE_AUDITORIA = '<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z">
 ICONE_FILA = '<path d="M4 6h16M4 12h16M4 18h10"></path><circle cx="19" cy="18" r="2"></circle>'
 ICONE_CONTA = '<circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="10" r="3"></circle><path d="M6.5 18.5c1.5-2 3.4-3 5.5-3s4 1 5.5 3"></path>'
 
+ICONE_GRUPOS = '<circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="9" r="2.5"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 14c3 0 6 1.5 6 4.5"></path>'
+
 MODULO = Modulo(
     chave="plataforma",
     nome="Plataforma",
@@ -22,6 +24,8 @@ MODULO = Modulo(
     menu=[
         ItemMenu("/admin/empresa", "Empresa e marca", ICONE_EMPRESA, "empresa", departamento="config", secao="Empresa", ordem=90),
         ItemMenu("/admin/usuarios", "Usuários", ICONE_USUARIOS, "usuarios", departamento="config", secao="Acesso", ordem=91),
+        ItemMenu("/admin/grupos", "Grupos e equipes", ICONE_GRUPOS, "usuarios", departamento="config", secao="Acesso",
+                 ordem=91),
         ItemMenu("/admin/empresas", "Empresas", ICONE_EMPRESAS, "super", departamento="config", secao="Empresa", ordem=92),
         ItemMenu("/admin/sistema/fila", "Tarefas em segundo plano", ICONE_FILA, "super", departamento="config",
                  secao="Sistema", ordem=97),

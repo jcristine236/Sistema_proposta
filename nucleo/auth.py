@@ -77,7 +77,19 @@ def _carregar(request):
     slug = request.COOKIES.get(COOKIE_EMPRESA)
     request.empresas = empresas
     request.empresa = next((e for e in empresas if e.slug == slug), empresas[0])
+    carregar_grupos(request.usuario, request.empresa)
     return None
+
+
+def carregar_grupos(usuario, empresa) -> None:
+    """Soma, só para esta requisição, as permissões dos grupos do usuário na empresa ativa."""
+    from nucleo.models import Equipe
+    from nucleo.permissoes import combinar, ler_permissoes
+
+    if usuario.super_admin:
+        return
+    grupos = [g for g in Equipe.objects.filter(empresa=empresa, membros=usuario).values_list("permissoes", flat=True) if g]
+    usuario._permissoes_grupos = combinar(*[ler_permissoes(g) for g in grupos]) if grupos else None
 
 
 def empresa_atual(request) -> Empresa:

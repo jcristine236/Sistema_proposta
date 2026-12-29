@@ -74,10 +74,34 @@ def ler_permissoes(valor) -> dict:
     return lido
 
 
+def combinar(*lista: dict) -> dict:
+    """Soma de permissões (já lidas): ações de qualquer uma e o escopo mais amplo."""
+    saida = {"modulos": {}, "propostasDeTodos": False}
+    escopo = {}
+    for p in lista:
+        for m, acoes in p["modulos"].items():
+            alvo = saida["modulos"].setdefault(m, {})
+            alvo.update({a: True for a, v in (acoes or {}).items() if v})
+        saida["propostasDeTodos"] = saida["propostasDeTodos"] or p["propostasDeTodos"]
+        for m, v in (p.get("escopo") or {}).items():
+            if NIVEL_ESCOPO.get(v, 0) > NIVEL_ESCOPO.get(escopo.get(m, "proprios"), 0):
+                escopo[m] = v
+    if escopo:
+        saida["escopo"] = escopo
+    return saida
+
+
+def efetivas(usuario) -> dict:
+    """As do usuário somadas às dos grupos dele na empresa ativa (preenchidas no login da requisição)."""
+    p = ler_permissoes(usuario.permissoes)
+    extra = getattr(usuario, "_permissoes_grupos", None)
+    return combinar(p, extra) if extra else p
+
+
 def pode(usuario, modulo: str, acao: str = "ver") -> bool:
     if usuario.super_admin:
         return True
-    return bool((ler_permissoes(usuario.permissoes)["modulos"].get(modulo) or {}).get(acao))
+    return bool((efetivas(usuario)["modulos"].get(modulo) or {}).get(acao))
 
 
 def ve_propostas_de_todos(usuario) -> bool:
@@ -91,7 +115,7 @@ def escopo_de(usuario, chave: str) -> str:
     """Quais registros o usuário vê no módulo: "proprios", "equipe" ou "todos"."""
     if usuario.super_admin:
         return "todos"
-    return escopo_nas_permissoes(ler_permissoes(usuario.permissoes), chave)
+    return escopo_nas_permissoes(efetivas(usuario), chave)
 
 
 def escopo_nas_permissoes(p: dict, chave: str) -> str:

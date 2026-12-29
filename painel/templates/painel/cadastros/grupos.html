@@ -1,0 +1,15 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Grupos e equipes</h1><p>Organize as pessoas em grupos (ex.: Vendas SP, Pré-vendas, Suporte). O grupo define quem é “da equipe” para a visibilidade e pode somar permissões a todos os membros de uma vez.</p></div>
+  {% if pode_editar %}<a class="btn destaque" href="/admin/grupos/novo">+ Novo grupo</a>{% endif %}</div>
+{% if ok %}<div class="alerta ok">{{ ok }}</div>{% endif %}
+<div class="grupos-grade">{% for g in grupos %}
+  <article class="card grupo-card" style="border-top:4px solid {{ g.cor }}">
+    <div class="grupo-cab"><h2>{{ g.nome }}</h2>{% if pode_editar %}<a class="btn claro pequeno" href="/admin/grupos/{{ g.id }}">Editar</a>{% endif %}</div>
+    {% if g.descricao %}<p class="muted">{{ g.descricao }}</p>{% endif %}
+    <div class="grupo-membros">{% for u in g.membros.all|slice:":8" %}<span class="av" title="{{ u.nome }}" style="background:{{ g.cor }}">{{ u.nome|slice:":1"|upper }}</span>{% endfor %}<span class="muted">{{ g.membros.all|length }} membro{{ g.membros.all|length|pluralize }}{% if g.lider %} · líder: {{ g.lider.nome }}{% endif %}</span></div>
+    <p class="grupo-perm">{% if g.resumo %}Soma permissões em: {{ g.resumo|join:", " }}{% else %}<span class="muted">Só organiza (não soma permissões)</span>{% endif %}</p>
+  </article>{% empty %}
+  <div class="card vazio" style="grid-column:1/-1">Nenhum grupo ainda.{% if pode_editar %} <a href="/admin/grupos/novo">Criar o primeiro</a>.{% endif %}</div>{% endfor %}
+</div>
+{% endblock %}
