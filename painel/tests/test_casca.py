@@ -26,7 +26,7 @@ class CascaTest(Base):
                    "Contatos", "Novo contato", "Nova oportunidade", "Meu dia", "Funil de vendas", "Negócios",
                    "Contatos duplicados", "Playbook comercial", "Painel do comercial", "Relatórios do comercial",
                    "Caixa de entrada", "Comentários", "Sugestões da IA", "Escrever e-mail",
-                   "Sincronizar meu e-mail", "Modelos de proposta", "Produtos e planos",
+                   "Sincronizar meu e-mail", "Painel de conversas", "Modelos de proposta", "Produtos e planos",
                    "Criar proposta", "Consultar propostas", "Painel de propostas", "Modelos de e-mail", "Cadências",
                    "Minha assinatura de e-mail",
                    "Campanhas de e-mail", "Descadastros", "Calendário de posts", "Painel de marketing", "Minha conta"]
@@ -140,3 +140,17 @@ class FavoritosTest(Base):
         self.vendedor()
         self.login(email="vend@x.com")
         self.assertEqual(self.client.post("/admin/favoritos", {"href": "/admin/usuarios"}).status_code, 404)
+
+
+class PainelDoSetorTest(Base):
+    def test_clicar_no_setor_abre_o_painel(self):
+        self.login()
+        html = self.client.get("/admin").content.decode()
+        self.assertIn('href="/admin/comercial/painel" class="depto', html)
+        self.assertIn('href="/admin/conversas/painel" class="depto', html)
+        self.assertIn('data-depto="config" aria-expanded', html)  # Configurações continua só com o menu
+        r = self.client.get("/admin/conversas/painel")
+        self.assertContains(r, "Painel · Conversas")
+        self.assertContains(r, "Tempo médio de resposta")
+        self.assertContains(r, 'class="atalhos-setor"')
+        self.assertContains(r, 'href="/admin/conversas/novo"')

@@ -17,7 +17,8 @@ from nucleo.auth import exige_sessao, pode_agir
 from nucleo.eventos import consultar
 from nucleo.permissoes import pode
 
-FILTROS = [("minhas", "Minhas"), ("nao_lidas", "Não lidas"), ("fila", "Sem responsável"), ("todas", "Todas"),
+FILTROS = [("minhas", "Minhas"), ("nao_lidas", "Não lidas"), ("aguardando", "Aguardando resposta"),
+           ("fila", "Sem responsável"), ("todas", "Todas"),
            ("arquivadas", "Arquivadas")]
 
 
@@ -56,6 +57,8 @@ def caixa(request):
             qs = qs.filter(nao_lida=True)
         elif ver == "fila":
             qs = qs.filter(responsavel__isnull=True)
+        elif ver == "aguardando":
+            qs = qs.filter(ultima_direcao=Direcao.ENTRADA)
     if request.GET.get("pessoa"):
         qs = qs.filter(pessoa_id=request.GET["pessoa"])
     elif request.GET.get("contato"):

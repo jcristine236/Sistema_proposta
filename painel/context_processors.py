@@ -73,8 +73,11 @@ def montar_menu(usuario, path: str, empresa=None) -> dict:
         secoes = [s for s in secoes if s["itens"]]
         for s in secoes:
             s["aberta"] = any(i["on"] for i in s["itens"])
+        painel_href = f"/admin/{d.chave}/painel"
         departamentos.append({"chave": d.chave, "rotulo": d.rotulo, "icone": d.icone, "on": any(i["on"] for i in doxs),
-                              "secoes": secoes, "itens": doxs, "em_breve": d.em_breve})
+                              "secoes": secoes, "itens": doxs, "em_breve": d.em_breve,
+                              # clicar no departamento abre o painel resumido dele, quando o usuário pode vê-lo
+                              "painel": painel_href if any(i["href"] == painel_href for i in doxs) else ""})
     return {"departamentos": departamentos, "favoritos": favoritos, "inicio_on": path == "/admin"}
 
 

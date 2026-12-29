@@ -3,13 +3,14 @@
   <div class="marca">{% if tema.logoClaro %}<img src="{{ tema.logoClaro }}" alt="{{ empresa.nome }}" data-logo data-altura="26" data-largura-max="64" style="height:26px;width:auto;max-width:100%;opacity:0;transition:opacity .25s;display:block">{% else %}<b>{{ empresa.nome|slice:":5" }}</b>{% endif %}</div>
   <nav class="trilho" aria-label="Departamentos">
     <a href="/admin" class="depto{% if menu.inicio_on %} on{% endif %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"></path><path d="M5 10v10h5v-6h4v6h5V10"></path></svg><span>Início</span></a>{% for d in menu.departamentos %}
-    <button type="button" class="depto{% if d.on %} on{% endif %}" data-depto="{{ d.chave }}" aria-expanded="false" aria-controls="painel-{{ d.chave }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ d.icone|safe }}</svg><span>{{ d.rotulo }}</span></button>{% endfor %}
+    {% if d.painel %}<a href="{{ d.painel }}" class="depto{% if d.on %} on{% endif %}" data-depto="{{ d.chave }}" data-depto-painel aria-expanded="false" aria-controls="painel-{{ d.chave }}" title="Painel de {{ d.rotulo }} (passe o mouse para ver o menu)"><svg viewBox="0 0 24 24" aria-hidden="true">{{ d.icone|safe }}</svg><span>{{ d.rotulo }}</span></a>{% else %}<button type="button" class="depto{% if d.on %} on{% endif %}" data-depto="{{ d.chave }}" aria-expanded="false" aria-controls="painel-{{ d.chave }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ d.icone|safe }}</svg><span>{{ d.rotulo }}</span></button>{% endif %}{% endfor %}
   </nav>
   <div class="base"><button type="button" class="depto conta-btn" data-depto="conta" aria-expanded="false" aria-controls="painel-conta" title="{{ usuario.nome }} · {{ empresa.nome }}"><span class="ini">{{ usuario.nome|slice:":1"|upper }}</span><span>{{ empresa.nome }}</span></button></div>
 </aside>
 <div class="paineis-menu" data-paineis>
   {% for d in menu.departamentos %}<section class="painel-menu" id="painel-{{ d.chave }}" data-painel="{{ d.chave }}" hidden>
     <h2>{{ d.rotulo }}</h2>
+    {% if d.painel %}<a href="{{ d.painel }}" class="item item-painel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z"></path></svg>Painel resumido</a>{% endif %}
     {% if d.chave == "favoritos" %}
       <div class="lista-fav" data-lista-fav>{% for i in d.itens %}<a href="{{ i.href }}" class="item{% if i.on %} on{% endif %}" data-fav="{{ i.href }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ i.icone|safe }}</svg>{{ i.rotulo }}</a>{% endfor %}</div>
       <p class="dica">Use a estrela <b>☆</b> ao lado de qualquer item dos outros departamentos para fixar aqui os atalhos que você mais usa.</p>

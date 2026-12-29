@@ -1,6 +1,9 @@
 {% extends "painel/app.html" %}
 {% block conteudo %}
 <div class="topo"><div><h1>Painel · {{ b.titulo }}</h1><p>{{ periodo.rotulo }}, comparado com os {{ periodo.dias }} dias anteriores.</p></div>{% include "painel/indicadores/_periodo.html" %}</div>
+{% for d in menu.departamentos %}{% if d.chave == b.chave %}<nav class="atalhos-setor" aria-label="Atalhos de {{ d.rotulo }}">
+  {% for s in d.secoes %}<div class="grupo"><small>{{ s.rotulo }}</small><div>{% for i in s.itens %}{% if i.href != d.painel %}<a href="{{ i.href }}"><svg viewBox="0 0 24 24" aria-hidden="true">{{ i.icone|safe }}</svg>{{ i.rotulo }}</a>{% endif %}{% endfor %}</div></div>{% endfor %}
+</nav>{% endif %}{% endfor %}
 {% include "painel/indicadores/_kpis.html" with kpis=b.kpis %}
 <div class="graficos">{% for g in b.graficos %}{% include "painel/indicadores/_grafico.html" %}{% endfor %}</div>
 {% endblock %}
