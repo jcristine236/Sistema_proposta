@@ -1,0 +1,35 @@
+Performing system checks...
+
+System check identified no issues (0 silenced).
+December 29, 2026 - 14:41:36
+Django version 5.2.20, using settings 'config.settings'
+Starting development server at http://127.0.0.1:8123/
+Quit the server with CONTROL-C.
+
+WARNING: This is a development server. Do not use it in a production setting. Use a production WSGI or ASGI server instead.
+For more information on production servers see: https://docs.djangoproject.com/en/5.2/howto/deployment/
+"GET /login HTTP/1.1" 200 1373
+"GET /static/js/painel.js HTTP/1.1" 200 10658
+"GET /static/css/globals.css HTTP/1.1" 200 29010
+"GET /login HTTP/1.1" 200 1373
+"GET /static/css/globals.css HTTP/1.1" 200 29010
+"GET /static/js/painel.js HTTP/1.1" 200 10658
+"POST /login HTTP/1.1" 302 0
+"GET /admin HTTP/1.1" 200 59024
+"GET /static/css/proposta.css HTTP/1.1" 200 54622
+"GET /empresas/caddi/logo-claro.png HTTP/1.1" 200 20812
+"GET /admin/automacoes/nova?modelo=followup HTTP/1.1" 200 64176
+"GET /empresas/caddi/logo-claro.png HTTP/1.1" 304 0
+"GET /static/css/automacoes.css HTTP/1.1" 200 4672
+"POST /admin/automacoes/nova?modelo=followup HTTP/1.1" 302 0
+"GET /admin/automacoes HTTP/1.1" 200 46425
+"GET /empresas/caddi/logo-claro.png HTTP/1.1" 304 0
+"GET /admin/automacoes/nova?modelo=parado HTTP/1.1" 200 64172
+"GET /empresas/caddi/logo-claro.png HTTP/1.1" 304 0
+"POST /admin/automacoes/nova?modelo=parado HTTP/1.1" 302 0
+"GET /admin/automacoes HTTP/1.1" 200 47707
+"GET /empresas/caddi/logo-claro.png HTTP/1.1" 304 0
+"GET /admin/automacoes/painel HTTP/1.1" 200 45467
+"GET /empresas/caddi/logo-claro.png HTTP/1.1" 304 0
+"GET /admin/automacoes/protecao HTTP/1.1" 200 44993
+"GET /empresas/caddi/logo-claro.png HTTP/1.1" 304 0

@@ -1,0 +1,19 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/automacoes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Automações</h1><p>Regras que trabalham sozinhas: lembretes de prazo, tarefas por gatilho, negócio andando no funil e proteção para cliente não cair em prospecção.</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn claro" href="/admin/automacoes">Ver regras</a>{% if pode_criar %}<a class="btn destaque" href="/admin/automacoes/nova">+ Nova automação</a>{% endif %}</div></div>
+{% if aviso %}<div class="alerta ok">{{ aviso }}</div>{% endif %}
+<section class="au-kpis">{% for k in kpis %}<div class="card au-kpi"><small>{{ k.rotulo }}</small><b>{{ k.valor }}</b><span>{{ k.sub }}</span></div>{% endfor %}</section>
+<div class="au-duas">
+  <section class="card"><div class="au-cab"><h2>Últimas execuções</h2><a href="/admin/automacoes/historico">Histórico →</a></div>
+    {% for e in recentes %}<div class="au-exec{% if not e.ok %} aviso{% endif %}"><span class="au-dot"></span><div><b>{{ e.regra.nome }}</b>{% if e.titulo %} · {% if e.link %}<a href="{{ e.link }}">{{ e.titulo }}</a>{% else %}{{ e.titulo }}{% endif %}{% endif %}<small>{{ e.resumo }}</small></div><time>{{ e.criado_em|date:"d/m H:i" }}</time></div>
+    {% empty %}<p class="muted">Nada rodou nos últimos 30 dias.</p>{% endfor %}
+  </section>
+  <section class="card"><div class="au-cab"><h2>Mais usadas</h2></div>
+    {% for t in top %}<div class="au-top"><a href="/admin/automacoes/{{ t.regra.id }}">{{ t.regra.nome }}</a><b>{{ t.n }}</b></div>{% empty %}<p class="muted">Ainda sem execuções.</p>{% endfor %}
+    {% if sugestoes and pode_criar %}<h3 class="au-sub">Sugestões para começar</h3>
+    {% for m in sugestoes %}<a class="au-modelo" href="/admin/automacoes/nova?modelo={{ m.id }}"><b>{{ m.nome }}</b><span>{{ m.descricao }}</span></a>{% endfor %}{% endif %}
+  </section>
+</div>
+{% endblock %}

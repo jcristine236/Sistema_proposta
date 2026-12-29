@@ -38,6 +38,46 @@ def ajustar(quando: datetime, cad: Cadencia) -> datetime:
     return local
 
 
+PUBLICOS = {"prospeccao": "Prospecção (cliente fica de fora)", "clientes": "Clientes (só quem já é cliente)",
+            "todos": "Todos"}
+
+
+def eh_cliente(empresa, contato=None, pessoa=None, regras=None) -> bool:
+    """Já é cliente: negócio ganho, proposta aceita ou etiqueta de cliente (na empresa ou na pessoa)."""
+    from nucleo.eventos import consultar
+
+    regras = regras or consultar("automacoes.protecao", empresa, padrao={"proteger": True, "etiquetas": ["cliente"]})
+    cids = [contato.id] if contato else []
+    pids = [pessoa.id] if pessoa else []
+    for fonte in ("comercial.contatos_clientes", "propostas.contatos_clientes"):
+        if consultar(fonte, empresa, padrao=set(), contato_ids=cids, pessoa_ids=pids):
+            return True
+    nomes = {e.lower() for e in regras.get("etiquetas") or []}
+    for alvo in (contato, pessoa):
+        if alvo is not None and nomes and any(e.nome.lower() in nomes for e in alvo.etiquetas.all()):
+            return True
+    return False
+
+
+def conferir_publico(cadencia: Cadencia, contato=None, pessoa=None) -> str:
+    """Motivo para não inscrever pelo público da cadência ("" = pode)."""
+    from nucleo.eventos import consultar
+
+    publico = cadencia.publico or "prospeccao"
+    if publico == "todos" or (contato is None and pessoa is None):
+        return ""
+    regras = consultar("automacoes.protecao", cadencia.empresa, padrao={"proteger": True, "etiquetas": ["cliente"]})
+    if not regras.get("proteger"):
+        return ""
+    cliente = eh_cliente(cadencia.empresa, contato, pessoa, regras)
+    nome = pessoa.nome if pessoa else contato.organizacao
+    if publico == "prospeccao" and cliente:
+        return f"{nome} já é cliente: use uma cadência para clientes (proteção de clientes)."
+    if publico == "clientes" and not cliente:
+        return f"{nome} ainda não é cliente: esta cadência é só para clientes."
+    return ""
+
+
 def inscrever(cadencia: Cadencia, *, contato=None, pessoa=None, responsavel=None) -> tuple[Inscricao | None, str]:
     """Inscreve um contato (ou pessoa). Devolve (inscrição, problema)."""
     if not cadencia.ativa:
@@ -47,6 +87,9 @@ def inscrever(cadencia: Cadencia, *, contato=None, pessoa=None, responsavel=None
         return None, "A cadência ainda não tem passos."
     if pessoa is not None and contato is None:
         contato = pessoa.organizacao
+    problema = conferir_publico(cadencia, contato, pessoa)
+    if problema:
+        return None, problema
     email = normalizar(pessoa.email if pessoa else contato.email if contato else "")
     nome = pessoa.nome if pessoa else (contato.responsavel or contato.organizacao) if contato else ""
     if any(p.tipo == TipoPasso.EMAIL for p in passos) and not email_valido(email):

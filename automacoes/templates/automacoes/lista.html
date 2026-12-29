@@ -1,0 +1,23 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/automacoes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Regras de automação</h1><p>Quando acontecer algo (gatilho), se as condições baterem, o CRM faz as ações. Cada caso roda uma vez só.</p></div>
+  {% if pode_criar %}<a class="btn destaque" href="/admin/automacoes/nova">+ Nova automação</a>{% endif %}</div>
+{% if aviso %}<div class="alerta ok">{{ aviso }}</div>{% endif %}
+<div class="au-lista">{% for d in regras %}
+  <article class="card au-regra{% if not d.r.ativa %} pausada{% endif %}">
+    <div class="au-regra-cab"><div><span class="au-grupo">{{ d.grupo }}</span><h2>{{ d.r.nome }}</h2></div>
+      <span class="au-estado">{% if not d.disponivel %}Módulo desligado{% elif d.r.ativa %}Ligada{% else %}Pausada{% endif %}</span></div>
+    <p class="au-frase"><b>Quando</b> {{ d.quando|lower }}{% if d.se %} <b>se</b> {{ d.se|join:", " }}{% endif %} <b>→</b> {{ d.faz|join:" · " }}</p>
+    <div class="au-rodape"><small class="muted">{{ d.r.execucoes }} execuç{{ d.r.execucoes|pluralize:"ão,ões" }}{% if d.r.ultima_em %} · última {{ d.r.ultima_em|date:"d/m H:i" }}{% endif %}</small>
+      <div class="au-botoes">{% if pode_editar %}
+        <form method="post" action="/admin/automacoes/{{ d.r.id }}/alternar">{% csrf_token %}<button class="btn claro pequeno">{% if d.r.ativa %}Pausar{% else %}Ligar{% endif %}</button></form>
+        {% if d.r.ativa and d.grupo == "Prazos" %}<form method="post" action="/admin/automacoes/{{ d.r.id }}/rodar">{% csrf_token %}<button class="btn claro pequeno" title="Procura os casos agora, sem esperar a próxima hora">Rodar agora</button></form>{% endif %}
+        <a class="btn claro pequeno" href="/admin/automacoes/{{ d.r.id }}">Editar</a>{% endif %}
+        <a class="btn claro pequeno" href="/admin/automacoes/historico?regra={{ d.r.id }}">Histórico</a></div></div>
+  </article>{% empty %}
+  <div class="card vazio">Nenhuma automação ainda. Comece por um modelo pronto:</div>{% endfor %}
+</div>
+{% if pode_criar %}<h2 class="au-titulo">Modelos prontos</h2>
+<div class="au-modelos">{% for m in modelos %}<a class="card au-modelo" href="/admin/automacoes/nova?modelo={{ m.id }}"><b>{{ m.nome }}</b><span>{{ m.descricao }}</span></a>{% endfor %}</div>{% endif %}
+{% endblock %}

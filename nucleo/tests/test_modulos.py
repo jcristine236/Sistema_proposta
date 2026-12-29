@@ -25,7 +25,7 @@ class RegistroTest(Base):
         self.assertTrue(MODULOS["propostas"]["escopo"])
 
     def test_empresa_nova_ja_tem_propostas(self):
-        self.assertEqual(self.caddi.modulos, ["propostas", "comercial", "marketing", "leads", "conversas", "assistente"])
+        self.assertEqual(self.caddi.modulos, ["propostas", "comercial", "marketing", "leads", "conversas", "assistente", "automacoes"])
         self.assertTrue(ligado(self.caddi, "propostas"))
         self.assertTrue(ligado(self.caddi, "plataforma"))
         self.assertFalse(ligado(self.caddi, "nao-existe"))

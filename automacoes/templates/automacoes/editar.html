@@ -1,0 +1,82 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/automacoes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/automacoes" class="muted">← Regras</a><h1 style="margin-top:6px">{% if novo %}Nova automação{% else %}{{ regra.nome }}{% endif %}</h1></div>
+  {% if not novo %}<form method="post" action="/admin/automacoes/{{ regra.id }}/excluir">{% csrf_token %}<button class="btn claro" data-confirmar="Excluir esta automação? O histórico dela também sai.">Excluir</button></form>{% endif %}</div>
+{% if erros %}<div class="alerta erro">{% for e in erros %}<div>{{ e }}</div>{% endfor %}</div>{% endif %}
+{% if novo %}<div class="au-chips"><span class="muted">Começar de um modelo:</span>{% for m in modelos %}<a class="au-chip" href="?modelo={{ m.id }}">{{ m.nome }}</a>{% endfor %}</div>{% endif %}
+<form method="post" class="au-editor" data-auto-editor>{% csrf_token %}
+  <section class="card au-passo"><span class="au-num">1</span><div class="au-corpo">
+    <h2>Nome</h2>
+    <div class="campo"><input name="nome" maxlength="120" required value="{{ regra.nome }}" placeholder="Ex.: Follow-up de proposta"></div>
+    <label class="check-inline"><input type="checkbox" name="ativa" value="1"{% if regra.ativa %} checked{% endif %}> Ligada</label>
+  </div></section>
+
+  <section class="card au-passo"><span class="au-num">2</span><div class="au-corpo">
+    <h2>Quando</h2>
+    <div class="campo"><select name="gatilho" required data-gatilho><option value="">Escolha o gatilho...</option>
+      {% for grupo, itens in grupos.items %}<optgroup label="{{ grupo }}">{% for i in itens %}<option value="{{ i.g.chave }}"{% if regra.gatilho == i.g.chave %} selected{% endif %}{% if not i.ligado %} disabled{% endif %} data-params="{{ i.g.params|join:',' }}" data-desc="{{ i.g.descricao }}">{{ i.g.nome }}{% if not i.ligado %} (módulo desligado){% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+    </select><div class="ajuda" data-desc-gatilho></div></div>
+  </div></section>
+
+  <section class="card au-passo" data-condicoes><span class="au-num">3</span><div class="au-corpo">
+    <h2>Condições <span class="muted au-opc">(opcional)</span></h2>
+    <div class="au-grade">
+      <div class="campo" data-param="dias"><label>Dias</label><input type="number" name="dias" min="0" max="365" value="{{ p.dias|default:'' }}" placeholder="5"></div>
+      <div class="campo" data-param="funil"><label>Funil</label><select name="funil_id"><option value="">Qualquer funil</option>{% for f in funis %}<option value="{{ f.funil_id }}"{% if p.funil_id == f.funil_id and not p.etapa_id %} selected{% endif %}>{{ f.funil }}</option>{% endfor %}</select></div>
+      <div class="campo" data-param="etapa"><label>Etapa</label><select name="etapa_id"><option value="">Qualquer etapa</option>{% for f in funis %}<optgroup label="{{ f.funil }}">{% for e in f.etapas %}<option value="{{ e.id }}"{% if p.etapa_id == e.id %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+      <div class="campo" data-param="valor_min"><label>Valor mínimo (R$)</label><input name="valor_min" inputmode="decimal" value="{{ p.valor_min|default:'' }}" placeholder="0"></div>
+      <label class="check-inline" data-param="so_nao_abertas"><input type="checkbox" name="so_nao_abertas" value="1"{% if p.so_nao_abertas %} checked{% endif %}> Só se o cliente ainda não abriu</label>
+    </div>
+    <p class="muted au-sem-cond" data-sem-condicoes hidden>Este gatilho não tem condições extras.</p>
+  </div></section>
+
+  <section class="card au-passo"><span class="au-num">4</span><div class="au-corpo">
+    <h2>Faça</h2>
+    {% for a in linhas %}<div class="au-acao" data-acao{% if not a.tipo and not forloop.first %} hidden{% endif %}>
+      <select name="a{{ forloop.counter0 }}_tipo" data-tipo aria-label="Ação {{ forloop.counter }}"><option value="">{% if forloop.first %}Escolha a ação...{% else %}— sem ação —{% endif %}</option>{% for k, x in acoes_cat.items %}<option value="{{ k }}"{% if a.tipo == k %} selected{% endif %} title="{{ x.descricao }}">{{ x.nome }}</option>{% endfor %}</select>
+      <div class="au-campos" data-campos="tarefa"><input name="a{{ forloop.counter0 }}_titulo" maxlength="200" value="{{ a.titulo|default:'' }}" placeholder="Título da tarefa (ex.: Follow-up da proposta {titulo})">
+        <select name="a{{ forloop.counter0 }}_tarefa" aria-label="Tipo de tarefa">{% for k, n in tipos_tarefa.items %}<option value="{{ k }}"{% if a.tarefa == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+        <label class="au-inline">para daqui a <input type="number" name="a{{ forloop.counter0 }}_em_dias" min="0" max="90" value="{{ a.em_dias|default:0 }}"> dia(s)</label></div>
+      <div class="au-campos" data-campos="mover"><select name="a{{ forloop.counter0 }}_etapa_id" aria-label="Etapa de destino"><option value="">Para a etapa...</option>{% for f in funis %}<optgroup label="{{ f.funil }}">{% for e in f.etapas %}<option value="{{ e.id }}"{% if a.etapa_id == e.id %} selected{% endif %}>{{ e.nome }}</option>{% endfor %}</optgroup>{% endfor %}</select></div>
+      <div class="au-campos" data-campos="etiqueta"><input name="a{{ forloop.counter0 }}_etiqueta" maxlength="40" value="{{ a.etiqueta|default:'' }}" placeholder="Nome da etiqueta (ex.: Quente)"></div>
+      <div class="au-campos" data-campos="nota"><textarea name="a{{ forloop.counter0 }}_texto" rows="2" maxlength="1000" placeholder="Texto da nota">{{ a.texto|default:'' }}</textarea></div>
+      <div class="au-campos" data-campos="cadencia"><select name="a{{ forloop.counter0 }}_cadencia_id" aria-label="Cadência"><option value="">Cadência...</option>{% for k, n in cadencias.items %}<option value="{{ k }}"{% if a.cadencia_id == k %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+    </div>{% endfor %}
+    <button type="button" class="btn claro pequeno" data-mais-acao>+ Outra ação</button>
+    <p class="muted au-vars">Nos textos você pode usar: {% for k, v in variaveis.items %}<code>{{ k }}</code> {{ v }}{% if not forloop.last %} · {% endif %}{% endfor %}.</p>
+    <div class="campo" style="max-width:360px;margin-top:10px"><label>Se o registro não tiver responsável, as tarefas vão para</label><select name="responsavel_padrao"><option value="">Quem criou a automação</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if regra.responsavel_padrao_id == u.id %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select></div>
+  </div></section>
+  <div class="au-salvar"><button class="btn destaque">Salvar automação</button><a class="btn claro" href="/admin/automacoes">Cancelar</a></div>
+</form>
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var f = document.querySelector("[data-auto-editor]");
+  if (!f) return;
+  var sel = f.querySelector("[data-gatilho]"), desc = f.querySelector("[data-desc-gatilho]");
+  function gatilho() {
+    var o = sel.options[sel.selectedIndex], ps = (o && o.dataset.params || "").split(",").filter(Boolean);
+    desc.textContent = o && o.dataset.desc || "";
+    f.querySelectorAll("[data-param]").forEach(function (el) { el.hidden = ps.indexOf(el.dataset.param) < 0; });
+    f.querySelector("[data-sem-condicoes]").hidden = ps.length > 0 || !sel.value;
+  }
+  function acao(linha) {
+    var t = linha.querySelector("[data-tipo]").value;
+    linha.querySelectorAll("[data-campos]").forEach(function (el) { el.hidden = el.dataset.campos !== t; });
+  }
+  sel.addEventListener("change", gatilho);
+  f.querySelectorAll("[data-acao]").forEach(function (l) {
+    l.querySelector("[data-tipo]").addEventListener("change", function () { acao(l); });
+    acao(l);
+  });
+  var mais = f.querySelector("[data-mais-acao]");
+  mais.addEventListener("click", function () {
+    var oculta = f.querySelector("[data-acao][hidden]");
+    if (oculta) { oculta.hidden = false; oculta.querySelector("[data-tipo]").focus(); }
+    if (!f.querySelector("[data-acao][hidden]")) mais.hidden = true;
+  });
+  if (!f.querySelector("[data-acao][hidden]")) mais.hidden = true;
+  gatilho();
+})();
+</script>
+{% endblock %}

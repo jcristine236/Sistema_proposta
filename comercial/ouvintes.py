@@ -253,3 +253,102 @@ def criar_negocio(empresa, contato, pessoa=None, responsavel=None, origem: str =
                         tipo="negocio", modulo="comercial", contato_id=contato.id, pessoa_id=n.pessoa_id,
                         registro_id=n.id, autor=usuario, link=f"/admin/comercial/negocios/{n.id}")
     return n.id
+
+
+# ---- Para o módulo Automações ------------------------------------------------------------
+
+def _dados_negocio(n) -> dict:
+    return {"negocio_id": n.id, "titulo": n.titulo, "contato_id": n.contato_id, "pessoa_id": n.pessoa_id,
+            "responsavel_id": n.responsavel_id, "funil_id": n.funil_id, "etapa_id": n.etapa_id,
+            "etapa": n.etapa.nome, "valor": float(n.valor_mensal + n.valor_unico), "status": n.status,
+            "link": f"/admin/comercial/negocios/{n.id}"}
+
+
+@fornecer("comercial.negocio", modulo="comercial")
+def negocio_dados(empresa, negocio_id):
+    n = Negocio.objects.select_related("etapa").filter(id=negocio_id, empresa=empresa, excluido_em__isnull=True).first()
+    return _dados_negocio(n) if n else {}
+
+
+@fornecer("comercial.etapas", modulo="comercial")
+def etapas(empresa):
+    """[{funil_id, funil, etapas: [{id, nome, tipo}]}] para montar regras."""
+    from comercial.models import Funil
+
+    return [{"funil_id": f.id, "funil": f.nome, "etapas": [{"id": e.id, "nome": e.nome, "tipo": e.tipo}
+                                                          for e in f.etapas.order_by("ordem")]}
+            for f in Funil.objects.filter(empresa=empresa).order_by("ordem", "nome")]
+
+
+@fornecer("comercial.mover_negocio", modulo="comercial")
+def mover_negocio(empresa, negocio_id, etapa_id, origem=""):
+    from comercial.models import Etapa
+    from comercial.servicos import MovimentoInvalido, mover
+
+    n = _negocio(empresa, negocio_id)
+    e = Etapa.objects.filter(id=etapa_id, funil__empresa=empresa).first() if n else None
+    if n is None or e is None or n.etapa_id == e.id:
+        return False
+    try:
+        return mover(n, e, motivo="Automação" if e.tipo == "perdido" else None, origem_evento=origem or None)
+    except MovimentoInvalido:
+        return False
+
+
+def _abertos(empresa, funil_id=None, etapa_id=None):
+    from comercial.models import Status
+
+    qs = Negocio.objects.select_related("etapa").filter(empresa=empresa, status=Status.ABERTO, excluido_em__isnull=True)
+    if funil_id:
+        qs = qs.filter(funil_id=funil_id)
+    if etapa_id:
+        qs = qs.filter(etapa_id=etapa_id)
+    return qs
+
+
+@fornecer("comercial.negocios_parados", modulo="comercial")
+def negocios_parados(empresa, dias, funil_id=None, etapa_id=None, limite=500):
+    """Abertos sem atividade há `dias` dias. A chave muda a cada nova parada (não repete o aviso)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    corte = timezone.now() - timedelta(days=dias)
+    saida = []
+    for n in _abertos(empresa, funil_id, etapa_id).filter(ultima_atividade_em__lt=corte)[:limite]:
+        saida.append({**_dados_negocio(n), "chave": f"{n.id}:{int(n.ultima_atividade_em.timestamp())}"})
+    return saida
+
+
+@fornecer("comercial.fechamento_proximo", modulo="comercial")
+def fechamento_proximo(empresa, dias, funil_id=None, etapa_id=None, limite=500):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    hoje = timezone.localdate()
+    saida = []
+    for n in _abertos(empresa, funil_id, etapa_id).filter(previsao_fechamento__gte=hoje,
+                                                          previsao_fechamento__lte=hoje + timedelta(days=dias))[:limite]:
+        saida.append({**_dados_negocio(n), "chave": f"{n.id}:{n.previsao_fechamento.isoformat()}",
+                      "prazo": n.previsao_fechamento.strftime("%d/%m/%Y")})
+    return saida
+
+
+@fornecer("comercial.contatos_clientes", modulo="comercial")
+def contatos_clientes(empresa, contato_ids=None, pessoa_ids=None):
+    """Ids (contato e pessoa) com algum negócio ganho."""
+    from django.db.models import Q
+
+    from comercial.models import Status
+
+    q = Q(pk__in=[])
+    if contato_ids:
+        q |= Q(contato_id__in=list(contato_ids))
+    if pessoa_ids:
+        q |= Q(pessoa_id__in=list(pessoa_ids))
+    ids = set()
+    for c, p in Negocio.objects.filter(q, empresa=empresa, status=Status.GANHO, excluido_em__isnull=True).values_list(
+            "contato_id", "pessoa_id"):
+        ids.update(x for x in (c, p) if x)
+    return ids

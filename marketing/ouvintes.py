@@ -38,6 +38,15 @@ def cadencias_ativas(empresa):
     return [{"id": c.id, "nome": c.nome} for c in Cadencia.objects.filter(empresa=empresa, ativa=True).order_by("nome")]
 
 
+@fornecer("marketing.cadencias_publico", modulo="marketing")
+def cadencias_publico(empresa):
+    from marketing.cadencias import PUBLICOS
+    from marketing.models import Cadencia
+
+    return [{"id": c.id, "nome": c.nome, "ativa": c.ativa, "publico": PUBLICOS.get(c.publico, c.publico),
+             "link": f"/admin/marketing/cadencias/{c.id}"} for c in Cadencia.objects.filter(empresa=empresa).order_by("nome")]
+
+
 @fornecer("marketing.inscrever", modulo="marketing")
 def inscrever_em_cadencia(empresa, cadencia_id, contato=None, pessoa=None, responsavel=None):
     """Inscreve na cadência. Devolve (ok, problema)."""

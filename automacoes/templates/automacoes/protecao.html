@@ -1,0 +1,17 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/automacoes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/automacoes/painel" class="muted">← Automações</a><h1 style="margin-top:6px">Proteção de clientes</h1><p>Quem já é cliente não recebe e-mail de prospecção. E as cadências de clientes (pós-venda, upsell) só aceitam quem já é cliente.</p></div></div>
+{% if aviso %}<div class="alerta ok">{{ aviso }}</div>{% endif %}
+<div class="au-duas">
+<form method="post" class="card">{% csrf_token %}
+  <h2>Regra</h2>
+  <label class="check-inline au-grande"><input type="checkbox" name="proteger" value="1"{% if a.proteger_clientes %} checked{% endif %}> Não deixar cliente entrar em cadência de prospecção</label>
+  <p class="muted" style="font-size:13px">Conta como cliente quem tem <b>negócio ganho</b>, <b>proposta aceita</b> ou a etiqueta <b>Cliente</b> (na empresa ou na pessoa).</p>
+  <div class="campo"><label>Outras etiquetas que marcam cliente (separe por vírgula)</label><input name="etiquetas" value="{{ a.etiquetas_cliente|join:', ' }}" placeholder="Ex.: Contrato ativo, Carteira"></div>
+  <button class="btn destaque">Salvar</button>
+</form>
+<section class="card"><h2>Cadências e público</h2><p class="muted" style="font-size:13px;margin-top:-4px">Cada cadência diz para quem é. Mude em Marketing → Cadências → Configurações.</p>
+  {% for c in cadencias %}<div class="au-top"><a href="{{ c.link }}">{{ c.nome }}</a><span class="au-tag{% if 'Clientes' in c.publico %} cliente{% endif %}">{{ c.publico }}</span></div>{% empty %}<p class="muted">Nenhuma cadência criada (ou o Marketing está desligado).</p>{% endfor %}
+</section></div>
+{% endblock %}

@@ -88,6 +88,30 @@ Modelo ──► Páginas ──► Seções
 
 ---
 
+### Automações (setor próprio no menu)
+
+Regras **quando (gatilho) → se (condições) → faça (ações)**, em `automacoes/`. Cada caso roda uma vez só
+(`Execucao.chave`) e tudo fica no **Histórico** com o que foi feito ou o motivo de não ter feito.
+
+- **Gatilhos de evento** (na hora): negócio entrou numa etapa, ganho, perdido; cliente abriu, aceitou ou recusou a
+  proposta; respondeu ou clicou num e-mail.
+- **Gatilhos de tempo** (varredura de hora em hora, `automacoes.varrer`): negócio parado há X dias, previsão de
+  fechamento chegando, proposta sem resposta há X dias, proposta perto de vencer.
+- **Condições**: funil, etapa, valor mínimo, "cliente ainda não abriu".
+- **Ações**: criar tarefa (Meu dia), mover negócio de etapa, etiqueta, nota na linha do tempo, inscrever em cadência.
+- Ação que dispara evento (mover de etapa) pode acionar outras regras até 3 níveis; a mesma regra nunca se repete na
+  cadeia.
+- **Proteção de clientes**: cada cadência tem um público (prospecção, clientes ou todos). Prospecção recusa quem já
+  é cliente (negócio ganho, proposta aceita ou etiqueta "Cliente" e outras configuradas); a de clientes só aceita
+  cliente. Ajuste em Automações → Proteção de clientes.
+- Os módulos expõem o que as automações usam por fornecedores (`comercial.negocios_parados`,
+  `propostas.sem_resposta`, `agenda.criar_tarefa`...), sem importar models uns dos outros.
+
+### Grupos e equipes (Configurações → Acesso)
+
+Nome, cor, líder e membros. O grupo define quem é "da equipe" na visibilidade e pode somar permissões a todos os
+membros, valendo só na empresa do grupo. Ninguém concede ao grupo o que não tem.
+
 ## 3. Editor de proposta
 
 ### 3.1 Estrutura da tela

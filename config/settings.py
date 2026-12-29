@@ -124,6 +124,7 @@ INSTALLED_APPS = [
     "leads",
     "conversas",
     "assistente",
+    "automacoes",
     "propostas",
     "painel",
     "publico",

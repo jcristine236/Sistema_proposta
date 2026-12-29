@@ -11,5 +11,6 @@ urlpatterns = [
     path("", include("leads.urls")),
     path("", include("conversas.urls")),
     path("", include("assistente.urls")),
+    path("", include("automacoes.urls")),
     path("", include("propostas.urls")),
 ]

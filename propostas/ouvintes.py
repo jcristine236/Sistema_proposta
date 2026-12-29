@@ -113,3 +113,51 @@ def _ligar_sinais():
 
 
 _ligar_sinais()
+
+
+# ---- Para o módulo Automações ------------------------------------------------------------
+
+def _dados_proposta(p) -> dict:
+    return {"proposta_id": p.id, "titulo": f"{p.codigo} · {p.cliente_nome}", "contato_id": p.contato_id,
+            "negocio_id": p.negocio_id, "responsavel_id": p.autor_id, "link": f"/admin/propostas/{p.id}",
+            "valor": float((p.valor_mensal or 0) + (p.valor_unico or 0))}
+
+
+@fornecer("propostas.sem_resposta", modulo="propostas")
+def sem_resposta(empresa, dias, so_nao_abertas=False, limite=500):
+    """Enviadas (ou abertas) há `dias` dias, ainda sem aceite ou recusa."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from propostas.models import Proposta, StatusProposta
+
+    status = [StatusProposta.PUBLICADA] if so_nao_abertas else [StatusProposta.PUBLICADA, StatusProposta.ABERTA]
+    qs = Proposta.objects.filter(empresa=empresa, status__in=status,
+                                 publicada_em__lt=timezone.now() - timedelta(days=dias))
+    return [{**_dados_proposta(p), "chave": p.id} for p in qs.order_by("publicada_em")[:limite]]
+
+
+@fornecer("propostas.vencendo", modulo="propostas")
+def vencendo(empresa, dias, limite=500):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from propostas.models import Proposta, StatusProposta
+
+    agora = timezone.now()
+    qs = Proposta.objects.filter(empresa=empresa, status__in=[StatusProposta.PUBLICADA, StatusProposta.ABERTA],
+                                 valida_ate__gte=agora, valida_ate__lte=agora + timedelta(days=dias))
+    return [{**_dados_proposta(p), "chave": f"{p.id}:{p.valida_ate.date().isoformat()}",
+             "prazo": timezone.localtime(p.valida_ate).strftime("%d/%m/%Y")} for p in qs[:limite]]
+
+
+@fornecer("propostas.contatos_clientes", modulo="propostas")
+def contatos_clientes(empresa, contato_ids=None, pessoa_ids=None):
+    from propostas.models import Proposta, StatusProposta
+
+    if not contato_ids:
+        return set()
+    return set(Proposta.objects.filter(empresa=empresa, status=StatusProposta.ACEITA, contato_id__in=list(contato_ids))
+               .values_list("contato_id", flat=True))

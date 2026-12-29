@@ -1,0 +1,10 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/automacoes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/automacoes" class="muted">← Regras</a><h1 style="margin-top:6px">Histórico das automações</h1><p>O que cada regra fez, e o que não conseguiu fazer (com o motivo).</p></div></div>
+<form method="get" class="card filtros-au"><select name="regra" aria-label="Regra"><option value="">Todas as regras</option>{% for r in regras %}<option value="{{ r.id }}"{% if r.id == rid %} selected{% endif %}>{{ r.nome }}</option>{% endfor %}</select>
+  <label class="check-inline"><input type="checkbox" name="so" value="avisos"{% if so == "avisos" %} checked{% endif %}> Só com aviso</label><button class="btn claro pequeno">Filtrar</button></form>
+<div class="card"><div class="tabela-wrap"><table class="tabela"><thead><tr><th>Quando</th><th>Regra</th><th>Registro</th><th>Resultado</th></tr></thead><tbody>
+{% for e in itens %}<tr><td style="white-space:nowrap">{{ e.criado_em|date:"d/m/Y H:i" }}</td><td>{{ e.regra.nome }}</td><td>{% if e.link %}<a href="{{ e.link }}">{{ e.titulo|default:"abrir" }}</a>{% else %}{{ e.titulo }}{% endif %}</td><td>{% if not e.ok %}<span class="au-tag aviso">aviso</span> {% endif %}{{ e.resumo }}</td></tr>
+{% empty %}<tr><td colspan="4" class="muted">Nada por aqui ainda.</td></tr>{% endfor %}</tbody></table></div></div>
+{% endblock %}

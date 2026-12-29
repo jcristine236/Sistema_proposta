@@ -73,7 +73,7 @@ def detalhe(request, cid):
                                         excluido_em__isnull=True)[:15]:
             achados.append({"tipo": "empresa", "id": o.id, "nome": o.organizacao, "email": o.email or "", "extra": "Empresa"})
     return render(request, "marketing/cadencia.html", {
-        "c": c, "passos": passos, "inscricoes": lista, "estado": estado, "q": q, "achados": achados,
+        "c": c, "publicos": cd.PUBLICOS, "passos": passos, "inscricoes": lista, "estado": estado, "q": q, "achados": achados,
         "estados": [(k, r, contagem.get(k, 0)) for k, r in EstadoInscricao.choices],
         "modelos": ModeloEmail.objects.filter(empresa=empresa, ativo=True), "tipos_passo": TipoPasso.choices,
         "tipos_tarefa": TipoTarefa.choices, "saidas": [(k, r, (c.sair_quando or {}).get(k, False)) for k, r in cd.SAIDAS.items()],
@@ -100,6 +100,7 @@ def salvar(request, cid):
         c.hora_fim = c.hora_inicio + 1
     c.sair_quando = {k: bool(f.get(f"sair_{k}")) for k in cd.SAIDAS}
     c.estilo = "marketing" if f.get("estilo") == "marketing" else "pessoal"
+    c.publico = f.get("publico") if f.get("publico") in cd.PUBLICOS else "prospeccao"
     c.rastrear_aberturas, c.rastrear_cliques = bool(f.get("rastrear_aberturas")), bool(f.get("rastrear_cliques"))
     c.texto_saida = txt(f, "texto_saida", 200)
     c.save()

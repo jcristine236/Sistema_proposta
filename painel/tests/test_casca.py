@@ -37,7 +37,7 @@ class CascaTest(Base):
         self.login()
         html = self.client.get("/admin").content.decode()
         self.assertIn("Empresas", rotulos_menu(html))
-        self.assertEqual(departamentos(html), ["Favoritos", "Leads", "Comercial", "Conversas", "Propostas", "Marketing",
+        self.assertEqual(departamentos(html), ["Favoritos", "Leads", "Comercial", "Conversas", "Propostas", "Marketing", "Automações",
                                                 "Configurações"])
         self.assertEqual(re.findall(r'<summary>([^<]+)<span', html)[:3], ["Cadastro", "Ações", "Relatórios"])
 

@@ -185,6 +185,8 @@ class Cadencia(models.Model):
     # "pessoal": parece escrito à mão (sem cabeçalho, logo, pixel nem links rastreados), com assinatura do
     # vendedor. "marketing": o layout com a marca das campanhas.
     estilo = models.CharField(max_length=10, default="pessoal")
+    # Para quem é: prospeccao (cliente fica de fora), clientes (só quem já é cliente) ou todos
+    publico = models.CharField(max_length=12, default="prospeccao")
     rastrear_aberturas = models.BooleanField(default=False)
     rastrear_cliques = models.BooleanField(default=False)
     texto_saida = models.CharField(max_length=200, blank=True,
