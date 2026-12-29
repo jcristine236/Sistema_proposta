@@ -28,8 +28,10 @@ MODULO = Modulo(
         ItemMenu("/admin/comercial/lista", "Negócios", ICONE_LISTA, "negocios", departamento="comercial", ordem=12),
         ItemMenu("/admin/comercial/painel", "Painel do comercial", ICONE_PAINEL, "negocios", departamento="comercial",
                  secao="relatorios", ordem=13),
-        ItemMenu("/admin/comercial/relatorios", "Relatórios do comercial", ICONE_RELATORIO, "negocios",
+        ItemMenu("/admin/comercial/relatorios", "Gráficos do funil", ICONE_RELATORIO, "negocios",
                  departamento="comercial", secao="relatorios", ordem=15),
+        ItemMenu("/admin/relatorios/comercial", "Relatórios", ICONE_RELATORIO, "negocios", departamento="comercial",
+                 secao="relatorios", ordem=14, ativo_prefixo="/admin/relatorios/comercial"),
     ],
     perfis={
         "administrador": {"negocios": "*", "funis": "*"},

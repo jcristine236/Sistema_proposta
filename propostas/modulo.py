@@ -9,6 +9,8 @@ ICONE_MODELOS = ('<rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x
                  '<rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect>')
 ICONE_CATALOGO = '<path d="M3 7l9-4 9 4-9 4z"></path><path d="M3 7v10l9 4 9-4V7M12 11v10"></path>'
 
+ICONE_RELATORIO = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>'
+
 MODULO = Modulo(
     chave="propostas",
     nome="Propostas",
@@ -23,6 +25,8 @@ MODULO = Modulo(
     menu=[
         ItemMenu("/admin/propostas/painel", "Painel de propostas", ICONE_PAINEL, "painel", departamento="propostas",
                  secao="relatorios", ordem=30),
+        ItemMenu("/admin/relatorios/propostas", "Relatórios", ICONE_RELATORIO, "propostas", departamento="propostas",
+                 secao="relatorios", ordem=31, ativo_prefixo="/admin/relatorios/propostas"),
         ItemMenu("/admin/propostas", "Consultar propostas", ICONE_PROPOSTAS, "propostas", departamento="propostas",
                  ordem=21, favorito_padrao=True),
         ItemMenu("/admin/propostas/nova", "Criar proposta", ICONE_NOVA, "propostas", acao="criar", departamento="propostas",

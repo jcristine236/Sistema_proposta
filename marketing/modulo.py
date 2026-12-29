@@ -14,6 +14,8 @@ ICONE_REDES = '<rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M
 ICONE_NOVO_POST = '<rect x="3" y="3" width="18" height="18" rx="4"></rect><path d="M12 8v8M8 12h8"></path>'
 ICONE_SUPRESSAO = '<circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path>'
 
+ICONE_RELATORIO = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>'
+
 MODULO = Modulo(
     chave="marketing",
     nome="Marketing",
@@ -42,6 +44,8 @@ MODULO = Modulo(
                  ordem=14),
         ItemMenu("/admin/marketing/painel", "Painel de marketing", ICONE_PAINEL, "emails", departamento="marketing",
                  secao="relatorios", ordem=20),
+        ItemMenu("/admin/relatorios/marketing", "Relatórios", ICONE_RELATORIO, "emails", departamento="marketing",
+                 secao="relatorios", ordem=22, ativo_prefixo="/admin/relatorios/marketing"),
         ItemMenu("/admin/marketing/assinatura", "Minha assinatura de e-mail", ICONE_ASSINATURA, "cadencias",
                  departamento="marketing", secao="cadastro", ordem=3),
         ItemMenu("/admin/marketing/saude", "Saúde do envio", ICONE_SAUDE, "envio_email", departamento="marketing",

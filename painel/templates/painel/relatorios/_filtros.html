@@ -1,0 +1,8 @@
+<form class="filtros-rel" method="get" data-filtros-rel>
+  <label><small>Período</small><select name="periodo" data-periodo>{% for k, n in periodos.items %}<option value="{{ k }}"{% if k == periodo %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <label data-datas{% if periodo != "datas" %} hidden{% endif %}><small>De</small><input type="date" name="de" value="{{ de }}"></label>
+  <label data-datas{% if periodo != "datas" %} hidden{% endif %}><small>Até</small><input type="date" name="ate" value="{{ ate }}"></label>
+  {% if usuarios %}<label><small>Responsável</small><select name="responsavel"><option value="">Todos</option>{% for u in usuarios %}<option value="{{ u.id }}"{% if u.id == responsavel %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select></label>{% endif %}
+  {% for x in extras %}<label><small>{{ x.f.rotulo }}</small><select name="{{ x.f.chave }}"><option value="">Todos</option>{% for v, n in x.opcoes %}<option value="{{ v }}"{% if v|stringformat:"s" == x.valor %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>{% endfor %}
+  <button class="btn claro pequeno">Aplicar</button>
+</form>

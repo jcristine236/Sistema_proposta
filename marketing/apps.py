@@ -10,4 +10,4 @@ class MarketingConfig(AppConfig):
         from nucleo.modulos import registrar_de
 
         registrar_de(self.name)
-        from marketing import avisos, envio, indicadores, ouvintes, tarefas  # noqa: F401  (registra tarefas e ouvintes)
+        from marketing import avisos, envio, indicadores, ouvintes, relatorios, tarefas  # noqa: F401  (tarefas, ouvintes, relatórios)

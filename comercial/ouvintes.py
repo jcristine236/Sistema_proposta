@@ -56,6 +56,25 @@ def negocio_do_contato(empresa, contato_id):
     return ids[0] if len(ids) == 1 else None
 
 
+@fornecer("comercial.negocios_dos_contatos", modulo="comercial")
+def negocios_dos_contatos(empresa, ids):
+    """Para relatórios de outros setores: {contato_id: {"negocios", "ganhos", "valor_ganho"}}."""
+    from decimal import Decimal
+
+    from comercial.models import Negocio, Status
+
+    saida = {}
+    for cid, status, mensal, unico in (Negocio.objects.filter(empresa=empresa, contato_id__in=list(ids),
+                                                              excluido_em__isnull=True)
+                                       .values_list("contato_id", "status", "valor_mensal", "valor_unico")):
+        x = saida.setdefault(cid, {"negocios": 0, "ganhos": 0, "valor_ganho": Decimal("0")})
+        x["negocios"] += 1
+        if status == Status.GANHO:
+            x["ganhos"] += 1
+            x["valor_ganho"] += mensal + unico
+    return saida
+
+
 @fornecer("comercial.para_funil", modulo="comercial")
 def para_funil(empresa, contato_id, funil: str, origem: str = "") -> bool:
     """Leva o negócio aberto do contato para a primeira etapa do funil com esse nome (ex.: Follow-up).

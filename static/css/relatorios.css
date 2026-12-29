@@ -1,0 +1,29 @@
+/* Relatórios por setor */
+.filtros-rel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 0 0 16px; padding: 12px 14px; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; }
+.filtros-rel label { display: grid; gap: 4px; }
+.filtros-rel small { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #64748b; }
+.filtros-rel select, .filtros-rel input { height: 36px; min-width: 150px; }
+.rel-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.rel-cartao { display: flex; flex-direction: column; gap: 8px; color: inherit; text-decoration: none; transition: box-shadow .15s, transform .15s; }
+.rel-cartao:hover { box-shadow: 0 6px 20px rgba(15, 23, 42, .08); transform: translateY(-1px); }
+.rel-cartao h2 { margin: 0; font-size: 16px; }
+.rel-cartao p { margin: 0; font-size: 13px; }
+.rel-cartao dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 6px 0 0; }
+.rel-cartao dt { font-size: 11.5px; color: #64748b; }
+.rel-cartao dd { margin: 0; font-weight: 700; font-size: 17px; }
+.rel-cartao .abrir { margin-top: auto; font-size: 13px; font-weight: 600; color: var(--primary); }
+.rel-cartao .erro-rel { color: #b91c1c; }
+.rel-resumo { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.rel-resumo .card { padding: 12px 14px; }
+.rel-resumo small { display: block; font-size: 12px; color: #64748b; }
+.rel-resumo b { font-size: 20px; }
+.rel-tabela td.num, .rel-tabela th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rel-tabela tfoot td { border-top: 2px solid #cbd5e1; background: #f8fafc; }
+.acoes-rel { display: flex; gap: 8px; align-items: center; }
+.voltar-rel { font-size: 13px; color: #64748b; text-decoration: none; }
+.rel-outros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 18px; }
+.rel-outros small { font-weight: 700; color: #64748b; margin-right: 4px; }
+.rel-outros a { padding: 5px 10px; border-radius: 999px; background: #f1f5f9; color: inherit; text-decoration: none; font-size: 13px; }
+.rel-cartoes > .card, .rel-resumo > .card { margin: 0; }
+.rel-tabela td { white-space: nowrap; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+.filtros-rel label[hidden] { display: none; }

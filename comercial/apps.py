@@ -9,4 +9,4 @@ class ComercialConfig(AppConfig):
         from nucleo.modulos import registrar_de
 
         registrar_de(self.name)
-        from comercial import indicadores, ouvintes  # noqa: F401  (registra ouvintes e indicadores)
+        from comercial import indicadores, ouvintes, relatorios  # noqa: F401 — registram ouvintes, painéis e relatórios

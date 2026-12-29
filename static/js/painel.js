@@ -216,4 +216,11 @@
     if (preco) preco.placeholder = op ? "Preço (" + op.dataset.preco.replace(".", ",") + ")" : "Preço";
     if (preco && !op) preco.required = !!valor;
   });
+
+  // Relatórios: "Escolher datas" mostra os campos De/Até
+  document.addEventListener("change", function (e) {
+    var sel = e.target.closest && e.target.closest("[data-periodo]");
+    if (!sel) return;
+    sel.form.querySelectorAll("[data-datas]").forEach(function (x) { x.hidden = sel.value !== "datas"; });
+  });
 })();

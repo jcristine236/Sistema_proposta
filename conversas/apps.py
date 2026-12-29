@@ -9,4 +9,4 @@ class ConversasConfig(AppConfig):
         from nucleo.modulos import registrar_de
 
         registrar_de(self.name)
-        from conversas import indicadores, ouvintes, tarefas  # noqa: F401 — registram painel, ouvintes e tarefas
+        from conversas import indicadores, ouvintes, relatorios, tarefas  # noqa: F401 — painel, ouvintes, relatórios

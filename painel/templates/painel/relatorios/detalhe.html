@@ -1,0 +1,16 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/relatorios.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/relatorios/{{ depto }}{% if qs %}?{{ qs }}{% endif %}" class="voltar-rel">← Relatórios · {{ titulo_setor }}</a><h1>{{ r.titulo }}</h1><p>{{ r.descricao }}</p></div>
+  <div class="acoes-rel"><a class="btn destaque pequeno" href="?{% if qs %}{{ qs }}&amp;{% endif %}formato=xlsx">Exportar Excel</a><a class="btn claro pequeno" href="?{% if qs %}{{ qs }}&amp;{% endif %}formato=csv">CSV</a></div></div>
+{% include "painel/relatorios/_filtros.html" %}
+{% if res.resumo %}<div class="rel-resumo">{% for rot, val in res.resumo %}<div class="card"><small>{{ rot }}</small><b>{{ val }}</b></div>{% endfor %}</div>{% endif %}
+{% if res.nota %}<p class="muted" style="margin:0 0 10px">{{ res.nota }}</p>{% endif %}
+<div class="tabela-wrap rel-tabela"><table class="tabela">
+  <thead><tr>{% for c in res.colunas %}<th{% if c.tipo != "texto" and c.tipo != "link" and c.tipo != "data" and c.tipo != "datahora" %} class="num"{% endif %}>{{ c.titulo }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for li in linhas %}<tr>{% for cel in li %}<td{% if cel.num %} class="num"{% else %} title="{{ cel.v }}"{% endif %}>{% if cel.link %}<a href="{{ cel.link }}">{{ cel.v }}</a>{% else %}{{ cel.v }}{% endif %}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="{{ res.colunas|length }}" class="vazio">Nada no período escolhido.</td></tr>{% endfor %}</tbody>
+  {% if rodape %}<tfoot><tr>{% for cel in rodape %}<td{% if cel.num %} class="num"{% endif %}>{% if forloop.first and not cel.v %}<b>Total</b>{% else %}<b>{{ cel.v }}</b>{% endif %}</td>{% endfor %}</tr></tfoot>{% endif %}
+</table></div>
+{% if cortado %}<p class="muted">Mostrando as primeiras 500 de {{ total_linhas }} linhas. A exportação traz todas.</p>{% endif %}
+{% if outros %}<div class="rel-outros"><small>Outros relatórios de {{ titulo_setor }}</small>{% for o in outros %}<a href="/admin/relatorios/{{ depto }}/{{ o.chave }}{% if qs %}?{{ qs }}{% endif %}">{{ o.titulo }}</a>{% endfor %}</div>{% endif %}
+{% endblock %}

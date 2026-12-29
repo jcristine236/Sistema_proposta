@@ -1,0 +1,15 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/relatorios.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Relatórios · {{ titulo }}</h1><p>O resumo de cada relatório no período. Abra um para ver a tabela completa, filtrar e exportar para Excel.</p></div></div>
+{% include "painel/relatorios/_filtros.html" %}
+<div class="rel-cartoes">{% for c in cartoes %}
+  <a class="card rel-cartao" href="/admin/relatorios/{{ depto }}/{{ c.r.chave }}{% if qs %}?{{ qs }}{% endif %}">
+    <h2>{{ c.r.titulo }}</h2>
+    <p class="muted">{{ c.r.descricao }}</p>
+    {% if c.erro %}<p class="erro-rel">Não foi possível calcular agora.</p>
+    {% else %}<dl>{% for rot, val in c.resumo %}<div><dt>{{ rot }}</dt><dd>{{ val }}</dd></div>{% endfor %}</dl>
+    <span class="abrir">Ver completo · {{ c.linhas }} linha{{ c.linhas|pluralize }} →</span>{% endif %}
+  </a>{% endfor %}
+</div>
+{% endblock %}

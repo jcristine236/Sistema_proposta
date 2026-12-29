@@ -13,6 +13,8 @@ ICONE_PLANILHA = '<rect x="4" y="3" width="16" height="18" rx="2"></rect><path d
 ICONE_FORM = '<rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path>'
 ICONE_PAINEL = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>'
 
+ICONE_RELATORIO = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>'
+
 MODULO = Modulo(
     chave="leads",
     nome="Leads",
@@ -33,6 +35,8 @@ MODULO = Modulo(
                  ordem=15),
         ItemMenu("/admin/leads/painel", "Painel de leads", ICONE_PAINEL, "leads", departamento="leads",
                  secao="relatorios", ordem=20),
+        ItemMenu("/admin/relatorios/leads", "Relatórios", ICONE_RELATORIO, "leads", departamento="leads",
+                 secao="relatorios", ordem=21, ativo_prefixo="/admin/relatorios/leads"),
         ItemMenu("/admin/sistema/cnpj", "Base de CNPJ", ICONE_BASE, "super", departamento="config", secao="Sistema",
                  ordem=98),
     ],
