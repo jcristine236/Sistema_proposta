@@ -112,6 +112,27 @@ Regras **quando (gatilho) → se (condições) → faça (ações)**, em `automa
 Nome, cor, líder e membros. O grupo define quem é "da equipe" na visibilidade e pode somar permissões a todos os
 membros, valendo só na empresa do grupo. Ninguém concede ao grupo o que não tem.
 
+### Minha agenda e e-mail (Configurações → Pessoal)
+
+Cada usuário liga o próprio calendário e a própria caixa, com o passo a passo de cada provedor na tela.
+
+- **Calendário (Google, Outlook/Microsoft 365, Apple, outro):** o CRM publica um link iCal secreto
+  (`/cal/<token>.ics`) com os compromissos e tarefas do usuário, que ele assina no calendário dele. Na volta, ele
+  cola o endereço iCal do calendário dele (guardado no cofre). A cada 30 minutos o CRM lê os próximos 60 dias,
+  recorrências incluídas, e os horários ocupados aparecem no Meu dia. Com a integração Microsoft 365 da empresa
+  ligada, o compromisso pode ir direto para o Outlook (criar e cancelar). Gerar link novo invalida o antigo.
+- **Caixa de e-mail (Gmail, iCloud, Yahoo, Zoho, Hostgator, Locaweb, UOL, KingHost, Hostinger, Titan, outro
+  IMAP/SMTP):** os servidores já vêm preenchidos. A conexão é testada antes de salvar e a senha fica no cofre.
+  Com a caixa ligada, as cadências e as respostas de Conversas desse usuário saem dela, e as respostas dos
+  clientes são lidas a cada 5 minutos. Microsoft 365/Outlook.com não aceitam senha: usam a integração da empresa.
+
+### Painel de staff (só criadores)
+
+Em `/admin/staff` ficam os planos (limite de empresas, de usuários e módulos) e os clientes da plataforma
+(plano, exceções, situação teste/ativo/suspenso e empresas vinculadas). O sistema barra o que passa do plano, e
+um cliente suspenso ou com teste vencido perde o acesso. O cliente vê o uso em Configurações → Plano e uso e pede
+ampliação por ali. Acesso: superadministradores, ou só os e-mails de `STAFF_EMAILS` no `.env`.
+
 ## 3. Editor de proposta
 
 ### 3.1 Estrutura da tela

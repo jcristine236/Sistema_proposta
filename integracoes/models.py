@@ -41,3 +41,35 @@ class Webhook(models.Model):
 
     class Meta:
         ordering = ["-recebido_em"]
+
+
+class ContaEmail(models.Model):
+    """Caixa de e-mail do próprio usuário (Gmail, iCloud, Hostgator, UOL...), por IMAP/SMTP. A senha fica no cofre.
+
+    Quando existe, as cadências e as respostas de Conversas desse usuário saem por ela, e as respostas que chegam
+    nela são lidas pelo CRM.
+    """
+
+    id = models.CharField(primary_key=True, max_length=32, default=novo_id, editable=False)
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="+")
+    provedor = models.CharField(max_length=20, default="outro")  # chave de integracoes.contas.PROVEDORES
+    email = models.CharField(max_length=160)
+    login = models.CharField(max_length=160)
+    smtp_host = models.CharField(max_length=120)
+    smtp_porta = models.PositiveIntegerField(default=587)
+    imap_host = models.CharField(max_length=120, blank=True, default="")
+    imap_porta = models.PositiveIntegerField(default=993)
+    ativa = models.BooleanField(default=True)
+    ler_respostas = models.BooleanField(default=True)
+    testada_em = models.DateTimeField(null=True, blank=True)
+    erro = models.CharField(max_length=300, blank=True, default="")
+    ultima_leitura_em = models.DateTimeField(null=True, blank=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["empresa", "usuario"], name="conta_email_unica")]
+
+    @property
+    def chave_cofre(self) -> str:
+        return f"conta-email:{self.id}"

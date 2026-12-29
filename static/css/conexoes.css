@@ -1,0 +1,27 @@
+/* Minha agenda e e-mail */
+.cx-duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-items:start}
+.cx-duas .card{margin:0}
+.cx-duas h3{font-size:14px;margin:18px 0 6px}
+.cx-prov{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.cx-chip input{position:absolute;opacity:0;pointer-events:none}
+.cx-chip span{display:inline-block;padding:7px 12px;border:1px solid var(--borda,#d9dde3);border-radius:999px;font-size:13px;cursor:pointer;background:#fff}
+.cx-chip input:checked+span{border-color:var(--destaque,#2563eb);background:var(--destaque-suave,#eef3ff);font-weight:600}
+.cx-chip input:focus-visible+span{outline:2px solid var(--destaque,#2563eb);outline-offset:2px}
+.cx-link{display:flex;gap:8px}
+.cx-link input{flex:1;min-width:0;font-family:ui-monospace,monospace;font-size:12px;padding:9px 10px;border:1px solid var(--borda,#d9dde3);border-radius:8px;background:#f8f9fb}
+.cx-passos{margin:8px 0 4px;padding-left:20px;font-size:13px;line-height:1.55}
+.cx-estado{font-size:12.5px;color:var(--muted,#667085);margin:6px 0}
+.cx-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:10px 0}
+.cx-botoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.cx-botoes form{margin:0}
+.cx-grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cx-grade-porta{grid-template-columns:2fr 80px}
+.cx-avancado{margin:8px 0;font-size:13px}
+.cx-avancado summary{cursor:pointer;color:var(--destaque,#2563eb);margin-bottom:8px}
+.cx-dica{font-size:12.5px;color:var(--muted,#667085);margin:-4px 0 8px}
+.cx-conta{padding:10px 12px;border:1px solid var(--borda,#d9dde3);border-radius:8px;margin-bottom:10px}
+.cx-ocupados{list-style:none;padding:0;margin:0;font-size:13px}
+.cx-ocupados li{padding:6px 0;border-bottom:1px solid var(--borda,#eef0f3)}
+.cx-ocupados .mono{color:var(--muted,#667085);margin-right:6px}
+.btn.perigo{color:#b42318}
+@media (max-width:520px){.cx-grade{grid-template-columns:1fr}}

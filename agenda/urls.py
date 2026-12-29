@@ -15,3 +15,10 @@ urlpatterns = [
 from agenda.meu_dia import meu_dia  # noqa: E402
 
 urlpatterns.append(path("admin/meu-dia", meu_dia))
+
+from agenda import conexoes  # noqa: E402
+
+urlpatterns += [
+    path("admin/minha-agenda", conexoes.pagina),
+    path("cal/<str:token>.ics", conexoes.feed),
+]

@@ -250,13 +250,18 @@ def enviar(envio: Envio, conexao_aberta=None) -> bool:
         envio.graph_id, envio.message_id, envio.conversa_id = r["id"], r["internetMessageId"], r["conversationId"]
         envio.caixa = caixa
     else:
-        if envio.inscricao_id:
+        from integracoes import contas
+
+        propria = contas.conta_do(empresa, rem) if envio.inscricao_id and config.provedor != "teste" else None
+        if propria:  # a caixa do próprio vendedor (Gmail, Hostgator, UOL...)
+            caixa, nome = normalizar(propria.email), rem.nome
+        elif envio.inscricao_id:
             caixa = caixa_da_cadencia(rem, config)
             nome = rem.nome if rem and caixa == normalizar(rem.email) else config.nome_remetente
         else:
             caixa, nome = normalizar(config.email_remetente), config.nome_remetente
-        responder = (normalizar(rem.email) if rem and envio.inscricao_id else
-                     (config.responder_para or config.email_remetente))
+        responder = caixa if propria else (normalizar(rem.email) if rem and envio.inscricao_id else
+                                           (config.responder_para or config.email_remetente))
         msgid = make_msgid(domain=dominio(caixa) or None)
         cab = {"Message-ID": msgid}
         if not eh_pessoal:
@@ -271,7 +276,7 @@ def enviar(envio: Envio, conexao_aberta=None) -> bool:
         msg = EmailMultiAlternatives(
             subject=assunto, body=m.texto, from_email=f"{nome} <{caixa}>", to=[envio.email],
             reply_to=[responder] if responder != caixa else None,
-            connection=conexao_aberta or conexao(empresa, config), headers=cab)
+            connection=contas.conexao(propria) if propria else (conexao_aberta or conexao(empresa, config)), headers=cab)
         msg.attach_alternative(m.html, "text/html")
         msg.send()
         envio.message_id = msgid

@@ -81,8 +81,13 @@ def caixa_do_usuario(empresa, usuario, config) -> tuple[str, str]:
     """(caixa, via) de onde sai o e-mail do vendedor: a dele no Microsoft 365, ou o SMTP da empresa."""
     from integracoes import microsoft
 
+    from integracoes import contas
+
     if config.provedor != "teste" and config.canal_cadencias == "microsoft365" and microsoft.configurado(empresa):
         return normalizar(usuario.email), "microsoft365"
+    propria = contas.conta_do(empresa, usuario) if config.provedor != "teste" else None
+    if propria:
+        return normalizar(propria.email), "conta"
     return caixa_da_cadencia(usuario, config), "smtp"
 
 
@@ -298,7 +303,7 @@ def enviar(empresa, usuario, *, para: str, texto: str, assunto: str = "", nome: 
             graph_id, msgid, chave = r.get("id", ""), r.get("internetMessageId", ""), r.get("conversationId", "")
         else:
             graph_id, msgid, chave = "", _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior,
-                                               anexos or []), ""
+                                               anexos or [], propria=via == "conta"), ""
     except microsoft.ErroMicrosoft as e:
         _falhou(envio, microsoft.explicar(e))
     except (smtplib.SMTPException, OSError, ValueError) as e:
@@ -335,8 +340,10 @@ def _falhou(envio, motivo: str):
     raise ErroEnvio(motivo)
 
 
-def _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior, anexos) -> str:
+def _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior, anexos, propria=False) -> str:
     from email.utils import make_msgid
+
+    from integracoes import contas
 
     msgid = make_msgid(domain=dominio(caixa) or None)
     cab = {"Message-ID": msgid}
@@ -347,7 +354,8 @@ def _smtp(empresa, config, caixa, usuario, assunto, m, para, nome, anterior, ane
         cab["References"] = raiz if raiz == anterior.message_id else f"{raiz} {anterior.message_id}"
     nome_rem = usuario.nome if caixa == normalizar(usuario.email) else config.nome_remetente
     msg = EmailMultiAlternatives(subject=assunto, body=m.texto, from_email=f"{nome_rem} <{caixa}>",
-                                 to=[f"{nome} <{para}>" if nome else para], connection=conexao(empresa, config),
+                                 to=[f"{nome} <{para}>" if nome else para],
+                                 connection=contas.conexao(contas.conta_do(empresa, usuario)) if propria else conexao(empresa, config),
                                  headers=cab)
     msg.attach_alternative(m.html, "text/html")
     for a in anexos:
@@ -371,6 +379,10 @@ def caixa_aceita(empresa, caixa: str) -> bool:
     """Só entra em Conversas o que chega a uma caixa sincronizada pelo dono ou à caixa da empresa (IMAP).
     Respostas a envios nossos entram sempre."""
     if CaixaEnvio.objects.filter(empresa=empresa, email=caixa, sincronizar=True).exists():
+        return True
+    from integracoes.models import ContaEmail
+
+    if caixa and ContaEmail.objects.filter(empresa=empresa, email=caixa, ativa=True, ler_respostas=True).exists():
         return True
     imap = cofre.ler(empresa, "email.imap") or {}
     return bool(caixa) and caixa == normalizar(imap.get("usuario"))

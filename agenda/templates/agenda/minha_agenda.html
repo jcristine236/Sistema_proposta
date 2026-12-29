@@ -1,0 +1,99 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/conexoes.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Minha agenda e e-mail</h1><p>Ligue o seu calendário e a sua caixa de e-mail ao CRM. Vale só para você.</p></div></div>
+{% if aviso %}<div class="alerta {% if aviso.erro %}erro{% else %}ok{% endif %}">{{ aviso.texto }}</div>{% endif %}
+<div class="cx-duas">
+<section class="card">
+  <h2>Calendário</h2>
+  <form method="post" id="cx-cal">{% csrf_token %}<input type="hidden" name="acao" value="calendario">
+    <div class="cx-prov" role="radiogroup" aria-label="Seu calendário">
+      {% for k, p in provedores_cal.items %}<label class="cx-chip"><input type="radio" name="provedor" value="{{ k }}"{% if k == provedor_cal %} checked{% endif %}><span>{{ p.nome }}</span></label>{% endfor %}
+    </div>
+    <h3>1. Levar o CRM para o seu calendário</h3>
+    <p class="muted">Seus compromissos e tarefas do CRM aparecem no seu calendário. Use este endereço secreto:</p>
+    <div class="cx-link"><input type="text" readonly value="{{ feed }}" id="cx-feed" aria-label="Endereço do calendário do CRM"><button type="button" class="btn claro" id="cx-copiar">Copiar</button></div>
+    {% for k, p in provedores_cal.items %}<ol class="cx-passos" data-prov="{{ k }}"{% if k != provedor_cal %} hidden{% endif %}>{% for s in p.levar %}<li>{{ s }}</li>{% endfor %}</ol>{% endfor %}
+    <h3>2. Trazer os seus horários para o CRM <span class="muted" style="font-weight:400">(opcional)</span></h3>
+    <p class="muted">Assim o Meu dia mostra quando você já está ocupado.</p>
+    {% for k, p in provedores_cal.items %}<ol class="cx-passos" data-prov="{{ k }}"{% if k != provedor_cal %} hidden{% endif %}>{% for s in p.trazer %}<li>{{ s }}</li>{% endfor %}</ol>{% endfor %}
+    <div class="campo"><label for="cx-url">Endereço iCal do seu calendário</label><input id="cx-url" type="text" name="url" maxlength="1000" autocomplete="off" placeholder="{% if tem_url %}Guardado com segurança. Cole outro para trocar.{% else %}https://... ou webcal://...{% endif %}"></div>
+    {% if tem_url %}<p class="cx-estado">{% if cal.erro %}<span class="selo atraso">{{ cal.erro }}</span>{% elif cal.ultima_leitura_em %}Lido {{ cal.ultima_leitura_em|timesince }} atrás · {{ cal.eventos_lidos }} horário{{ cal.eventos_lidos|pluralize }} nos próximos 60 dias{% else %}Aguardando a primeira leitura…{% endif %}</p>
+      <label class="cx-check"><input type="checkbox" name="parar_importar" value="1"> Parar de trazer os horários</label>{% endif %}
+    {% if m365 %}<h3>3. Microsoft 365</h3>
+      <label class="cx-check"><input type="checkbox" name="enviar_m365" value="1"{% if cal.enviar_m365 %} checked{% endif %}> Criar meus compromissos do CRM direto no meu Outlook (na hora, com lembrete)</label>{% endif %}
+    <div class="cx-botoes"><button class="btn destaque">Salvar calendário</button></div>
+  </form>
+  <div class="cx-botoes">
+    {% if tem_url %}<form method="post">{% csrf_token %}<input type="hidden" name="acao" value="ler_agora"><button class="btn claro">Ler agora</button></form>{% endif %}
+    <form method="post" id="cx-novo-link">{% csrf_token %}<input type="hidden" name="acao" value="novo_link"><button class="btn claro">Gerar link novo</button></form>
+  </div>
+  {% if proximos %}<h3>Próximos horários ocupados</h3><ul class="cx-ocupados">{% for e in proximos %}<li><span class="mono">{% if e.dia_todo %}{{ e.inicio|date:"d/m" }} · dia todo{% else %}{{ e.inicio|date:"d/m H:i" }}–{{ e.fim|time:"H:i" }}{% endif %}</span> {{ e.titulo }}</li>{% endfor %}</ul>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Minha caixa de e-mail</h2>
+  {% if conta %}<div class="cx-conta"><b>{{ conta.email }}</b> <span class="muted">· {{ conta_provedor }}</span>
+    {% if conta.erro %}<div class="selo atraso">{{ conta.erro }}</div>{% elif conta.testada_em %}<div class="cx-estado">Testada {{ conta.testada_em|timesince }} atrás{% if conta.ultima_leitura_em %} · lida {{ conta.ultima_leitura_em|timesince }} atrás{% endif %}</div>{% endif %}</div>{% endif %}
+  <p class="muted">Com a caixa ligada, suas cadências e respostas em Conversas saem do <b>seu</b> e-mail, e as respostas dos clientes voltam para o CRM.</p>
+  <div class="alerta">{{ aviso_microsoft }}</div>
+  <form method="post" autocomplete="off">{% csrf_token %}<input type="hidden" name="acao" value="email">
+    <div class="campo"><label for="cx-prov-email">Provedor</label><select id="cx-prov-email" name="provedor">{% for k, p in provedores_email.items %}<option value="{{ k }}"{% if conta and conta.provedor == k %} selected{% endif %}>{{ p.nome }}</option>{% endfor %}</select></div>
+    <p class="cx-dica" id="cx-dica"></p>
+    <div class="cx-grade">
+      <div class="campo"><label for="cx-email">E-mail</label><input id="cx-email" type="email" name="email" maxlength="160" required value="{{ conta.email|default:'' }}"></div>
+      <div class="campo"><label for="cx-senha">Senha {% if conta %}<span class="muted">(deixe vazio para manter)</span>{% endif %}</label><input id="cx-senha" type="password" name="senha" maxlength="200" autocomplete="new-password"{% if not conta %} required{% endif %}></div>
+    </div>
+    <details class="cx-avancado"{% if conta and conta.provedor == "outro" %} open{% endif %}><summary>Servidores (já preenchidos para o provedor escolhido)</summary>
+      <div class="campo"><label for="cx-login">Usuário <span class="muted">(se for diferente do e-mail)</span></label><input id="cx-login" name="login" maxlength="160" value="{% if conta and conta.login != conta.email %}{{ conta.login }}{% endif %}"></div>
+      <div class="cx-grade cx-grade-porta">
+        <div class="campo"><label for="cx-smtp">Envio (SMTP)</label><input id="cx-smtp" name="smtp_host" maxlength="120" value="{{ conta.smtp_host|default:'' }}"></div>
+        <div class="campo"><label for="cx-smtp-p">Porta</label><input id="cx-smtp-p" name="smtp_porta" inputmode="numeric" maxlength="5" value="{{ conta.smtp_porta|default:'' }}"></div>
+        <div class="campo"><label for="cx-imap">Leitura (IMAP)</label><input id="cx-imap" name="imap_host" maxlength="120" value="{{ conta.imap_host|default:'' }}"></div>
+        <div class="campo"><label for="cx-imap-p">Porta</label><input id="cx-imap-p" name="imap_porta" inputmode="numeric" maxlength="5" value="{{ conta.imap_porta|default:'' }}"></div>
+      </div>
+    </details>
+    <label class="cx-check"><input type="checkbox" name="ler_respostas" value="1"{% if not conta or conta.ler_respostas %} checked{% endif %}> Trazer as respostas dos clientes para o CRM (Conversas e cadências)</label>
+    <div class="cx-botoes"><button class="btn destaque">{% if conta %}Salvar e testar{% else %}Ligar e testar{% endif %}</button></div>
+  </form>
+  {% if conta %}<div class="cx-botoes">
+    <form method="post">{% csrf_token %}<input type="hidden" name="acao" value="testar_email"><button class="btn claro">Testar conexão</button></form>
+    <form method="post" id="cx-remover">{% csrf_token %}<input type="hidden" name="acao" value="remover_email"><button class="btn claro perigo">Desligar caixa</button></form>
+  </div>{% endif %}
+</section>
+</div>
+{{ provedores_email|json_script:"cx-provedores" }}
+<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var cal = document.getElementById("cx-cal");
+  cal.addEventListener("change", function (e) {
+    if (e.target.name !== "provedor") return;
+    document.querySelectorAll(".cx-passos").forEach(function (o) { o.hidden = o.dataset.prov !== e.target.value; });
+  });
+  document.getElementById("cx-copiar").addEventListener("click", function () {
+    var i = document.getElementById("cx-feed"); i.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(function () { document.execCommand("copy"); });
+    this.textContent = "Copiado";
+  });
+  document.getElementById("cx-novo-link").addEventListener("submit", function (e) {
+    if (!confirm("O link atual vai parar de funcionar. Continuar?")) e.preventDefault();
+  });
+  var rem = document.getElementById("cx-remover");
+  if (rem) rem.addEventListener("submit", function (e) { if (!confirm("Desligar a sua caixa de e-mail do CRM?")) e.preventDefault(); });
+  var prov = JSON.parse(document.getElementById("cx-provedores").textContent);
+  var sel = document.getElementById("cx-prov-email"), email = document.getElementById("cx-email");
+  function preencher(forcar) {
+    var p = prov[sel.value] || {}, dom = (email.value.split("@")[1] || "");
+    document.getElementById("cx-dica").textContent = p.dica || "";
+    [["cx-smtp", (p.smtp_host || "").replace(/^mail\.$/, "")], ["cx-smtp-p", p.smtp_porta], ["cx-imap", p.imap_host], ["cx-imap-p", p.imap_porta]].forEach(function (par) {
+      var el = document.getElementById(par[0]), v = String(par[1] || "");
+      if (sel.value === "hostgator" && dom && (par[0] === "cx-smtp" || par[0] === "cx-imap")) v = "mail." + dom;
+      if (forcar || !el.value) el.value = v;
+    });
+  }
+  sel.addEventListener("change", function () { preencher(true); });
+  email.addEventListener("change", function () { if (sel.value === "hostgator") preencher(true); });
+  preencher(false);
+})();
+</script>
+{% endblock %}

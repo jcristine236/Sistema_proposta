@@ -155,7 +155,37 @@ def ler_caixas(trabalho):
         if cofre.ler(empresa, "email.imap"):
             enfileirar("marketing.ler_imap", empresa=empresa, chave=f"ler-imap:{empresa.pk}")
             n += 1
+        # caixas próprias dos usuários (Gmail, Hostgator, UOL...)
+        from integracoes.models import ContaEmail
+
+        for conta in ContaEmail.objects.filter(empresa=empresa, ativa=True, ler_respostas=True).exclude(imap_host=""):
+            enfileirar("marketing.ler_conta", empresa=empresa, chave=f"ler-conta:{conta.id}", conta_id=conta.id)
+            n += 1
     return {"leituras": n}
+
+
+@tarefa("marketing.ler_conta", modulo="marketing", max_tentativas=2)
+def ler_conta(trabalho, conta_id):
+    import imaplib
+
+    from django.utils import timezone
+
+    from integracoes import contas
+    from integracoes.models import ContaEmail
+    from marketing.caixa_entrada import ler_imap as ler
+
+    conta = ContaEmail.objects.filter(empresa=trabalho.empresa, id=conta_id, ativa=True).first()
+    if conta is None:
+        return {"processadas": 0}
+    try:
+        n = ler(trabalho.empresa, contas.dados_imap(conta), conta.email.lower())
+    except (imaplib.IMAP4.error, OSError) as e:
+        conta.erro = f"Leitura (IMAP): {str(e)[:200] or type(e).__name__}"
+        conta.save(update_fields=["erro"])
+        raise Desistir(conta.erro)
+    conta.ultima_leitura_em, conta.erro = timezone.now(), ""
+    conta.save(update_fields=["ultima_leitura_em", "erro"])
+    return {"processadas": n}
 
 
 @tarefa("marketing.ler_caixa", modulo="marketing", max_tentativas=3)

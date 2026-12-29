@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from agenda.models import Compromisso, Tarefa, TipoCompromisso, TipoTarefa
+from agenda.tarefas import depois_de_mudar
 from contatos.models import Contato, Pessoa
 from contatos.servicos import registrar_atividade
 from nucleo.auth import exige_sessao, pode_agir
@@ -218,6 +219,7 @@ def novo_compromisso(request):
                                    responsavel=_responsavel(request), criado_por=request.usuario, **vinculo)
     _registrar(request, c, f"Compromisso agendado: {c.titulo}",
                timezone.localtime(c.inicio).strftime("%d/%m/%Y %H:%M"))
+    depois_de_mudar(c)
     return redirect(destino)
 
 
@@ -227,4 +229,5 @@ def cancelar_compromisso(request, cid):
     c = _minha(request, Compromisso, cid)
     c.cancelado = True
     c.save(update_fields=["cancelado"])
+    depois_de_mudar(c)
     return redirect(_voltar(request))

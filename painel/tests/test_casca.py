@@ -30,7 +30,7 @@ class CascaTest(Base):
                    "Modelos de proposta", "Produtos e serviços", "Criar proposta", "Consultar propostas",
                    "Painel de propostas", "Relatórios", "Modelos de e-mail", "Cadências", "Minha assinatura de e-mail",
                    "Central de redes sociais", "Nova campanha", "Campanhas de e-mail", "Descadastros",
-                   "Calendário de posts", "Painel de marketing", "Relatórios", "Minha conta"]
+                   "Calendário de posts", "Painel de marketing", "Relatórios", "Minha agenda e e-mail", "Minha conta"]
         )
 
     def test_menu_admin_e_grupos(self):

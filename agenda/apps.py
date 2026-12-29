@@ -9,4 +9,4 @@ class AgendaConfig(AppConfig):
         from nucleo.modulos import registrar_de
 
         registrar_de(self.name)
-        from agenda import relatorios, ouvintes  # noqa: F401 — registram ouvintes, painéis e relatórios
+        from agenda import ouvintes, relatorios, tarefas  # noqa: F401 — registram ouvintes, painéis, relatórios e trabalhos
