@@ -1,6 +1,6 @@
 from django.urls import include, path
 
-from painel.views import auth, conta, inicio, relatorios, staff
+from painel.views import auth, conta, inicio, passos, relatorios, staff
 
 urlpatterns = [
     path("", auth.raiz),
@@ -8,6 +8,9 @@ urlpatterns = [
     path("admin/sair", auth.sair),
     path("admin/empresa-ativa", auth.empresa_ativa),
     path("admin/conta", conta.conta),
+    path("admin/primeiros-passos", passos.primeiros_passos),
+    path("admin/primeiros-passos/marcar", passos.marcar),
+    path("admin/primeiros-passos/ocultar", passos.ocultar),
     path("admin/favoritos", conta.favorito),
     path("admin/sem-permissao", inicio.sem_permissao),
     path("admin/plano", staff.plano_e_uso),

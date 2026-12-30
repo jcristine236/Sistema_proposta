@@ -53,6 +53,8 @@ def _saudacao() -> str:
 
 @exige_sessao()
 def inicio(request):
+    from nucleo.primeiros_passos import resumo
+
     periodo = ind.periodo_de(request)
     blocos = _blocos(request, periodo)
     if not blocos:  # nenhum painel para este usuário: vai direto para a primeira tela que ele usa
@@ -64,7 +66,7 @@ def inicio(request):
     return render(request, "painel/inicio.html", {
         "saudacao": _saudacao(), "periodo": periodo, "periodos": ind.PERIODOS, "blocos": blocos,
         "dia": _meu_dia(request), "hoje": timezone.localdate(),
-        "primeiro_nome": (request.usuario.nome or "").split(" ")[0],
+        "primeiro_nome": (request.usuario.nome or "").split(" ")[0], "pp": resumo(request),
     })
 
 

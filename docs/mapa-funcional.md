@@ -126,6 +126,16 @@ Cada usuário liga o próprio calendário e a própria caixa, com o passo a pass
   Com a caixa ligada, as cadências e as respostas de Conversas desse usuário saem dela, e as respostas dos
   clientes são lidas a cada 5 minutos. Microsoft 365/Outlook.com não aceitam senha: usam a integração da empresa.
 
+### Primeiros passos (Configurações → Pessoal)
+
+Guia do que falta configurar, com cartão no Início e no Meu dia (barra de progresso e os 3 próximos itens).
+Cada módulo declara os seus passos (`Modulo.passos` em `<app>/modulo.py`); só aparecem os dos módulos ligados e
+que o usuário tem permissão para fazer. A maioria se marca sozinha olhando os dados (logo enviado, equipe
+cadastrada, caixa e calendário ligados, assinatura, contatos importados, produtos, modelo de proposta, envio de
+e-mail, WhatsApp, primeira automação); os outros (revisar o funil) a pessoa marca como "Já fiz". Qualquer
+item pode ser pulado. Itens "só seu" (e-mail, calendário, assinatura) valem por usuário. O cartão some quando
+tudo está pronto ou se a pessoa escondê-lo. Guardado em `Empresa.primeiros_passos`.
+
 ### Marketing: crescimento
 
 - **Landing pages (Marketing → Landing pages, `/admin/leads/landing`):** página pública em `/lp/<endereço>`

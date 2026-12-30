@@ -1,7 +1,7 @@
 """Módulo Conversas: caixa de entrada única do CRM. Começa pelo e-mail (avulso, respostas e a caixa do
 Outlook sincronizada); WhatsApp e redes sociais entram aqui depois."""
 
-from nucleo.modulos import ItemMenu, Modulo, Permissao
+from nucleo.modulos import ItemMenu, Modulo, Passo, Permissao
 
 ICONE_CAIXA = '<path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"></path>'
 ICONE_NOVO = '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"></path>'
@@ -48,3 +48,17 @@ MODULO = Modulo(
     },
     escopo_perfis={"administrador": "todos", "gerente": "todos", "leitura": "todos"},
 )
+
+
+def _tem_whatsapp(empresa, usuario):
+    from conversas.models import ConfigWhatsapp
+
+    c = ConfigWhatsapp.objects.filter(empresa=empresa).first()
+    return c is not None and bool(c.instancia or c.phone_number_id)
+
+
+MODULO.passos = [
+    Passo("whatsapp", "Ligue o WhatsApp da empresa",
+          "As conversas do WhatsApp chegam na Caixa de entrada, ligadas ao contato e ao negócio, para toda a equipe.",
+          "/admin/conversas/whatsapp/config", "Ligar WhatsApp", "conversas", "gerenciar", _tem_whatsapp, ordem=85),
+]

@@ -3,6 +3,7 @@
 {% block conteudo %}
 <div class="topo"><div><h1>Meu dia</h1><p>{{ hoje|date:"l, d \d\e F" }} · {{ feitas_hoje }} tarefa(s) concluída(s) hoje</p></div>
   <div style="min-width:220px"><div style="display:flex;justify-content:space-between;font-size:12.5px"><span class="muted">Progresso de hoje</span><b>{{ progresso }}%</b></div><div class="barra" style="margin-top:4px"><i style="width:{{ progresso }}%"></i></div></div></div>
+{% if pp %}{% include "painel/_primeiros_passos.html" with voltar="/admin/meu-dia" %}{% endif %}
 {% if request.GET.aviso %}<div class="alerta erro">{{ request.GET.aviso|truncatechars:200 }}</div>{% endif %}
 <div class="perfil">
   <div>

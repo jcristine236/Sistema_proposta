@@ -42,7 +42,7 @@ class ModuloDesligadoTest(Base):
     def test_menu_esconde_o_modulo(self):
         menu = rotulos_menu(self.client.get("/admin/contatos").content.decode())
         self.assertEqual(menu, ["Contatos", "Novo contato", "Meu dia", "Contatos duplicados", "Minha agenda e e-mail",
-                                "Minha conta"])
+                                "Primeiros passos", "Minha conta"])
 
     def test_rotas_do_modulo_bloqueadas(self):
         self.assertRedirects(self.client.get("/admin/propostas"), "/admin/sem-permissao", fetch_redirect_response=False)

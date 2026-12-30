@@ -1,0 +1,10 @@
+{# Cartão do assistente de primeiros passos. Espera "pp" (nucleo.primeiros_passos.resumo) e "voltar". #}
+<section class="card pp-cartao" aria-labelledby="pp-titulo">
+  <div class="pp-cabeca">
+    <div><h2 id="pp-titulo">Primeiros passos</h2><p class="muted">{{ pp.resolvidos }} de {{ pp.total }} prontos · falta{{ pp.faltam|pluralize:"m" }} {{ pp.faltam }}</p></div>
+    <form method="post" action="/admin/primeiros-passos/ocultar">{% csrf_token %}<input type="hidden" name="voltar" value="{{ voltar }}"><button class="btn claro pequeno" title="O guia continua em Configurações → Primeiros passos">Esconder</button></form>
+  </div>
+  <div class="pp-barra" role="progressbar" aria-valuenow="{{ pp.pct }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ pp.pct }}%"></span></div>
+  <ol class="pp-proximos">{% for p in pp.proximos %}<li><div><b>{{ p.titulo }}</b><span class="muted">{{ p.porque }}</span></div><a class="btn{% if forloop.first %} destaque{% else %} claro{% endif %} pequeno" href="{{ p.href }}">{{ p.botao }}</a></li>{% endfor %}</ol>
+  <a class="pp-todos" href="/admin/primeiros-passos">Ver todos os passos →</a>
+</section>

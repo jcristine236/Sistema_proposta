@@ -57,6 +57,27 @@ SECOES = {"cadastro": "Cadastro", "acoes": "Ações", "relatorios": "Relatórios
 
 
 @dataclass
+class Passo:
+    """Um item do assistente de primeiros passos (painel/views/passos.py).
+
+    `feito(empresa, usuario) -> bool` diz se já está pronto olhando os dados; sem ele, quem faz marca "Já fiz".
+    `pessoal=True`: cada usuário faz o seu (caixa de e-mail, calendário, assinatura).
+    `href` pode ser uma função `(empresa) -> str`.
+    """
+
+    chave: str
+    titulo: str
+    porque: str
+    href: object
+    botao: str = "Fazer agora"
+    permissao: str | None = None  # None = todos que usam o módulo
+    acao: str = "ver"
+    feito: object = None
+    pessoal: bool = False
+    ordem: int = 100
+
+
+@dataclass
 class Permissao:
     nome: str
     acoes: list[str]
@@ -79,6 +100,8 @@ class Modulo:
     perfis: dict[str, dict[str, list[str] | str]] = field(default_factory=dict)
     # Escopo padrão de cada perfil para as permissões com escopo: {"vendedor": "proprios"}
     escopo_perfis: dict[str, str] = field(default_factory=dict)
+    # Itens do assistente de primeiros passos deste módulo
+    passos: list[Passo] = field(default_factory=list)
 
 
 REGISTRO: dict[str, Modulo] = {}

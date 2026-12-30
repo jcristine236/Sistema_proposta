@@ -1,6 +1,6 @@
 """Módulo Comercial: funis, kanban, negócios e previsão de receita."""
 
-from nucleo.modulos import ItemMenu, Modulo, Permissao
+from nucleo.modulos import ItemMenu, Modulo, Passo, Permissao
 
 ICONE_FUNIL = '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"></path>'
 ICONE_NOVO = '<circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path>'
@@ -41,3 +41,10 @@ MODULO = Modulo(
     },
     escopo_perfis={"administrador": "todos", "gerente": "todos", "leitura": "todos"},
 )
+
+
+MODULO.passos = [
+    Passo("funil", "Ajuste o funil às suas etapas de venda",
+          "O funil já vem pronto. Renomeie as etapas para o jeito que vocês vendem e defina os motivos de perda.",
+          "/admin/comercial/configurar", "Revisar o funil", "funis", "editar", ordem=65),
+]

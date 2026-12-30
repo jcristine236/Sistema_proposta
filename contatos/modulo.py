@@ -1,6 +1,6 @@
 """Contatos: parte da plataforma (todo módulo usa pessoas e empresas clientes)."""
 
-from nucleo.modulos import ItemMenu, Modulo, Permissao
+from nucleo.modulos import ItemMenu, Modulo, Passo, Permissao
 
 ICONE_NOVO_CONTATO = '<circle cx="9" cy="8" r="3"></circle><path d="M3 20c0-3.3 2.7-6 6-6 1.6 0 3 .6 4.1 1.6M18 14v6M15 17h6"></path>'
 ICONE_DUPLICADOS = '<rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"></path>'
@@ -32,3 +32,22 @@ MODULO = Modulo(
         "leitura": {"clientes": ["ver"]},
     },
 )
+
+
+def _tem_contatos(empresa, usuario):
+    from contatos.models import Contato
+
+    return Contato.objects.filter(empresa=empresa, excluido_em__isnull=True)[:5].count() >= 5
+
+
+def _onde_importar(empresa):
+    from nucleo.modulos import ligado
+
+    return "/admin/leads/importar" if ligado(empresa, "leads") else "/admin/contatos?novo=1#nova-empresa"
+
+
+MODULO.passos = [
+    Passo("contatos", "Traga seus clientes e contatos",
+          "Importe a planilha que você já tem: o CRM junta empresas e pessoas e avisa sobre duplicados.",
+          _onde_importar, "Importar contatos", "clientes", "criar", _tem_contatos, ordem=50),
+]

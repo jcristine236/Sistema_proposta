@@ -1,6 +1,6 @@
 """Módulo Marketing: modelos de e-mail, campanhas e cadências."""
 
-from nucleo.modulos import ItemMenu, Modulo, Permissao
+from nucleo.modulos import ItemMenu, Modulo, Passo, Permissao
 
 ICONE_QUENTE = ('<path d="M12 22c4 0 7-3 7-7 0-3-2-5.5-3.5-7.5-.5 2-1.5 3-3 3.5C13 7 12 4 9 2c0 4-4 6.5-4 11 0 5 3 9 7 9z">'
                 '</path>')
@@ -70,3 +70,27 @@ MODULO = Modulo(
     },
     escopo_perfis={"administrador": "todos", "gerente": "todos", "leitura": "todos"},
 )
+
+
+def _tem_envio(empresa, usuario):
+    from marketing.models import ConfigEnvio
+
+    return ConfigEnvio.objects.filter(empresa=empresa).exclude(email_remetente="").exists()
+
+
+def _tem_assinatura(empresa, usuario):
+    from marketing.models import Assinatura
+
+    a = Assinatura.objects.filter(empresa=empresa, usuario=usuario).first()
+    return a is not None and bool(a.texto.strip() or a.dados)
+
+
+MODULO.passos = [
+    Passo("assinatura", "Crie a sua assinatura de e-mail",
+          "Nome, cargo, foto e telefone em todos os e-mails das cadências, iguais para toda a equipe.",
+          "/admin/marketing/assinatura", "Criar assinatura", "cadencias", "ver", _tem_assinatura, pessoal=True,
+          ordem=40),
+    Passo("envio", "Configure o envio de e-mail marketing",
+          "Remetente e servidor das campanhas, com a checagem de SPF e DKIM para os e-mails não caírem no spam.",
+          "/admin/marketing/envio", "Configurar envio", "envio_email", "editar", _tem_envio, ordem=80),
+]

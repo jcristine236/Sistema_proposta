@@ -1,6 +1,6 @@
 """Módulo Propostas: propostas comerciais online, modelos, catálogo e contratos."""
 
-from nucleo.modulos import ItemMenu, Modulo, Permissao
+from nucleo.modulos import ItemMenu, Modulo, Passo, Permissao
 
 ICONE_PAINEL = '<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 9h8V3h-8z"></path>'
 ICONE_PROPOSTAS = '<path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5M10 13h6M10 17h6"></path>'
@@ -47,3 +47,25 @@ MODULO = Modulo(
         "leitura": {"painel": ["ver"], "propostas": ["ver"], "modelos": ["ver"], "catalogo": ["ver"]},
     },
 )
+
+
+def _tem_produtos(empresa, usuario):
+    from propostas.models import Produto
+
+    return Produto.objects.filter(empresa=empresa).exists()
+
+
+def _tem_modelo(empresa, usuario):
+    from propostas.models import Modelo
+
+    return Modelo.objects.filter(empresa=empresa).exists()
+
+
+MODULO.passos = [
+    Passo("produtos", "Cadastre seus produtos e serviços",
+          "Com o catálogo pronto, oportunidades e propostas somam valores sozinhas, sem digitar preço toda vez.",
+          "/admin/catalogo", "Cadastrar produtos", "catalogo", "criar", _tem_produtos, ordem=60),
+    Passo("modelo", "Monte o seu modelo de proposta",
+          "A proposta vira uma página com a sua marca, e você vê quando o cliente abre e quanto tempo leu cada parte.",
+          "/admin/modelos", "Abrir modelos", "modelos", "editar", _tem_modelo, ordem=70),
+]

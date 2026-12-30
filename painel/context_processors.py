@@ -28,8 +28,8 @@ def _visivel(usuario, empresa, modulo, item) -> bool:
         from nucleo.plataforma import eh_staff
 
         return eh_staff(usuario)
-    if usuario.trocar_senha:
-        return item.permissao is None
+    if usuario.trocar_senha:  # até trocar a senha, só a própria conta
+        return item.permissao is None and item.href == "/admin/conta"
     if not ligado(empresa, modulo.chave):
         return False
     if item.permissao is None:

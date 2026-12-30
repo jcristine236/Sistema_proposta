@@ -1,7 +1,7 @@
 """Módulo Automações: regras "quando acontecer X, se Y, faça Z" (tarefas, mover no funil, etiquetas, notas,
 cadências), lembretes de prazo e a proteção que impede cliente de cair em cadência de prospecção."""
 
-from nucleo.modulos import ItemMenu, Modulo, Permissao
+from nucleo.modulos import ItemMenu, Modulo, Passo, Permissao
 
 ICONE_AUTO = '<path d="M13 2L4 14h7l-1 8 9-12h-7z"></path>'
 ICONE_REGRAS = '<path d="M4 6h10M4 12h16M4 18h7"></path><circle cx="18" cy="6" r="2"></circle><circle cx="15" cy="18" r="2"></circle>'
@@ -33,3 +33,16 @@ MODULO = Modulo(
         "leitura": {"automacoes": ["ver"]},
     },
 )
+
+
+def _tem_regra(empresa, usuario):
+    from automacoes.models import Regra
+
+    return Regra.objects.filter(empresa=empresa).exists()
+
+
+MODULO.passos = [
+    Passo("automacao", "Crie a sua primeira automação",
+          "Comece por um modelo pronto: tarefa quando o lead responde, lembrete de prazo, cliente fora da prospecção.",
+          "/admin/automacoes/nova", "Ver modelos prontos", "automacoes", "criar", _tem_regra, ordem=90),
+]

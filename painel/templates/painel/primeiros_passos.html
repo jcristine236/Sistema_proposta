@@ -1,0 +1,20 @@
+{% extends "painel/app.html" %}
+{% block conteudo %}
+<div class="topo"><div><h1>Primeiros passos</h1><p>O que falta para a {{ empresa.nome }} tirar o máximo do CRM. Os itens se marcam sozinhos quando ficam prontos.</p></div>
+  <form method="post" action="/admin/primeiros-passos/ocultar">{% csrf_token %}<input type="hidden" name="voltar" value="/admin/primeiros-passos">{% if oculto %}<input type="hidden" name="mostrar" value="1"><button class="btn claro">Mostrar no Início</button>{% else %}<button class="btn claro">Esconder do Início</button>{% endif %}</form></div>
+<div class="card pp-geral"><b>{{ resolvidos }} de {{ total }} prontos</b><div class="pp-barra" role="progressbar" aria-valuenow="{{ pct }}" aria-valuemin="0" aria-valuemax="100"><span style="width:{{ pct }}%"></span></div></div>
+<ol class="pp-lista">
+{% for p in passos %}<li class="card pp-item pp-{{ p.situacao }}">
+  <span class="pp-marca" aria-hidden="true">{% if p.situacao == "feito" %}✓{% elif p.situacao == "pulado" %}–{% else %}{{ forloop.counter }}{% endif %}</span>
+  <div class="pp-texto"><b>{{ p.titulo }}</b>{% if p.pessoal %} <span class="pp-tag">só seu</span>{% endif %}
+    <p class="muted">{{ p.porque }}</p>
+    {% if p.situacao == "feito" %}<small class="pp-ok">{% if p.automatico %}Pronto{% else %}Marcado como feito{% endif %}</small>{% elif p.situacao == "pulado" %}<small class="muted">Pulado</small>{% endif %}</div>
+  <div class="pp-acoes">
+    {% if p.situacao == "pendente" %}<a class="btn destaque pequeno" href="{{ p.href }}">{{ p.botao }}</a>
+      <form method="post" action="/admin/primeiros-passos/marcar">{% csrf_token %}<input type="hidden" name="chave" value="{{ p.chave }}">{% if p.manual %}<button class="btn claro pequeno" name="acao" value="feito">Já fiz</button>{% endif %}<button class="btn claro pequeno" name="acao" value="pular">Pular</button></form>
+    {% elif not p.automatico %}<form method="post" action="/admin/primeiros-passos/marcar">{% csrf_token %}<input type="hidden" name="chave" value="{{ p.chave }}"><button class="btn claro pequeno" name="acao" value="desfazer">Desfazer</button></form>
+    {% else %}<a class="btn claro pequeno" href="{{ p.href }}">Abrir</a>{% endif %}
+  </div>
+</li>{% empty %}<li class="card vazio">Nada a configurar por aqui: seu acesso já está pronto.</li>{% endfor %}
+</ol>
+{% endblock %}

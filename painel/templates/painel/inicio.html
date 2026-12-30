@@ -1,6 +1,7 @@
 {% extends "painel/app.html" %}
 {% block conteudo %}
 <div class="topo"><div><h1>{{ saudacao }}, {{ primeiro_nome }}</h1><p>{{ hoje|date:"l, d \d\e F" }} · {{ empresa.nome }}</p></div>{% if blocos %}{% include "painel/indicadores/_periodo.html" %}{% endif %}</div>
+{% if pp %}{% include "painel/_primeiros_passos.html" with voltar="/admin" %}{% endif %}
 {% if dia %}<a class="card faixa-dia" href="/admin/meu-dia">
   <div><small>Para hoje</small><b>{{ dia.hoje }}</b></div>
   <div{% if dia.atrasadas %} class="ruim"{% endif %}><small>Atrasadas</small><b>{{ dia.atrasadas }}</b></div>

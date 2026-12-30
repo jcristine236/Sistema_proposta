@@ -335,3 +335,33 @@ a.kpi2:hover { border-color: var(--accent); }
 .grupo-membros .muted { margin-left: 14px; }
 .grupo-perm { color: #334155; }
 .grupo-escolha { max-height: 320px; overflow: auto; border: 1px solid #e5e7eb; border-radius: 10px; padding: 6px 10px; }
+
+/* Primeiros passos */
+.pp-cartao { margin-bottom: 18px; border-left: 4px solid var(--accent); }
+.pp-cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pp-cabeca h2 { margin: 0 0 2px; }
+.pp-cabeca p { margin: 0; font-size: 13px; }
+.pp-barra { height: 8px; border-radius: 99px; background: var(--line, #e3e6ea); overflow: hidden; margin: 12px 0; }
+.pp-barra span { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+.pp-proximos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pp-proximos li { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 10px 12px; border: 1px solid var(--line, #e3e6ea); border-radius: 10px; }
+.pp-proximos li div { display: grid; gap: 2px; min-width: 0; }
+.pp-proximos li span { font-size: 12.5px; }
+.pp-proximos .btn { white-space: nowrap; }
+.pp-todos { display: inline-block; margin-top: 10px; font-size: 13px; }
+.pp-geral { margin-bottom: 14px; }
+.pp-geral .pp-barra { margin-bottom: 0; }
+.pp-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pp-item { display: flex; align-items: center; gap: 16px; margin: 0; }
+.pp-marca { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--tint, #eef2fa); color: var(--primary, #0d1b3e); }
+.pp-feito .pp-marca { background: #16a34a; color: #fff; }
+.pp-pulado .pp-marca { background: #e5e7eb; color: #64748b; }
+.pp-feito .pp-texto b, .pp-pulado .pp-texto b { color: #64748b; }
+.pp-texto { flex: 1; min-width: 0; }
+.pp-texto p { margin: 3px 0 0; font-size: 13px; }
+.pp-ok { color: #16a34a; font-weight: 600; }
+.pp-tag { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft, #fbf6e8); color: var(--accent-ink, #9a7f2f); font-weight: 600; }
+.pp-acoes { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.pp-acoes form { display: flex; gap: 6px; }
+@media (max-width: 720px) { .pp-item, .pp-proximos li { flex-wrap: wrap; } .pp-acoes { justify-content: flex-start; } }
+.pp-lista > .card { margin: 0; padding-top: 14px; padding-bottom: 14px; }

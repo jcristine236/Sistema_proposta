@@ -39,6 +39,8 @@ class Empresa(models.Model):
     motivos_recusa = models.JSONField(default=list)
     # Módulos contratados (chaves de nucleo.modulos.REGISTRO com contratavel=True)
     modulos = models.JSONField(default=modulos_padrao)
+    # Assistente de primeiros passos: {"marcados": {"chave" ou "chave:usuario": "feito"|"pulado"}, "ocultos": [ids]}
+    primeiros_passos = models.JSONField(default=dict, blank=True)
     # Cliente da plataforma (quem assina). Vazio = empresa da casa, sem limites de plano.
     cliente = models.ForeignKey("nucleo.ClientePlataforma", null=True, blank=True, on_delete=models.SET_NULL,
                                 related_name="empresas")
