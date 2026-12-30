@@ -92,9 +92,20 @@ class Campanha(models.Model):
     concluida_em = models.DateTimeField(null=True, blank=True)
     criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     criado_em = models.DateTimeField(auto_now_add=True)
+    # Teste A/B do assunto: uma amostra recebe A ou B; depois de `ab_horas`, o resto recebe o vencedor
+    assunto_b = models.CharField(max_length=200, blank=True, default="")
+    ab_amostra = models.PositiveSmallIntegerField(default=0)  # % do público na amostra (0 = sem teste)
+    ab_horas = models.PositiveSmallIntegerField(default=4)
+    ab_criterio = models.CharField(max_length=10, default="aberturas")  # aberturas | cliques
+    ab_vencedor = models.CharField(max_length=1, blank=True, default="")  # a | b
+    ab_decidido_em = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-criado_em"]
+
+    @property
+    def tem_ab(self) -> bool:
+        return bool(self.ab_amostra and self.assunto_b)
 
 
 class EstadoEnvio(models.TextChoices):
@@ -140,6 +151,7 @@ class Envio(models.Model):
     em_resposta_a = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # E-mail escrito por um vendedor para uma pessoa (Conversas), fora de campanha e cadência
     avulso = models.BooleanField(default=False)
+    variante = models.CharField(max_length=1, blank=True, default="")  # a | b na amostra do teste A/B
     criado_em = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -420,3 +432,47 @@ class PostDestino(models.Model):
     @property
     def chave(self) -> str:
         return f"r{self.conta_rede_id}" if self.conta_rede_id else f"{self.conta_id}:{self.rede}"
+
+
+class Pauta(models.Model):
+    """Ideia de conteúdo no calendário editorial (antes de virar post ou campanha)."""
+
+    class Canal(models.TextChoices):
+        REDES = "redes", "Redes sociais"
+        EMAIL = "email", "E-mail"
+        BLOG = "blog", "Blog / site"
+        VIDEO = "video", "Vídeo"
+        EVENTO = "evento", "Evento / live"
+        OUTRO = "outro", "Outro"
+
+    class Situacao(models.TextChoices):
+        IDEIA = "ideia", "Ideia"
+        PRODUCAO = "producao", "Em produção"
+        PRONTA = "pronta", "Pronta"
+        PUBLICADA = "publicada", "Publicada"
+
+    id = _id()
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    dia = models.DateField()
+    titulo = models.CharField(max_length=160)
+    canal = models.CharField(max_length=10, choices=Canal.choices, default=Canal.REDES)
+    situacao = models.CharField(max_length=10, choices=Situacao.choices, default=Situacao.IDEIA)
+    responsavel = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    notas = models.TextField(blank=True, default="")
+    criado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["dia", "criado_em"]
+        indexes = [models.Index(fields=["empresa", "dia"])]
+
+
+class AjustesPontuacao(models.Model):
+    """Pesos da pontuação de leads da empresa (padrão em marketing.pontuacao.PESOS)."""
+
+    empresa = models.OneToOneField(Empresa, primary_key=True, on_delete=models.CASCADE, related_name="+")
+    pesos = models.JSONField(default=dict, blank=True)
+    janela_dias = models.PositiveSmallIntegerField(default=30)
+    quente = models.PositiveSmallIntegerField(default=50)
+    morno = models.PositiveSmallIntegerField(default=20)
+    atualizado_em = models.DateTimeField(auto_now=True)

@@ -126,6 +126,29 @@ Cada usuário liga o próprio calendário e a própria caixa, com o passo a pass
   Com a caixa ligada, as cadências e as respostas de Conversas desse usuário saem dela, e as respostas dos
   clientes são lidas a cada 5 minutos. Microsoft 365/Outlook.com não aceitam senha: usam a integração da empresa.
 
+### Marketing: crescimento
+
+- **Landing pages (Marketing → Landing pages, `/admin/leads/landing`):** página pública em `/lp/<endereço>`
+  com título, subtítulo, destaques, imagem, texto, depoimento e o formulário de captura escolhido (campos,
+  etiqueta, responsável e cadência vêm do formulário). Usa as cores e o logo da empresa, com três estilos.
+  Rascunho só abre na prévia (`?previa=1`) para quem é da empresa. Conta visitas (1 por pessoa a cada 30 min) e
+  leads; quem preenche vira lead com origem "Landing page: <nome>" e os `utm_*` do link ficam na nota.
+  Isca anti-robô e limite de 8 envios por hora por IP; imagem conferida pelos bytes (até 5 MB).
+- **Teste A/B de assunto (Nova campanha → passo 3):** uma amostra (10% a 50%, mínimo 20 pessoas) recebe meio a
+  meio o assunto A ou B; depois de 1 a 24 horas vence o de mais aberturas (ou cliques) e o resto recebe o
+  vencedor. Empate fica com o A. Dá para decidir antes no detalhe da campanha.
+- **Calendário editorial (Marketing → Calendário editorial):** posts das redes, campanhas de e-mail agendadas
+  ou enviadas e pautas de conteúdo (ideia → produção → pronta → publicada, com canal e responsável) no mesmo
+  mês, com filtro por tipo.
+- **Leads quentes (lead scoring):** a cada hora cada pessoa/empresa ganha pontos pelos sinais dos últimos 30
+  dias: abertura 5, clique 10, resposta 25, visita à proposta 15, formulário 20 (cada sinal conta até um
+  limite; máximo 100). Empresas somam os sinais das pessoas; descadastrados ficam com 0. Quente a partir de 50,
+  morno a partir de 20 (pesos, janela e faixas ajustáveis na tela). O selo aparece na lista e no perfil, o
+  vendedor vê os seus no Meu dia, e o gatilho "Lead ficou quente" das Automações cria tarefa para o dono.
+- **Retorno das campanhas (Marketing → Relatórios):** negócios criados no período atribuídos à última campanha
+  que a pessoa (ou alguém da empresa) abriu ou clicou nos 90 dias antes; mostra criados, ganhos, valor ganho e
+  em aberto por campanha, e o mesmo por origem do lead.
+
 ### Painel de staff (só criadores)
 
 Em `/admin/staff` ficam os planos (limite de empresas, de usuários e módulos) e os clientes da plataforma

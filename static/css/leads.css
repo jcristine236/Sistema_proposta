@@ -46,3 +46,7 @@
 .amostra { font-size: 12px; color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .token-novo { font-family: ui-monospace, monospace; font-size: 14px; background: #f8fafc; border: 1px dashed var(--line); padding: 10px; border-radius: 8px; word-break: break-all; }
 .lugar-fechado { opacity: .55; }
+
+/* Landing pages (editor) */
+.lp-endereco { display: block; }
+.lp-endereco input { width: min(520px, 100%); font-family: ui-monospace, monospace; font-size: 12.5px; padding: 6px 8px; border: 1px solid var(--line, #e3e6ea); border-radius: 6px; background: #f8fafc; }

@@ -20,10 +20,22 @@
     <div class="alerta ok" style="margin:0"><b data-total>…</b> pessoa(s) vão receber. <span class="muted">Só entram contatos com e-mail que aceitaram receber marketing e não pediram para sair.</span></div>
   </div>
 </div>
-<div class="card" style="margin-top:16px"><h2>3. Quando</h2>
+<div class="card" style="margin-top:16px"><h2>3. Teste A/B do assunto <span class="muted" style="font-weight:400;font-size:13px">(opcional)</span></h2>
+  <label class="check-inline"><input type="checkbox" name="ab" value="1" data-ab{% if c.tem_ab %} checked{% endif %}> Testar dois assuntos antes de enviar para todos</label>
+  <div data-ab-campos{% if not c.tem_ab %} hidden{% endif %} style="margin-top:10px">
+    <p class="ajuda" style="margin-top:0">Uma parte do público recebe o assunto A (o do modelo) ou o B, meio a meio. Depois do tempo escolhido, o resto recebe o assunto que se saiu melhor. Precisa de pelo menos {{ ab_minimo }} pessoas.</p>
+    <div class="campo"><label>Assunto B</label><input name="assunto_b" maxlength="200" value="{{ c.assunto_b|default:'' }}" placeholder="Ex.: Ana, sua empresa está pagando caro em segurança?"></div>
+    <div class="linha2">
+      <div class="campo"><label>Tamanho da amostra</label><select name="ab_amostra">{% for p in ab_amostras %}<option value="{{ p }}"{% if c.ab_amostra == p or not c.ab_amostra and p == 20 %} selected{% endif %}>{{ p }}% do público</option>{% endfor %}</select></div>
+      <div class="campo"><label>Decidir depois de</label><select name="ab_horas"><option value="1"{% if c.ab_horas == 1 %} selected{% endif %}>1 hora</option><option value="2"{% if c.ab_horas == 2 %} selected{% endif %}>2 horas</option><option value="4"{% if not c or c.ab_horas == 4 %} selected{% endif %}>4 horas</option><option value="8"{% if c.ab_horas == 8 %} selected{% endif %}>8 horas</option><option value="24"{% if c.ab_horas == 24 %} selected{% endif %}>24 horas</option></select></div>
+    </div>
+    <div class="campo"><label>Vence o assunto com</label><select name="ab_criterio">{% for k, r in ab_criterios.items %}<option value="{{ k }}"{% if c.ab_criterio == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+  </div>
+</div>
+<div class="card" style="margin-top:16px"><h2>4. Quando</h2>
   <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
     <button class="btn claro" name="acao" value="rascunho">Salvar rascunho</button>
-    <div class="campo" style="margin:0"><label>Agendar para</label><input type="datetime-local" name="agendada_para" value="{% if c.agendada_para %}{{ c.agendada_para|date:'Y-m-d\TH:i' }}{% endif %}"></div>
+    <div class="campo" style="margin:0"><label>Agendar para</label><input type="datetime-local" name="agendada_para" value="{% if c.agendada_para %}{{ c.agendada_para|date:'Y-m-d\TH:i' }}{% else %}{{ dia_sugerido }}{% endif %}"></div>
     <button class="btn claro" name="acao" value="agendar">Agendar</button>
     <button class="btn destaque" name="acao" value="enviar" data-confirmar="Enviar a campanha agora?">Enviar agora</button>
   </div>
@@ -45,5 +57,7 @@
     }, 300);
   }
   form.addEventListener("input", contar); form.addEventListener("change", contar); contar();
+  var ab = form.querySelector("[data-ab]"), abc = form.querySelector("[data-ab-campos]");
+  ab.addEventListener("change", function () { abc.hidden = !ab.checked; });
 })();
 </script>{% endblock %}

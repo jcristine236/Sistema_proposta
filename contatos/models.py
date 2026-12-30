@@ -45,6 +45,10 @@ class Base(models.Model):
     base_legal = models.CharField(max_length=30, null=True, blank=True)
     aceita_marketing = models.BooleanField(default=False)
     consentimento_em = models.DateTimeField(null=True, blank=True)
+    # Pontuação de interesse (0 a 100), recalculada pelo Marketing a partir de aberturas, cliques, respostas,
+    # visitas à proposta e formulários dos últimos dias
+    pontuacao = models.PositiveSmallIntegerField(default=0, db_index=True)
+    pontuacao_em = models.DateTimeField(null=True, blank=True)
     # Lixeira: excluído fica 30 dias aqui antes de sumir de vez
     excluido_em = models.DateTimeField(null=True, blank=True, db_index=True)
     atualizado_em = models.DateTimeField(auto_now=True, null=True)

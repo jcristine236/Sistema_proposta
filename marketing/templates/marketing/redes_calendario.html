@@ -1,23 +1,47 @@
 {% extends "painel/app.html" %}{% load static %}
 {% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/redes.css' %}">{% endblock %}
 {% block conteudo %}
-<div class="topo"><div><h1>Calendário de posts</h1><p>Posts agendados nas redes sociais da empresa. Clique num dia para agendar nele.</p></div>
-  {% if pode_criar %}<div class="acoes-linha"><a class="btn destaque" href="/admin/marketing/redes/novo">Novo post</a></div>{% endif %}</div>
+<div class="topo"><div><h1>Calendário editorial</h1><p>Posts, campanhas de e-mail e pautas de conteúdo num só lugar.</p></div>
+  <div class="acoes-linha">{% if pode_pauta %}<a class="btn claro" href="#nova-pauta" data-pauta-dia="">Nova pauta</a>{% endif %}{% if pode_campanha %}<a class="btn claro" href="/admin/marketing/campanhas/nova">Nova campanha de e-mail</a>{% endif %}{% if pode_criar %}<a class="btn destaque" href="/admin/marketing/redes/novo">Novo post</a>{% endif %}</div></div>
+{% if request.GET.aviso == "pauta" %}<div class="alerta erro">Para criar a pauta, informe o título e o dia.</div>{% endif %}
 {% if sem_contas %}<div class="alerta">Nenhuma rede ligada ainda. Ligue as redes da empresa em <a href="/admin/conversas/redes">Configurações → Redes sociais</a>.</div>{% endif %}
 <div class="card">
-  <div class="cal-topo"><a class="btn claro pequeno" href="?mes={{ anterior }}" aria-label="Mês anterior">←</a><h2>{{ titulo|capfirst }}</h2><a class="btn claro pequeno" href="?mes={{ proximo }}" aria-label="Próximo mês">→</a></div>
+  <div class="cal-topo"><a class="btn claro pequeno" href="?mes={{ anterior }}{% if ver %}&ver={{ ver }}{% endif %}" aria-label="Mês anterior">←</a><h2>{{ titulo|capfirst }}</h2><a class="btn claro pequeno" href="?mes={{ proximo }}{% if ver %}&ver={{ ver }}{% endif %}" aria-label="Próximo mês">→</a></div>
+  <nav class="chips-periodo cal-filtro" aria-label="Mostrar"><a href="?mes={{ mes }}" class="{% if not ver %}on{% endif %}">Tudo</a><a href="?mes={{ mes }}&ver=redes" class="{% if ver == 'redes' %}on{% endif %}">Redes sociais</a>{% if ve_email %}<a href="?mes={{ mes }}&ver=email" class="{% if ver == 'email' %}on{% endif %}">E-mail</a>{% endif %}<a href="?mes={{ mes }}&ver=pautas" class="{% if ver == 'pautas' %}on{% endif %}">Pautas</a></nav>
   <div class="cal">
     {% for d in semana %}<div class="cal-cab">{{ d }}</div>{% endfor %}
     {% for s in grade %}{% for c in s %}<div class="cal-dia{% if c.fora %} fora{% endif %}{% if c.hoje %} hoje{% endif %}">
-      <div class="cal-num">{% if pode_criar %}<a href="/admin/marketing/redes/novo?dia={{ c.dia|date:'Y-m-d' }}" title="Agendar neste dia">{{ c.dia.day }}</a>{% else %}{{ c.dia.day }}{% endif %}</div>
+      <div class="cal-num">{% if pode_criar %}<a href="/admin/marketing/redes/novo?dia={{ c.dia|date:'Y-m-d' }}" title="Agendar post neste dia">{{ c.dia.day }}</a>{% else %}{{ c.dia.day }}{% endif %}{% if pode_pauta %}<a class="cal-mais" href="#nova-pauta" data-pauta-dia="{{ c.dia|date:'Y-m-d' }}" title="Nova pauta neste dia" aria-label="Nova pauta em {{ c.dia|date:'d/m' }}">+</a>{% endif %}</div>
+      {% for pa in c.pautas %}<a class="cal-pauta {{ pa.situacao }}" href="/admin/marketing/pautas/{{ pa.id }}" title="{{ pa.get_canal_display }} · {{ pa.get_situacao_display }}{% if pa.responsavel %} · {{ pa.responsavel.nome }}{% endif %}"><span class="canal">{{ pa.get_canal_display|slice:":1" }}</span><span class="txt">{{ pa.titulo|truncatechars:40 }}</span></a>{% endfor %}
+      {% for cp in c.campanhas %}<a class="cal-email {{ cp.status }}" href="/admin/marketing/campanhas/{{ cp.id }}" title="Campanha de e-mail: {{ cp.assunto|default:cp.nome }} ({{ cp.get_status_display }})"><span class="hora">{% if cp.agendada_para %}{{ cp.agendada_para|time:"H:i" }}{% else %}{{ cp.iniciada_em|time:"H:i" }}{% endif %}</span><span class="arroba">@</span><span class="txt">{{ cp.nome|truncatechars:36 }}</span></a>{% endfor %}
       {% for p in c.posts %}<a class="cal-post {{ p.situacao }}" href="/admin/marketing/redes/{{ p.id }}" title="{{ p.texto|truncatechars:120 }}">
         <span class="hora">{{ p.agendado_para|time:"H:i" }}</span>
         {% for d in p.destinos.all %}<span class="rede-ponto {{ d.rede }}{% if d.situacao == 'falhou' %} falhou{% endif %}" title="{{ d.nome }}"></span>{% endfor %}
         <span class="txt">{{ p.texto|default:"(só imagem)"|truncatechars:40 }}</span></a>{% endfor %}
     </div>{% endfor %}{% endfor %}
   </div>
-  <div class="cal-legenda">{% for r, n in redes_legenda %}<span><i class="rede-ponto {{ r }}"></i> {{ n }}</span>{% endfor %}<span class="cal-post agendado">agendado</span><span class="cal-post publicado">publicado</span><span class="cal-post falhou">falhou</span><span class="cal-post rascunho">rascunho</span></div>
+  <div class="cal-legenda">{% for r, n in redes_legenda %}<span><i class="rede-ponto {{ r }}"></i> {{ n }}</span>{% endfor %}<span class="cal-post agendado">post agendado</span><span class="cal-post publicado">publicado</span><span class="cal-post falhou">falhou</span>{% if ve_email %}<span class="cal-email agendada">e-mail</span>{% endif %}<span class="cal-pauta ideia">pauta</span></div>
 </div>
-{% if rascunhos %}<div class="card"><h2>Rascunhos sem data</h2>
+<div class="cal-baixo">
+{% if pode_pauta %}<form method="post" action="/admin/marketing/pautas" class="card" id="nova-pauta">{% csrf_token %}<h2>Nova pauta</h2>
+  <p class="muted" style="font-size:13px;margin-top:-4px">Planeje o tema antes de produzir. Clique no <b>+</b> de um dia para preencher a data.</p>
+  <div class="campo"><label for="pa-titulo">Tema</label><input id="pa-titulo" name="titulo" maxlength="160" required placeholder="Ex.: Dica de segurança para condomínios"></div>
+  <div class="linha2"><div class="campo"><label for="pa-dia">Dia</label><input id="pa-dia" type="date" name="dia" required></div>
+    <div class="campo"><label for="pa-canal">Canal</label><select id="pa-canal" name="canal">{% for k, r in canais %}<option value="{{ k }}">{{ r }}</option>{% endfor %}</select></div></div>
+  <div class="campo"><label for="pa-resp">Responsável</label><select id="pa-resp" name="responsavel"><option value="">Ninguém ainda</option>{% for u in equipe %}<option value="{{ u.pk }}"{% if u.pk == request.usuario.pk %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select></div>
+  <div class="campo"><label for="pa-notas">Notas</label><textarea id="pa-notas" name="notas" rows="2" maxlength="4000"></textarea></div>
+  <button class="btn destaque">Adicionar ao calendário</button>
+</form>{% endif %}
+{% if rascunhos %}<div class="card"><h2>Posts em rascunho sem data</h2>
   {% for p in rascunhos %}<a class="rasc" href="/admin/marketing/redes/{{ p.id }}">{{ p.texto|default:"(sem texto)"|truncatechars:90 }} <span class="muted">· {{ p.criado_em|data_hora_br }}</span></a>{% endfor %}</div>{% endif %}
+</div>
 {% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+document.querySelectorAll("[data-pauta-dia]").forEach(function (a) {
+  a.addEventListener("click", function () {
+    var d = document.getElementById("pa-dia");
+    if (d && a.dataset.pautaDia) d.value = a.dataset.pautaDia;
+    setTimeout(function () { var t = document.getElementById("pa-titulo"); if (t) t.focus(); }, 50);
+  });
+});
+</script>{% endblock %}

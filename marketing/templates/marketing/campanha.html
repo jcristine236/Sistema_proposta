@@ -16,6 +16,11 @@
   <div class="card"><small>Descadastros</small><b>{{ descadastros }}</b></div>
   <div class="card"><small>Falhas</small><b>{{ r.falhas }}</b>{% if r.barrados %}<div class="muted" style="font-size:12px">+ {{ r.barrados }} barrado(s) antes do envio (e-mail inválido)</div>{% endif %}</div>
 </div>
+{% if ab %}<div class="card ab-card"><h2>Teste A/B do assunto {% if c.ab_vencedor %}<span class="selo ok">Venceu o {{ c.ab_vencedor|upper }}</span>{% else %}<span class="muted" style="font-weight:400;font-size:13px">· decide {% if ab_decidir_em %}em {{ ab_decidir_em|data_hora_br }}{% endif %} por {% if c.ab_criterio == "cliques" %}cliques{% else %}aberturas{% endif %}</span>{% endif %}</h2>
+  <div class="ab-grade">{% for v, x in ab.items %}<div class="ab-lado{% if c.ab_vencedor == v %} vence{% endif %}"><div class="ab-letra">{{ v|upper }}</div><div class="ab-assunto">{{ x.assunto }}</div>
+    <div class="ab-nums"><span><b>{{ x.taxa_abertura }}%</b> abriram</span><span><b>{{ x.taxa_clique }}%</b> clicaram</span><span class="muted">{{ x.enviados }} enviados</span></div></div>{% endfor %}</div>
+  {% if not c.ab_vencedor and c.status == "enviando" and pode_editar %}<form method="post" action="/admin/marketing/campanhas/{{ c.id }}/ab/decidir" style="margin-top:10px">{% csrf_token %}<button class="btn claro pequeno" data-confirmar="Escolher o vencedor agora e enviar para o resto do público?">Decidir agora</button></form>{% endif %}
+</div>{% endif %}
 <p class="muted" style="font-size:12.5px;margin-top:-6px">Aberturas são aproximadas: alguns programas de e-mail bloqueiam imagens e outros (como o Apple Mail) abrem tudo automaticamente. Cliques são o número mais confiável.</p>
 <nav class="chips-periodo" style="margin:10px 0 12px"><a href="?" class="{% if not filtro %}on{% endif %}">Todos</a><a href="?filtro=abertos" class="{% if filtro == 'abertos' %}on{% endif %}">Abriram</a><a href="?filtro=clicados" class="{% if filtro == 'clicados' %}on{% endif %}">Clicaram</a><a href="?filtro=falhas" class="{% if filtro == 'falhas' %}on{% endif %}">Não entregues</a></nav>
 <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Para</th><th>Situação</th><th>Enviado</th><th>Abriu</th><th>Clicou</th></tr></thead><tbody>

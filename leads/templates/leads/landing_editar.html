@@ -1,0 +1,38 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/leads.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/leads/landing" class="muted">← Landing pages</a><h1 style="margin-top:6px">{% if novo %}Nova landing page{% else %}{{ p.nome }}{% endif %}</h1>
+  {% if not novo %}<p>{{ p.visitas }} visita{{ p.visitas|pluralize }} · {{ p.conversoes }} lead{{ p.conversoes|pluralize }} · {{ p.taxa }}% de conversão</p>{% endif %}</div>
+  {% if not novo %}<div class="acoes-linha"><a class="btn claro" href="/lp/{{ p.slug }}?previa=1" target="_blank" rel="noopener">Ver prévia</a>
+    <form method="post" action="/admin/leads/landing/{{ p.id }}/excluir">{% csrf_token %}<button class="btn claro" data-confirmar="Excluir esta landing page? O endereço deixa de funcionar.">Excluir</button></form></div>{% endif %}</div>
+{% if erro %}<div class="alerta erro">{{ erro }}</div>{% elif salvo %}<div class="alerta ok">Salvo.{% if p.publicada %} A página está no ar.{% endif %}</div>{% endif %}
+{% if url and p.publicada %}<div class="card lp-endereco"><b>Endereço:</b> <input readonly value="{{ url }}" aria-label="Endereço da página" id="lp-url"> <button type="button" class="btn claro pequeno" id="lp-copiar">Copiar</button>
+  <div class="muted" style="font-size:12.5px;margin-top:6px">Em anúncios e posts, acrescente <span class="mono">?utm_source=instagram&amp;utm_campaign=janeiro</span> ao endereço: a origem aparece no lead.</div></div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="grade" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start">{% csrf_token %}
+  <div class="card"><h2>Conteúdo</h2>
+    <div class="campo"><label for="lp-titulo">Título (a promessa principal)</label><input id="lp-titulo" name="titulo" maxlength="140" required value="{{ p.titulo }}" placeholder="Ex.: Câmeras para condomínio com instalação em 48 horas"></div>
+    <div class="campo"><label for="lp-sub">Subtítulo</label><textarea id="lp-sub" name="subtitulo" rows="2" maxlength="300" placeholder="Para quem é e o que a pessoa ganha.">{{ p.subtitulo }}</textarea></div>
+    <div class="campo"><label for="lp-dest">Destaques <span class="muted">(um por linha, até 6)</span></label><textarea id="lp-dest" name="destaques" rows="4" placeholder="Monitoramento 24 horas&#10;Sem custo de instalação&#10;Atendimento em toda a região">{{ destaques_txt }}</textarea></div>
+    <div class="campo"><label for="lp-img">Imagem <span class="muted">(PNG, JPG ou WebP, até 5 MB)</span></label>{% if p.imagem %}<div style="display:flex;gap:10px;align-items:center;margin-bottom:6px"><img src="{{ p.imagem }}" alt="" style="max-height:70px;border-radius:6px"><label class="check-inline"><input type="checkbox" name="tirar_imagem" value="1"> Tirar a imagem</label></div>{% endif %}<input id="lp-img" type="file" name="imagem" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+    <div class="campo"><label for="lp-texto">Texto de apoio <span class="muted">(opcional; separe parágrafos com uma linha em branco)</span></label><textarea id="lp-texto" name="texto" rows="5" maxlength="3000">{{ p.texto }}</textarea></div>
+    <div class="linha2"><div class="campo"><label for="lp-prova">Depoimento <span class="muted">(opcional)</span></label><textarea id="lp-prova" name="prova_texto" rows="2" maxlength="400">{{ p.prova_texto }}</textarea></div>
+      <div class="campo"><label for="lp-autor">Quem disse</label><input id="lp-autor" name="prova_autor" maxlength="120" value="{{ p.prova_autor }}" placeholder="Ex.: Síndica do Residencial Vale Verde"></div></div>
+  </div>
+  <div class="card"><h2>Formulário e publicação</h2>
+    <div class="campo"><label for="lp-nome">Nome interno</label><input id="lp-nome" name="nome" maxlength="80" required value="{{ p.nome }}" placeholder="Ex.: Câmeras condomínio - janeiro"><div class="ajuda">Vira a origem do lead: “Landing page: {{ p.nome|default:'nome' }}”.</div></div>
+    <div class="campo"><label for="lp-form">Formulário</label><select id="lp-form" name="formulario"><option value="">Escolha...</option>{% for f in formularios %}<option value="{{ f.id }}"{% if p.formulario_id == f.id %} selected{% endif %}>{{ f.nome }}</option>{% endfor %}</select>
+      <div class="ajuda">{% if not formularios %}Nenhum formulário ativo. <a href="/admin/leads/formularios">Crie um</a>.{% else %}Os campos, a etiqueta, o responsável e a cadência vêm do formulário.{% endif %}</div></div>
+    <div class="campo"><label for="lp-chamada">Título do formulário <span class="muted">(opcional)</span></label><input id="lp-chamada" name="chamada" maxlength="120" value="{{ p.chamada }}" placeholder="Ex.: Receba um orçamento grátis"></div>
+    <div class="campo"><label for="lp-estilo">Visual</label><select id="lp-estilo" name="estilo">{% for k, r in estilos.items %}<option value="{{ k }}"{% if p.estilo == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select><div class="ajuda">Usa as cores e o logo da empresa.</div></div>
+    <div class="campo"><label for="lp-slug">Endereço</label><div style="display:flex;align-items:center;gap:4px"><span class="muted mono" style="font-size:12.5px">/lp/</span><input id="lp-slug" name="slug" maxlength="80" value="{{ p.slug }}" placeholder="gerado pelo título"></div></div>
+    <label class="check-inline" style="margin:8px 0 14px"><input type="checkbox" name="publicada" value="1"{% if p.publicada %} checked{% endif %}> Publicar (deixar no ar)</label>
+    <button class="btn destaque">Salvar</button>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+(function () { var b = document.getElementById("lp-copiar"); if (!b) return;
+  b.addEventListener("click", function () { var i = document.getElementById("lp-url"); i.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).catch(function () { document.execCommand("copy"); });
+    b.textContent = "Copiado"; }); })();
+</script>{% endblock %}

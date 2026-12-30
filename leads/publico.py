@@ -37,7 +37,7 @@ def _valor(dados, chave: str) -> str:
     return ""
 
 
-def _receber(fm: FormularioCaptura, dados, consentiu: bool, origem_extra: str = "") -> tuple[bool, str]:
+def _receber(fm: FormularioCaptura, dados, consentiu: bool, origem_extra: str = "", origem: str = "") -> tuple[bool, str]:
     """Valida e registra. Devolve (ok, problema)."""
     v = {k: _valor(dados, k) for k in FormularioCaptura.CAMPOS}
     for k in fm.obrigatorios:
@@ -51,7 +51,7 @@ def _receber(fm: FormularioCaptura, dados, consentiu: bool, origem_extra: str = 
         return False, "E-mail inválido."
     empresa = fm.empresa
     r = cp.registrar(empresa, cp.Dados(
-        origem=f"Formulário: {fm.nome}"[:60], organizacao=v["empresa"], cnpj=v["cnpj"], cidade=v["cidade"],
+        origem=(origem or f"Formulário: {fm.nome}")[:60], organizacao=v["empresa"], cnpj=v["cnpj"], cidade=v["cidade"],
         nome=v["nome"], email=v["email"], celular=v["celular"], cargo=v["cargo"],
         nota=" ".join(x for x in (v["mensagem"], origem_extra) if x), aceita_marketing=consentiu),
         usuario=fm.responsavel, etiqueta=fm.etiqueta)

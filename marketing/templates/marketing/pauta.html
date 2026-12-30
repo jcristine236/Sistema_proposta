@@ -1,0 +1,17 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><a href="/admin/marketing/redes?mes={{ mes }}" class="muted">← Calendário editorial</a><h1 style="margin-top:6px">{{ pa.titulo }}</h1><p>{{ pa.get_canal_display }} · {{ pa.dia|date:"d/m/Y" }} · {{ pa.get_situacao_display }}</p></div>
+  {% if pode %}<div class="acoes-linha">
+    {% if pa.canal == "email" %}<a class="btn claro" href="/admin/marketing/campanhas/nova?dia={{ pa.dia|date:'Y-m-d' }}">Criar a campanha</a>{% elif pa.canal == "redes" %}<a class="btn claro" href="/admin/marketing/redes/novo?dia={{ pa.dia|date:'Y-m-d' }}">Criar o post</a>{% endif %}
+    <form method="post" action="/admin/marketing/pautas/{{ pa.id }}/excluir">{% csrf_token %}<button class="btn claro" data-confirmar="Excluir esta pauta?">Excluir</button></form></div>{% endif %}</div>
+<form method="post" action="/admin/marketing/pautas/{{ pa.id }}/salvar" class="card" style="max-width:640px">{% csrf_token %}
+  <div class="campo"><label for="pa-titulo">Tema</label><input id="pa-titulo" name="titulo" maxlength="160" required value="{{ pa.titulo }}"{% if not pode %} disabled{% endif %}></div>
+  <div class="linha2"><div class="campo"><label for="pa-dia">Dia</label><input id="pa-dia" type="date" name="dia" required value="{{ pa.dia|date:'Y-m-d' }}"{% if not pode %} disabled{% endif %}></div>
+    <div class="campo"><label for="pa-canal">Canal</label><select id="pa-canal" name="canal"{% if not pode %} disabled{% endif %}>{% for k, r in canais %}<option value="{{ k }}"{% if pa.canal == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div></div>
+  <div class="linha2"><div class="campo"><label for="pa-sit">Situação</label><select id="pa-sit" name="situacao"{% if not pode %} disabled{% endif %}>{% for k, r in situacoes_pauta %}<option value="{{ k }}"{% if pa.situacao == k %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+    <div class="campo"><label for="pa-resp">Responsável</label><select id="pa-resp" name="responsavel"{% if not pode %} disabled{% endif %}><option value="">Ninguém</option>{% for u in equipe %}<option value="{{ u.pk }}"{% if pa.responsavel_id == u.pk %} selected{% endif %}>{{ u.nome }}</option>{% endfor %}</select></div></div>
+  <div class="campo"><label for="pa-notas">Notas</label><textarea id="pa-notas" name="notas" rows="5" maxlength="4000"{% if not pode %} disabled{% endif %}>{{ pa.notas }}</textarea></div>
+  {% if pode %}<button class="btn destaque">Salvar</button>{% endif %}
+</form>
+{% endblock %}

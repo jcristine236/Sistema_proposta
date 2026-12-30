@@ -1,0 +1,1 @@
+{% if x.pontuacao %}<a class="pts-selo{% if x.pontuacao >= 50 %} quente{% elif x.pontuacao >= 20 %} morno{% endif %}" href="/admin/marketing/leads-quentes" title="Pontuação de interesse (aberturas, cliques, respostas, visitas e formulários recentes)">{% if x.pontuacao >= 50 %}🔥 {% endif %}{{ x.pontuacao }} pts</a>{% endif %}

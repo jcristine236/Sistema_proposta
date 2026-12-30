@@ -1,0 +1,29 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Retorno do marketing</h1><p>Quanto cada campanha e cada origem de lead trouxe em negócios e vendas.</p></div></div>
+<nav class="chips-periodo" style="margin:0 0 12px">{% for k, r in periodos %}<a href="?periodo={{ k }}" class="{% if periodo == k %}on{% endif %}">{{ r }}</a>{% endfor %}</nav>
+{% if not tem_comercial %}<div class="alerta">O módulo Comercial está desligado nesta empresa: sem negócios, não há vendas para atribuir.</div>{% endif %}
+<div class="numeros">
+  <div class="card"><small>Vendido por campanhas</small><b>{{ tot.valor_ganho|brl }}</b><span> · {{ tot.ganhos }} venda{{ tot.ganhos|pluralize }}</span></div>
+  <div class="card"><small>Negócios gerados</small><b>{{ tot.negocios }}</b></div>
+  <div class="card"><small>Em negociação</small><b>{{ tot.valor_aberto|brl }}</b></div>
+</div>
+<div class="card"><h2>Por campanha de e-mail</h2>
+  <p class="muted" style="font-size:12.5px;margin-top:-4px">Um negócio conta para a última campanha que o contato abriu ou clicou nos {{ janela }} dias antes de o negócio ser criado. Cada negócio conta uma vez só.</p>
+  <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Campanha</th><th>Negócios</th><th>Vendas</th><th>Conversão</th><th>Vendido</th><th>Em aberto</th></tr></thead><tbody>
+  {% for x in campanhas %}<tr><td><a href="/admin/marketing/campanhas/{{ x.campanha.id }}"><b>{{ x.campanha.nome }}</b></a><div class="muted" style="font-size:12.5px">{{ x.campanha.assunto }}{% if x.campanha.iniciada_em %} · {{ x.campanha.iniciada_em|data_br }}{% endif %}</div>
+    <details class="ret-lista"><summary>ver negócios</summary>{% for n in x.lista %}<a href="/admin/comercial/negocios/{{ n.id }}">{{ n.titulo }} <span class="muted">· {% if n.status == "ganho" %}ganho{% elif n.status == "perdido" %}perdido{% else %}aberto{% endif %} · {{ n.valor|brl }}</span></a>{% endfor %}</details></td>
+    <td>{{ x.negocios }}</td><td>{{ x.ganhos }}</td><td>{{ x.conversao }}%</td><td><b>{{ x.valor_ganho|brl }}</b></td><td class="muted">{{ x.valor_aberto|brl }}</td></tr>
+  {% empty %}<tr><td colspan="6" class="vazio">Nenhum negócio ligado a campanhas neste período ainda. Os negócios aparecem aqui quando um contato que abriu ou clicou numa campanha vira oportunidade.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>Por origem do lead</h2>
+  <p class="muted" style="font-size:12.5px;margin-top:-4px">Pela origem gravada no contato: landing pages, formulários, Google Maps, planilhas, indicação...</p>
+  <div class="tabela-wrap"><table class="tabela"><thead><tr><th>Origem</th><th>Negócios</th><th>Vendas</th><th>Conversão</th><th style="width:30%">Vendido</th></tr></thead><tbody>
+  {% for x in origens %}<tr><td><b>{{ x.origem }}</b></td><td>{{ x.negocios }}</td><td>{{ x.ganhos }}</td><td>{{ x.conversao }}%</td>
+    <td><div class="ret-barra"><span>{{ x.valor_ganho|brl }}</span><div class="barra"><i style="width:{{ x.pct }}%"></i></div></div></td></tr>
+  {% empty %}<tr><td colspan="5" class="vazio">Nenhum negócio criado neste período.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+{% endblock %}

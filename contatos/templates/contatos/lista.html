@@ -20,7 +20,7 @@
   <div class="tabela-wrap"><table class="tabela">
     <thead><tr><th>Empresa</th><th>Contato principal</th><th>Pessoas</th><th>Propostas</th><th>Dono</th></tr></thead>
     <tbody>{% for c in empresas %}<tr>
-      <td><a href="/admin/contatos/empresas/{{ c.id }}">{{ c.organizacao }}</a>{% if c.cnpj %}<div class="mono muted" style="font-size:12px">{{ c.cnpj }}</div>{% endif %}{% include "contatos/_etqs.html" with lista=c.etiquetas.all %}</td>
+      <td><a href="/admin/contatos/empresas/{{ c.id }}">{{ c.organizacao }}</a> {% include "contatos/_pontuacao.html" with x=c %}{% if c.cnpj %}<div class="mono muted" style="font-size:12px">{{ c.cnpj }}</div>{% endif %}{% include "contatos/_etqs.html" with lista=c.etiquetas.all %}</td>
       <td style="font-size:13px">{{ c.responsavel|default_if_none:"" }}{% if c.email %}<div class="muted">{{ c.email }}</div>{% endif %}</td>
       <td>{{ c.n_pessoas }}</td><td>{{ c.n_propostas }}</td>
       <td class="muted" style="font-size:13px">{{ c.dono.nome|default:"—" }}</td>
@@ -48,7 +48,7 @@
   <div class="tabela-wrap"><table class="tabela">
     <thead><tr><th>Pessoa</th><th>Empresa</th><th>Contato</th><th>Dono</th></tr></thead>
     <tbody>{% for p in pessoas %}<tr>
-      <td><a href="/admin/contatos/pessoas/{{ p.id }}">{{ p.nome }}</a>{% if p.cargo %}<div class="muted" style="font-size:12.5px">{{ p.cargo }}</div>{% endif %}{% include "contatos/_etqs.html" with lista=p.etiquetas.all %}</td>
+      <td><a href="/admin/contatos/pessoas/{{ p.id }}">{{ p.nome }}</a> {% include "contatos/_pontuacao.html" with x=p %}{% if p.cargo %}<div class="muted" style="font-size:12.5px">{{ p.cargo }}</div>{% endif %}{% include "contatos/_etqs.html" with lista=p.etiquetas.all %}</td>
       <td>{% if p.organizacao %}<a href="/admin/contatos/empresas/{{ p.organizacao.id }}" style="font-weight:500">{{ p.organizacao.organizacao }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
       <td style="font-size:13px">{{ p.email|default_if_none:"" }}{% if p.celular %}<div class="muted">{{ p.celular }}</div>{% endif %}</td>
       <td class="muted" style="font-size:13px">{{ p.dono.nome|default:"—" }}</td>

@@ -1,0 +1,35 @@
+{% extends "painel/app.html" %}{% load static %}
+{% block head_pagina %}<link rel="stylesheet" href="{% static 'css/crm.css' %}"><link rel="stylesheet" href="{% static 'css/marketing.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="topo"><div><h1>Leads quentes</h1><p>Quem mais mostrou interesse nos últimos {{ a.janela_dias }} dias. Comece por cima.</p></div>
+  {% if pode_ajustar %}<form method="post" action="/admin/marketing/leads-quentes/ajustar">{% csrf_token %}<input type="hidden" name="acao" value="recalcular"><button class="btn claro">Recalcular agora</button></form>{% endif %}</div>
+{% if aviso %}<div class="alerta ok">{{ aviso }}</div>{% endif %}
+<div class="numeros">
+  <div class="card"><small>🔥 Quentes</small><b>{{ contagem.quente }}</b><span> · {{ a.quente }}+ pontos</span></div>
+  <div class="card"><small>Mornos</small><b>{{ contagem.morno }}</b><span> · {{ a.morno }} a {{ a.quente|add:"-1" }}</span></div>
+</div>
+<nav class="chips-periodo" style="margin:6px 0 12px">
+  <a href="?faixa=quente{% if meus %}&meus=1{% endif %}" class="{% if faixa == 'quente' %}on{% endif %}">Quentes</a>
+  <a href="?faixa=morno{% if meus %}&meus=1{% endif %}" class="{% if faixa == 'morno' %}on{% endif %}">Quentes e mornos</a>
+  <a href="?faixa=todos{% if meus %}&meus=1{% endif %}" class="{% if faixa == 'todos' %}on{% endif %}">Todos com pontos</a>
+  <a href="?faixa={{ faixa }}{% if not meus %}&meus=1{% endif %}" class="{% if meus %}on{% endif %}">Só os meus</a>
+</nav>
+<div class="tabela-wrap"><table class="tabela"><thead><tr><th>Lead</th><th style="width:200px">Pontuação</th><th>Por quê</th><th>Dono</th></tr></thead><tbody>
+{% for x in linhas %}<tr>
+  <td><a href="{{ x.link }}"><b>{{ x.nome }}</b></a>{% if x.sub %}<div class="muted" style="font-size:12.5px">{{ x.sub }}</div>{% endif %}</td>
+  <td><div class="pts-linha"><span class="pts-selo {{ x.faixa }}">{% if x.faixa == "quente" %}🔥 {% endif %}{{ x.pontos }}</span><div class="barra"><i style="width:{{ x.pontos }}%"></i></div></div></td>
+  <td style="font-size:12.5px">{% for m in x.motivos %}<span class="pts-motivo">{{ m.nome }}{% if m.vezes > 1 %} ×{{ m.vezes }}{% endif %} <b>+{{ m.pontos }}</b></span>{% empty %}<span class="muted">abra o perfil</span>{% endfor %}</td>
+  <td class="muted" style="font-size:13px">{{ x.dono.nome|default:"—" }}</td>
+</tr>{% empty %}<tr><td colspan="4" class="vazio">Ninguém nesta faixa ainda. A pontuação sobe quando os contatos abrem e clicam nos e-mails, respondem, visitam propostas ou preenchem formulários.</td></tr>{% endfor %}
+</tbody></table></div>
+<details class="card" style="margin-top:16px"{% if not linhas %} open{% endif %}><summary><b>Como a pontuação funciona</b></summary>
+  <p class="muted" style="font-size:13px">Conta só o que aconteceu nos últimos {{ a.janela_dias }} dias, até 100 pontos. Cada sinal conta poucas vezes, para um único contato que abre muito não passar na frente de quem clicou e respondeu. Quem pediu para sair ou teve o e-mail devolvido fica com 0. Na automação <a href="/admin/automacoes/nova?modelo=quente">“Lead quente → ligar hoje”</a>, o dono recebe uma tarefa assim que o lead fica quente.</p>
+  {% if pode_ajustar %}<form method="post" action="/admin/marketing/leads-quentes/ajustar">{% csrf_token %}
+    <div class="pts-pesos">{% for k, v in pesos.items %}<div class="campo"><label for="peso-{{ k }}">{% for kk, n in nomes.items %}{% if kk == k %}{{ n }}{% endif %}{% endfor %}</label><input id="peso-{{ k }}" type="number" name="peso_{{ k }}" min="0" max="50" value="{{ v }}"> <span class="muted" style="font-size:12px">pontos (até {% for kk, l in limites.items %}{% if kk == k %}{{ l }}{% endif %}{% endfor %}×)</span></div>{% endfor %}</div>
+    <div class="pts-pesos"><div class="campo"><label for="pt-janela">Olhar os últimos</label><input id="pt-janela" type="number" name="janela_dias" min="7" max="180" value="{{ a.janela_dias }}"> <span class="muted" style="font-size:12px">dias</span></div>
+      <div class="campo"><label for="pt-quente">Quente a partir de</label><input id="pt-quente" type="number" name="quente" min="5" max="100" value="{{ a.quente }}"></div>
+      <div class="campo"><label for="pt-morno">Morno a partir de</label><input id="pt-morno" type="number" name="morno" min="1" max="99" value="{{ a.morno }}"></div></div>
+    <button class="btn destaque">Salvar regras e recalcular</button>
+  </form>{% endif %}
+</details>
+{% endblock %}

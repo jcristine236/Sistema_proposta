@@ -10,6 +10,8 @@ ICONE_FONTES = '<path d="M12 5v14M5 12h14"></path>'
 ICONE_MAPA = '<path d="M12 21s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle>'
 ICONE_LINKEDIN = '<rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 014 0v4M12 10v7"></path>'
 ICONE_PLANILHA = '<rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M4 9h16M4 15h16M10 3v18"></path>'
+ICONE_LANDING = ('<rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 8h18"></path>'
+                 '<path d="M7 12h6M7 16h4"></path><rect x="15" y="12" width="3" height="5" rx="1"></rect>')
 ICONE_FORM = '<rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path>'
 ICONE_PAINEL = '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path>'
 
@@ -33,6 +35,7 @@ MODULO = Modulo(
                  departamento="leads", ordem=14),
         ItemMenu("/admin/leads/formularios", "Formulários e integrações", ICONE_FORM, "leads", departamento="leads",
                  ordem=15),
+        ItemMenu("/admin/leads/landing", "Landing pages", ICONE_LANDING, "leads", departamento="marketing", ordem=6),
         ItemMenu("/admin/leads/painel", "Painel de leads", ICONE_PAINEL, "leads", departamento="leads",
                  secao="relatorios", ordem=20),
         ItemMenu("/admin/relatorios/leads", "Relatórios", ICONE_RELATORIO, "leads", departamento="leads",

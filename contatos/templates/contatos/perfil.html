@@ -6,7 +6,7 @@
     <a href="/admin/contatos?aba={% if pessoa %}pessoas{% else %}empresas{% endif %}" class="muted">← Contatos</a>
     <div class="perfil-topo" style="margin-top:8px">
       <div class="avatar{% if pessoa %} pessoa{% endif %}">{{ nome|slice:":1"|upper }}</div>
-      <div><h1>{{ nome }}</h1>
+      <div><h1>{{ nome }} {% include "contatos/_pontuacao.html" with x=r %}</h1>
         <p>{% if pessoa %}{{ r.cargo|default:"Pessoa" }}{% if r.organizacao %} · <a href="/admin/contatos/empresas/{{ r.organizacao.id }}">{{ r.organizacao.organizacao }}</a>{% endif %}{% else %}{{ r.razao_social|default:"Empresa cliente" }}{% if r.cnpj %} · <span class="mono">{{ r.cnpj }}</span>{% endif %}{% endif %} · desde {{ r.criado_em|data_br }}</p>
         {% include "contatos/_etqs.html" with lista=r.etiquetas.all %}
       </div>

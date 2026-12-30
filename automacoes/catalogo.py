@@ -53,6 +53,9 @@ GATILHOS = {g.chave: g for g in [
     Gatilho("email_clicado", "Clicou num link do e-mail", "Marketing",
             "Quando o contato clica num link de e-mail de cadência ou campanha.", evento="marketing.email_clicado",
             modulo="marketing", sujeito="contato"),
+    Gatilho("lead_quente", "Lead ficou quente", "Marketing",
+            "Quando a pontuação do lead passa da faixa “quente” (aberturas, cliques, respostas, visitas e "
+            "formulários recentes).", evento="marketing.lead_quente", modulo="marketing", sujeito="contato"),
 ]}
 
 NOMES_PARAMS = {"dias": "Dias", "funil": "Funil", "etapa": "Etapa", "valor_min": "Valor mínimo (R$)",
@@ -102,6 +105,10 @@ MODELOS = [
     {"id": "respondeu", "nome": "Respondeu → negociação", "descricao": "Respondeu e-mail → nota e etiqueta “Respondeu”.",
      "gatilho": "email_respondido", "params": {},
      "acoes": [{"tipo": "etiqueta", "etiqueta": "Respondeu"}, {"tipo": "nota", "texto": "Respondeu um e-mail (automação)."}]},
+    {"id": "quente", "nome": "Lead quente → ligar hoje", "descricao": "Lead ficou quente → tarefa de ligar para o dono.",
+     "gatilho": "lead_quente", "params": {},
+     "acoes": [{"tipo": "tarefa", "titulo": "Lead quente: ligar para {titulo}", "tarefa": "ligar", "em_dias": 0},
+               {"tipo": "etiqueta", "etiqueta": "Lead quente"}]},
     {"id": "ganho", "nome": "Pós-venda do cliente novo", "descricao": "Negócio ganho → etiqueta Cliente e tarefa de onboarding.",
      "gatilho": "negocio_ganho", "params": {},
      "acoes": [{"tipo": "etiqueta", "etiqueta": "Cliente"},

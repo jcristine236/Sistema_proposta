@@ -58,3 +58,23 @@ def inscrever_em_cadencia(empresa, cadencia_id, contato=None, pessoa=None, respo
         return False, "Cadência não encontrada."
     i, problema = inscrever(c, contato=contato, pessoa=pessoa, responsavel=responsavel)
     return bool(i), problema
+
+
+@fornecer("marketing.leads_quentes", modulo="marketing")
+def leads_quentes(empresa, usuario, limite=5):
+    """Para o Meu dia: os leads quentes do vendedor (dono da pessoa ou da empresa)."""
+    from django.db.models import Q
+
+    from contatos.models import Contato, Pessoa
+    from marketing.pontuacao import ajustes
+
+    corte = ajustes(empresa).quente
+    saida = [{"nome": p.nome, "sub": p.organizacao.organizacao if p.organizacao else "", "pontos": p.pontuacao,
+              "link": f"/admin/contatos/pessoas/{p.id}"}
+             for p in Pessoa.objects.filter(empresa=empresa, excluido_em__isnull=True, pontuacao__gte=corte)
+             .filter(Q(dono=usuario) | Q(dono__isnull=True, organizacao__dono=usuario))
+             .select_related("organizacao").order_by("-pontuacao")[:limite]]
+    saida += [{"nome": c.organizacao, "sub": "Empresa", "pontos": c.pontuacao, "link": f"/admin/contatos/empresas/{c.id}"}
+              for c in Contato.objects.filter(empresa=empresa, excluido_em__isnull=True, pontuacao__gte=corte,
+                                              dono=usuario).order_by("-pontuacao")[:limite]]
+    return sorted(saida, key=lambda x: -x["pontos"])[:limite]

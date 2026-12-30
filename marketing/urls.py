@@ -1,6 +1,6 @@
 from django.urls import path
 
-from marketing.views import cadencias, campanhas, config, m365, modelos, publico, redes
+from marketing.views import cadencias, campanhas, config, crescimento, m365, modelos, publico, redes
 
 urlpatterns = [
     # Público (links dentro do e-mail)
@@ -10,6 +10,13 @@ urlpatterns = [
     # Painel
     path("admin/marketing/envio", config.envio),
     path("admin/marketing/redes", redes.calendario),
+    path("admin/marketing/leads-quentes", crescimento.leads_quentes),
+    path("admin/marketing/leads-quentes/ajustar", crescimento.ajustar_pontuacao),
+    path("admin/marketing/retorno", crescimento.retorno),
+    path("admin/marketing/pautas", redes.salvar_pauta),
+    path("admin/marketing/pautas/<str:pid>", redes.pauta),
+    path("admin/marketing/pautas/<str:pid>/salvar", redes.salvar_pauta),
+    path("admin/marketing/pautas/<str:pid>/excluir", redes.excluir_pauta),
     path("admin/marketing/redes/central", redes.central),
     path("admin/marketing/redes/novo", redes.editor),
     path("admin/marketing/redes/midia/<str:mid>", redes.midia),
@@ -38,6 +45,7 @@ urlpatterns = [
     path("admin/marketing/campanhas/<str:cid>", campanhas.detalhe),
     path("admin/marketing/campanhas/<str:cid>/editar", campanhas.editar),
     path("admin/marketing/campanhas/<str:cid>/cancelar", campanhas.cancelar),
+    path("admin/marketing/campanhas/<str:cid>/ab/decidir", campanhas.decidir_ab_agora),
     path("admin/marketing/campanhas/<str:cid>/excluir", campanhas.excluir),
     path("admin/marketing/descadastros", campanhas.descadastros),
     path("admin/marketing/cadencias", cadencias.lista),

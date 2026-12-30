@@ -161,3 +161,16 @@ def contatos_clientes(empresa, contato_ids=None, pessoa_ids=None):
         return set()
     return set(Proposta.objects.filter(empresa=empresa, status=StatusProposta.ACEITA, contato_id__in=list(contato_ids))
                .values_list("contato_id", flat=True))
+
+
+@fornecer("propostas.visitas_por_contato", modulo="propostas")
+def visitas_por_contato(empresa, desde):
+    """Para a pontuação de leads: quantas sessões de leitura de propostas cada empresa-cliente teve desde `desde`."""
+    from django.db.models import Count
+
+    from propostas.models import Visualizacao
+
+    linhas = (Visualizacao.objects.filter(proposta__empresa=empresa, proposta__contato__isnull=False,
+                                          iniciada_em__gte=desde)
+              .values("proposta__contato_id").annotate(n=Count("id")).order_by())
+    return {r["proposta__contato_id"]: r["n"] for r in linhas}

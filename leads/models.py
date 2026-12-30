@@ -191,3 +191,45 @@ class ImportacaoPlanilha(models.Model):
 
     class Meta:
         ordering = ["-criado_em"]
+
+
+class PaginaCaptura(models.Model):
+    """Landing page pública (/lp/<slug>) com um formulário de captura: quem preenche vira lead."""
+
+    ESTILOS = {"claro": "Claro", "escuro": "Escuro (cor da marca)", "destaque": "Destaque suave"}
+
+    id = _pk()
+    empresa = models.ForeignKey("nucleo.Empresa", on_delete=models.CASCADE, related_name="+")
+    nome = models.CharField(max_length=80)  # interno: "Câmeras para condomínios - jan"
+    slug = models.SlugField(max_length=80, unique=True)
+    formulario = models.ForeignKey(FormularioCaptura, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name="paginas")
+    publicada = models.BooleanField(default=False)
+    titulo = models.CharField(max_length=140, default="")
+    subtitulo = models.CharField(max_length=300, blank=True, default="")
+    destaques = models.JSONField(default=list, blank=True)  # até 6 frases curtas
+    texto = models.TextField(blank=True, default="")
+    imagem = models.CharField(max_length=120, blank=True, default="")  # /uploads/<arquivo>
+    chamada = models.CharField(max_length=120, blank=True, default="")  # título do quadro do formulário
+    prova_texto = models.CharField(max_length=400, blank=True, default="")  # depoimento
+    prova_autor = models.CharField(max_length=120, blank=True, default="")
+    estilo = models.CharField(max_length=10, default="escuro")
+    visitas = models.PositiveIntegerField(default=0)
+    conversoes = models.PositiveIntegerField(default=0)
+    criado_por = models.ForeignKey("nucleo.Usuario", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    criado_em = models.DateTimeField(auto_now_add=True)
+    atualizado_em = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
+
+    def __str__(self):
+        return self.nome
+
+    @property
+    def taxa(self):
+        return round(100 * self.conversoes / self.visitas, 1) if self.visitas else 0
+
+    @property
+    def origem(self) -> str:
+        return f"Landing page: {self.nome}"[:60]

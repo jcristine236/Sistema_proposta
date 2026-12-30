@@ -352,3 +352,19 @@ def contatos_clientes(empresa, contato_ids=None, pessoa_ids=None):
             "contato_id", "pessoa_id"):
         ids.update(x for x in (c, p) if x)
     return ids
+
+
+@fornecer("comercial.negocios_periodo", modulo="comercial")
+def negocios_periodo(empresa, desde, ate=None):
+    """Para o retorno do Marketing: negócios criados no período, com o contato e a pessoa ligados."""
+    from comercial.models import Negocio
+
+    qs = Negocio.objects.filter(empresa=empresa, excluido_em__isnull=True, criado_em__gte=desde)
+    if ate is not None:
+        qs = qs.filter(criado_em__lt=ate)
+    return [{"id": n.id, "titulo": n.titulo, "contato_id": n.contato_id, "pessoa_id": n.pessoa_id,
+             "status": n.status, "valor": float(n.valor_mensal + n.valor_unico), "valor_mensal": float(n.valor_mensal),
+             "valor_unico": float(n.valor_unico), "criado_em": n.criado_em, "fechado_em": n.fechado_em,
+             "origem": n.origem or ""}
+            for n in qs.only("id", "titulo", "contato_id", "pessoa_id", "status", "valor_mensal", "valor_unico",
+                             "criado_em", "fechado_em", "origem")[:20000]]

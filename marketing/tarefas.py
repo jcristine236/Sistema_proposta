@@ -35,10 +35,24 @@ def disparar_campanha(trabalho, campanha_id):
             except IntegrityError:  # já criado numa tentativa anterior
                 pass
         pendentes = list(Envio.objects.filter(campanha=c, estado=EstadoEnvio.FILA))
+        if c.tem_ab and not c.ab_vencedor:
+            from marketing import ab
+
+            pendentes = ab.separar_amostra(c, pendentes)
         envio.agendar_lotes(c.empresa, pendentes)
         if not pendentes:
             Campanha.objects.filter(pk=c.pk).update(status=StatusCampanha.ENVIADA, concluida_em=timezone.now())
         return {"destinatarios": len(lista)}
+
+
+@tarefa("marketing.decidir_ab", modulo="marketing", max_tentativas=3)
+def decidir_ab(trabalho, campanha_id):
+    from marketing import ab
+
+    c = Campanha.objects.filter(pk=campanha_id, empresa=trabalho.empresa).select_related("empresa").first()
+    if c is None:
+        return {"vencedor": ""}
+    return {"vencedor": ab.decidir(c)}
 
 
 def _fechar_campanhas(ids):
@@ -231,3 +245,16 @@ def publicar_post(trabalho, post_id):
         enfileirar("marketing.publicar_post", empresa=post.empresa, executar_em=quando,
                    chave=f"post:{post.id}:espera:{int(quando.timestamp())}", post_id=post.id)
     return {"resultado": resultado}
+
+
+@periodica("marketing.pontuacao", a_cada=timedelta(hours=1), modulo=None)
+def pontuar_leads(trabalho):
+    from marketing.pontuacao import recalcular
+    from nucleo.models import Empresa
+    from nucleo.modulos import ligado
+
+    n = 0
+    for empresa in Empresa.objects.filter(ativo=True):
+        if ligado(empresa, "marketing"):
+            n += recalcular(empresa)["ficaram_quentes"]
+    return {"ficaram_quentes": n}

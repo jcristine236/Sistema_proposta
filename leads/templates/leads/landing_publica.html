@@ -1,0 +1,42 @@
+{% extends "painel/base.html" %}{% load static %}
+{% block titulo %}{{ p.titulo }} · {{ empresa.nome }}{% endblock %}
+{% block head %}<meta name="description" content="{{ p.subtitulo|default:p.titulo }}"><meta property="og:title" content="{{ p.titulo }}"><meta property="og:description" content="{{ p.subtitulo }}">{% if p.imagem %}<meta property="og:image" content="{{ p.imagem }}">{% endif %}
+<link rel="stylesheet" href="{% static 'css/landing.css' %}">{% if previa %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
+{% block corpo %}
+<div class="lp lp-{{ p.estilo }}" style="{{ tema }}">
+  {% if previa %}<div class="lp-previa">Prévia{% if not p.publicada %}: esta página ainda não está publicada{% endif %}. Visitas da prévia não contam.</div>{% endif %}
+  <header class="lp-topo"><div class="lp-largura">{% if logo %}<img src="{{ logo }}" alt="{{ empresa.nome }}" class="lp-logo">{% else %}<b class="lp-marca">{{ empresa.nome }}</b>{% endif %}</div></header>
+  <section class="lp-heroi"><div class="lp-largura lp-colunas">
+    <div class="lp-texto">
+      <h1>{{ p.titulo }}</h1>
+      {% if p.subtitulo %}<p class="lp-sub">{{ p.subtitulo }}</p>{% endif %}
+      {% if p.destaques %}<ul class="lp-destaques">{% for d in p.destaques %}<li>{{ d }}</li>{% endfor %}</ul>{% endif %}
+      {% if p.imagem %}<img src="{{ p.imagem }}" alt="" class="lp-imagem">{% endif %}
+    </div>
+    <div class="lp-form" id="formulario">
+      {% if enviado %}<h2>Obrigado!</h2><p>{{ fm.agradecimento }}</p>
+      {% elif not fm %}<h2>Em breve</h2><p>O formulário desta página ainda não foi ligado.</p>
+      {% else %}
+        <h2>{{ p.chamada|default:fm.titulo }}</h2>{% if fm.texto %}<p class="lp-form-sub">{{ fm.texto }}</p>{% endif %}
+        {% if erro %}<div class="alerta erro">{{ erro }}</div>{% endif %}
+        <form method="post" data-enviando="Enviando...">
+          {% for k, rotulo, obrig, valor in campos %}<div class="campo"><label for="c_{{ k }}">{{ rotulo }}{% if obrig %} *{% endif %}</label>
+            {% if k == "mensagem" %}<textarea id="c_{{ k }}" name="{{ k }}" maxlength="400"{% if obrig %} required{% endif %}>{{ valor }}</textarea>
+            {% else %}<input id="c_{{ k }}" name="{{ k }}" value="{{ valor }}" maxlength="200"{% if k == "email" %} type="email" autocomplete="email"{% elif k == "celular" %} type="tel" autocomplete="tel"{% elif k == "nome" %} autocomplete="name"{% elif k == "empresa" %} autocomplete="organization"{% endif %}{% if obrig %} required{% endif %}>{% endif %}</div>{% endfor %}
+          {% for k, v in utm.items %}{% if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+          <div class="lp-isca" aria-hidden="true"><label>Não preencha<input name="site_url" tabindex="-1" autocomplete="off"></label></div>
+          {% if fm.pedir_consentimento %}<label class="check-inline lp-consent"><input type="checkbox" name="consentimento" value="1"> Aceito receber comunicações de {{ empresa.nome }}</label>{% endif %}
+          <button class="btn destaque lp-botao">{{ fm.botao }}</button>
+          <p class="lp-lgpd">Seus dados são usados por {{ empresa.nome }} para falar com você sobre o seu pedido. Você pode pedir para sair a qualquer momento.</p>
+        </form>
+      {% endif %}
+    </div>
+  </div></section>
+  {% if paragrafos or p.prova_texto %}<section class="lp-corpo"><div class="lp-largura lp-estreito">
+    {% for par in paragrafos %}<p>{{ par|linebreaksbr }}</p>{% endfor %}
+    {% if p.prova_texto %}<blockquote class="lp-prova">“{{ p.prova_texto }}”{% if p.prova_autor %}<cite>{{ p.prova_autor }}</cite>{% endif %}</blockquote>{% endif %}
+    {% if fm and not enviado %}<a class="btn destaque lp-botao-baixo" href="#formulario">{{ fm.botao }}</a>{% endif %}
+  </div></section>{% endif %}
+  <footer class="lp-rodape"><div class="lp-largura">© {% now "Y" %} {{ empresa.nome }}</div></footer>
+</div>
+{% endblock %}

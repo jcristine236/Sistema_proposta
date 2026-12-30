@@ -45,3 +45,25 @@
 .passos-m365 .instr { margin: 12px 0; padding-left: 20px; font-size: 14px; line-height: 1.75; }
 .passos-m365 .linha2 { align-items: end; }
 .codigo { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; font-size: 12.5px; overflow-x: auto; white-space: pre; }
+
+/* Teste A/B do assunto */
+.ab-card{margin-bottom:14px}
+.ab-grade{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ab-lado{border:1px solid var(--borda,#e3e6ea);border-radius:10px;padding:12px 14px;position:relative}
+.ab-lado.vence{border-color:#16a34a;background:#f0fdf4}
+.ab-letra{position:absolute;top:10px;right:12px;font-weight:800;color:var(--muted,#667085)}
+.ab-assunto{font-weight:600;margin-right:24px;margin-bottom:8px}
+.ab-nums{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+@media (max-width:640px){.ab-grade{grid-template-columns:1fr}}
+.ab-card .selo.ok{color:#15803d;border:1px solid #b9dfc8;background:#eef8f2;padding:2px 8px;border-radius:999px;font-size:12px;vertical-align:middle}
+
+/* Leads quentes e retorno */
+.pts-linha { display: flex; align-items: center; gap: 8px; }
+.pts-linha .barra { flex: 1; }
+.pts-motivo { display: inline-block; background: #f8fafc; border: 1px solid var(--line, #e3e6ea); border-radius: 6px; padding: 1px 6px; margin: 0 4px 4px 0; }
+.pts-pesos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+.pts-pesos input[type=number] { width: 80px; }
+.ret-lista { font-size: 12.5px; margin-top: 4px; }
+.ret-lista summary { cursor: pointer; color: var(--accent-ink, #2563eb); }
+.ret-lista a { display: block; padding: 2px 0; }
+.ret-barra { display: flex; flex-direction: column; gap: 4px; }

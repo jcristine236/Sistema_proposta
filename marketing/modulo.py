@@ -2,6 +2,9 @@
 
 from nucleo.modulos import ItemMenu, Modulo, Permissao
 
+ICONE_QUENTE = ('<path d="M12 22c4 0 7-3 7-7 0-3-2-5.5-3.5-7.5-.5 2-1.5 3-3 3.5C13 7 12 4 9 2c0 4-4 6.5-4 11 0 5 3 9 7 9z">'
+                '</path>')
+ICONE_RETORNO = '<path d="M3 17l6-6 4 4 8-8"></path><path d="M15 7h6v6"></path>'
 ICONE_MODELO = '<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path>'
 ICONE_CADENCIA = '<path d="M4 6h4v4H4zM10 14h4v4h-4zM16 6h4v4h-4z"></path><path d="M8 8h8M12 10v4"></path>'
 ICONE_NOVA = '<path d="M22 2L11 13"></path><path d="M22 2l-7 20-4-9-9-4z"></path>'
@@ -42,10 +45,14 @@ MODULO = Modulo(
                  departamento="marketing", ordem=9, favorito_padrao=False),
         ItemMenu("/admin/marketing/redes/novo", "Novo post", ICONE_NOVO_POST, "redes", acao="criar",
                  departamento="marketing", ordem=13),
-        ItemMenu("/admin/marketing/redes", "Calendário de posts", ICONE_REDES, "redes", departamento="marketing",
-                 ordem=14),
+        ItemMenu("/admin/marketing/redes", "Calendário editorial", ICONE_REDES, "redes", departamento="marketing",
+                 ordem=8),
         ItemMenu("/admin/marketing/painel", "Painel de marketing", ICONE_PAINEL, "emails", departamento="marketing",
                  secao="relatorios", ordem=20),
+        ItemMenu("/admin/marketing/leads-quentes", "Leads quentes", ICONE_QUENTE, "emails", departamento="marketing",
+                 ordem=7),
+        ItemMenu("/admin/marketing/retorno", "Retorno das campanhas", ICONE_RETORNO, "emails", departamento="marketing",
+                 secao="relatorios", ordem=19),
         ItemMenu("/admin/relatorios/marketing", "Relatórios", ICONE_RELATORIO, "emails", departamento="marketing",
                  secao="relatorios", ordem=22, ativo_prefixo="/admin/relatorios/marketing"),
         ItemMenu("/admin/marketing/assinatura", "Minha assinatura de e-mail", ICONE_ASSINATURA, "cadencias",

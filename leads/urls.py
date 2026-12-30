@@ -1,6 +1,6 @@
 from django.urls import path
 
-from leads import fontes, publico, telas, views
+from leads import fontes, landing, publico, telas, views
 
 urlpatterns = [
     path("admin/leads", views.busca),
@@ -17,6 +17,10 @@ urlpatterns = [
     path("admin/leads/extensao/baixar", fontes.extensao_baixar),
     path("admin/sistema/cnpj", views.base),
     path("f/<str:token>", publico.formulario),
+    path("lp/<slug:slug>", landing.publica),
+    path("admin/leads/landing", landing.lista),
+    path("admin/leads/landing/<str:pid>", landing.editar),
+    path("admin/leads/landing/<str:pid>/excluir", landing.excluir),
     path("api/leads/formulario/<str:token>", publico.api_formulario),
     path("api/leads/captura", publico.api_captura),
     path("api/leads/eu", publico.api_eu),

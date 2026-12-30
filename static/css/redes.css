@@ -55,3 +55,23 @@
 .rede-ponto.x { background: #000; border: 1px solid #555; }
 .rede-ponto.pinterest { background: #e60023; }
 .rede-ponto.telegram { background: #26a5e4; }
+
+/* Calendário editorial: e-mail e pautas junto dos posts */
+.cal-filtro { justify-content: center; margin: 0 0 12px; }
+.cal-num { display: flex; justify-content: space-between; align-items: center; }
+.cal-mais { opacity: 0; color: var(--muted); text-decoration: none; font-weight: 700; padding: 0 4px; border-radius: 4px; }
+.cal-dia:hover .cal-mais, .cal-mais:focus { opacity: 1; }
+.cal-mais:hover { background: #eef2f7; }
+.cal-email, .cal-pauta { display: flex; gap: 4px; align-items: center; font-size: 12px; border-radius: 6px; padding: 2px 6px; text-decoration: none; color: inherit; min-width: 0; }
+.cal-email { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+.cal-email.rascunho { background: #f8fafc; border-color: #e2e8f0; color: #475569; }
+.cal-email.enviada { background: #d1fae5; }
+.cal-email .arroba { font-weight: 800; }
+.cal-pauta { border: 1px dashed #c4b5fd; background: #faf5ff; color: #5b21b6; }
+.cal-pauta.pronta, .cal-pauta.publicada { border-style: solid; }
+.cal-pauta.publicada { opacity: .7; }
+.cal-pauta .canal { font-weight: 800; font-size: 11px; }
+.cal-email .txt, .cal-pauta .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-email .hora { font-variant-numeric: tabular-nums; opacity: .8; }
+.cal-baixo { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
+.cal-baixo .card { margin: 0; }

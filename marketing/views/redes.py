@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from marketing import redes
-from marketing.models import Post, PostDestino, PostMidia, SituacaoPost
+from marketing.models import Campanha, Pauta, Post, PostDestino, PostMidia, SituacaoPost, StatusCampanha
 from nucleo.auth import exige_sessao, pode_agir
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -38,13 +38,25 @@ def calendario(request):
     semanas = calendar.Calendar(firstweekday=6).monthdatescalendar(inicio.year, inicio.month)
     de = timezone.make_aware(datetime.combine(semanas[0][0], time.min))
     ate = timezone.make_aware(datetime.combine(semanas[-1][-1], time.max))
-    posts = list(Post.objects.filter(empresa=request.empresa, agendado_para__range=(de, ate))
-                 .prefetch_related("destinos", "midias").order_by("agendado_para"))
-    por_dia = {}
-    for p in posts:
-        p.classe = CLASSE.get(p.situacao, "")
-        por_dia.setdefault(timezone.localtime(p.agendado_para).date(), []).append(p)
-    grade = [[{"dia": d, "fora": d.month != inicio.month, "hoje": d == hoje, "posts": por_dia.get(d, [])}
+    ver = request.GET.get("ver") if request.GET.get("ver") in ("redes", "email", "pautas") else ""
+    ve_email = pode_agir(request, "emails", "ver")
+    por_dia, campanhas_dia, pautas_dia = {}, {}, {}
+    if ver in ("", "redes"):
+        for p in (Post.objects.filter(empresa=request.empresa, agendado_para__range=(de, ate))
+                  .prefetch_related("destinos", "midias").order_by("agendado_para")):
+            p.classe = CLASSE.get(p.situacao, "")
+            por_dia.setdefault(timezone.localtime(p.agendado_para).date(), []).append(p)
+    if ver in ("", "email") and ve_email:
+        for c in (Campanha.objects.filter(empresa=request.empresa).exclude(status=StatusCampanha.CANCELADA)
+                  .filter(Q(agendada_para__range=(de, ate)) | Q(agendada_para__isnull=True, iniciada_em__range=(de, ate)))):
+            quando = c.agendada_para or c.iniciada_em
+            campanhas_dia.setdefault(timezone.localtime(quando).date(), []).append(c)
+    if ver in ("", "pautas"):
+        for pa in Pauta.objects.filter(empresa=request.empresa, dia__range=(semanas[0][0], semanas[-1][-1])) \
+                .select_related("responsavel"):
+            pautas_dia.setdefault(pa.dia, []).append(pa)
+    grade = [[{"dia": d, "fora": d.month != inicio.month, "hoje": d == hoje, "posts": por_dia.get(d, []),
+               "campanhas": campanhas_dia.get(d, []), "pautas": pautas_dia.get(d, [])}
               for d in semana] for semana in semanas]
     anterior = inicio - timedelta(days=1)
     proximo = date(inicio.year + (inicio.month == 12), inicio.month % 12 + 1, 1)
@@ -58,7 +70,69 @@ def calendario(request):
         "redes_legenda": list(dict.fromkeys((o["rede"], o["rede_nome"]) for o in opcoes)) or
         [("facebook", "Facebook"), ("instagram", "Instagram")],
         "semana": ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
+        "ver": ver, "ve_email": ve_email, "mes": f"{inicio.year}-{inicio.month}",
+        "canais": Pauta.Canal.choices, "situacoes_pauta": Pauta.Situacao.choices,
+        "pode_pauta": pode_agir(request, "redes", "criar") or pode_agir(request, "emails", "criar"),
+        "pode_campanha": pode_agir(request, "emails", "criar"),
+        "equipe": _equipe(request),
     })
+
+
+def _equipe(request):
+    from nucleo.models import Usuario
+
+    return list(Usuario.objects.filter(ativo=True).filter(
+        Q(membros__empresa=request.empresa) | Q(super_admin=True) | Q(todas_empresas=True)).distinct().order_by("nome"))
+
+
+def _pauta(request, pid) -> Pauta:
+    p = Pauta.objects.filter(empresa=request.empresa, id=pid).first()
+    if p is None:
+        raise Http404
+    return p
+
+
+@require_POST
+@exige_sessao("redes", "criar")
+def salvar_pauta(request, pid=None):
+    """Cria ou altera uma pauta do calendário editorial."""
+    from painel.views.cadastros import txt
+
+    f = request.POST
+    pa = _pauta(request, pid) if pid else Pauta(empresa=request.empresa, criado_por=request.usuario)
+    try:
+        dia = date.fromisoformat(f.get("dia") or "")
+    except ValueError:
+        dia = None
+    titulo = txt(f, "titulo", 160)
+    mes = f"{dia.year}-{dia.month}" if dia else ""
+    if not titulo or dia is None:
+        return redirect(f"/admin/marketing/redes?mes={mes}&aviso=pauta")
+    pa.dia, pa.titulo = dia, titulo
+    pa.canal = f.get("canal") if f.get("canal") in Pauta.Canal.values else Pauta.Canal.REDES
+    pa.situacao = f.get("situacao") if f.get("situacao") in Pauta.Situacao.values else pa.situacao or Pauta.Situacao.IDEIA
+    pa.notas = (f.get("notas") or "")[:4000]
+    resp = f.get("responsavel") or ""
+    pa.responsavel = next((u for u in _equipe(request) if str(u.pk) == resp), None)
+    pa.save()
+    return redirect(f"/admin/marketing/redes?mes={mes}")
+
+
+@exige_sessao("redes")
+def pauta(request, pid):
+    pa = _pauta(request, pid)
+    return render(request, "marketing/pauta.html", {
+        "pa": pa, "canais": Pauta.Canal.choices, "situacoes_pauta": Pauta.Situacao.choices, "equipe": _equipe(request),
+        "pode": pode_agir(request, "redes", "criar"), "mes": f"{pa.dia.year}-{pa.dia.month}"})
+
+
+@require_POST
+@exige_sessao("redes", "criar")
+def excluir_pauta(request, pid):
+    pa = _pauta(request, pid)
+    mes = f"{pa.dia.year}-{pa.dia.month}"
+    pa.delete()
+    return redirect(f"/admin/marketing/redes?mes={mes}")
 
 
 def _ler_data(request):

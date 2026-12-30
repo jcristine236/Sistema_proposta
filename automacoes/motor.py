@@ -59,7 +59,19 @@ def caso_do_evento(empresa, gatilho, dados: dict) -> dict | None:
     caso["chave"] = f"{gatilho.chave}:{dados.get('envio_id')}"
     if not caso.get("titulo"):
         caso["titulo"] = _nome_contato(empresa, contato_id, pessoa_id)
+    if not caso.get("responsavel_id"):
+        caso["responsavel_id"] = _dono_contato(empresa, contato_id, pessoa_id)
     return caso
+
+
+def _dono_contato(empresa, contato_id, pessoa_id):
+    from contatos.models import Contato, Pessoa
+
+    p = Pessoa.objects.filter(empresa=empresa, id=pessoa_id).select_related("organizacao").first() if pessoa_id else None
+    if p and p.dono_id:
+        return p.dono_id
+    c = (p.organizacao if p else None) or (Contato.objects.filter(empresa=empresa, id=contato_id).first() if contato_id else None)
+    return c.dono_id if c else None
 
 
 def _nome_contato(empresa, contato_id, pessoa_id) -> str:

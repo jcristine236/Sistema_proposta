@@ -68,7 +68,7 @@ class CalendarioTest(Comum):
         Compromisso.objects.create(empresa=self.caddi, titulo="Cancelada", inicio=inicio, responsavel=self.eu,
                                    cancelado=True)
         Tarefa.objects.create(empresa=self.caddi, titulo="Ligar para Ana", prazo=inicio, responsavel=self.eu)
-        self.client.post("/logout")
+        self.client = self.client_class()
         r = self.client.get(f"/cal/{cal.token}.ics")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r["Content-Type"], "text/calendar; charset=utf-8")

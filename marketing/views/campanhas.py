@@ -1,6 +1,6 @@
 """Campanhas de e-mail: criar, escolher público, enviar/agendar e acompanhar resultados."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from contatos.models import Etiqueta, Segmento
 from fila.tarefas import enfileirar
+from marketing import ab
 from marketing import envio as sv
 from marketing.models import Campanha, Envio, EstadoEnvio, ModeloEmail, StatusCampanha, Supressao
 from marketing.views import registrar
@@ -71,7 +72,15 @@ def _form(request, c=None, acao_url="/admin/marketing/campanhas/nova", **extra):
         "modelos": ModeloEmail.objects.filter(empresa=empresa, ativo=True),
         "etiquetas": Etiqueta.objects.filter(empresa=empresa).order_by("nome"),
         "segmentos": Segmento.objects.filter(empresa=empresa),
-        "configurado": sv.config_de(empresa) is not None, **extra})
+        "ab_amostras": ab.AMOSTRAS, "ab_criterios": ab.CRITERIOS, "ab_minimo": ab.MINIMO_PUBLICO,
+        "configurado": sv.config_de(empresa) is not None, "dia_sugerido": _dia_sugerido(request), **extra})
+
+
+def _dia_sugerido(request) -> str:
+    try:
+        return datetime.strptime(request.GET.get("dia") or "", "%Y-%m-%d").strftime("%Y-%m-%dT09:00")
+    except ValueError:
+        return ""
 
 
 @exige_sessao("emails", "criar")
@@ -102,12 +111,19 @@ def _salvar(request, c):
     if not nome or modelo is None:
         return _form(request, c, acao_url=url, erro="Dê um nome à campanha e escolha o modelo de e-mail.")
     c.assunto, c.pre_cabecalho, c.blocos = modelo.assunto, modelo.pre_cabecalho, modelo.blocos
+    erro_ab = _ler_ab(f, c)
+    if erro_ab:
+        return _form(request, c, acao_url=url, erro=erro_ab)
     acao = f.get("acao") or "rascunho"
     if acao in ("enviar", "agendar"):
         if sv.config_de(empresa) is None:
             return _form(request, c, acao_url=url, erro="Configure o envio de e-mail antes de enviar.")
-        if not sv.destinatarios(empresa, c.publico):
+        n = len(sv.destinatarios(empresa, c.publico))
+        if not n:
             return _form(request, c, acao_url=url, erro="Ninguém neste público pode receber (precisa ter e-mail e ter aceitado marketing).")
+        if c.tem_ab and n < ab.MINIMO_PUBLICO:
+            return _form(request, c, acao_url=url, erro=f"O teste A/B precisa de pelo menos {ab.MINIMO_PUBLICO} pessoas "
+                                                         f"no público (hoje são {n}). Desligue o teste ou amplie o público.")
     if acao == "agendar":
         try:
             quando = timezone.make_aware(datetime.strptime(f.get("agendada_para") or "", "%Y-%m-%dT%H:%M"))
@@ -124,6 +140,37 @@ def _salvar(request, c):
     registrar(request, "CRIAR" if novo else "EDITAR", "Campanha", f"{c.nome} ({c.get_status_display()})")
     if acao == "enviar":
         enfileirar("marketing.disparar_campanha", empresa=empresa, chave=f"campanha:{c.id}", campanha_id=c.id)
+    return redirect(f"/admin/marketing/campanhas/{c.id}")
+
+
+def _ler_ab(f, c) -> str:
+    """Lê o teste A/B do formulário para a campanha. Devolve o erro, se houver."""
+    c.ab_vencedor, c.ab_decidido_em = "", None
+    if not f.get("ab"):
+        c.assunto_b, c.ab_amostra = "", 0
+        return ""
+    c.assunto_b = txt(f, "assunto_b", 200)
+    try:
+        c.ab_amostra = int(f.get("ab_amostra") or 20)
+        c.ab_horas = max(1, min(48, int(f.get("ab_horas") or 4)))
+    except ValueError:
+        return "Revise a amostra e o tempo do teste A/B."
+    c.ab_amostra = c.ab_amostra if c.ab_amostra in ab.AMOSTRAS else 20
+    c.ab_criterio = f.get("ab_criterio") if f.get("ab_criterio") in ab.CRITERIOS else "aberturas"
+    if not c.assunto_b:
+        return "Escreva o assunto B do teste."
+    if c.assunto_b.strip().lower() == (c.assunto or "").strip().lower():
+        return "O assunto B precisa ser diferente do assunto do modelo."
+    return ""
+
+
+@require_POST
+@exige_sessao("emails", "editar")
+def decidir_ab_agora(request, cid):
+    c = _campanha(request, cid)
+    v = ab.decidir(c)
+    if v:
+        registrar(request, "EDITAR", "Campanha", f"{c.nome}: teste A/B decidido ({v.upper()})")
     return redirect(f"/admin/marketing/campanhas/{c.id}")
 
 
@@ -149,6 +196,8 @@ def detalhe(request, cid):
     return render(request, "marketing/campanha.html", {
         "c": c, "classe": CLASSE[c.status], "r": resultados(envios), "descadastros": saidas, "filtro": filtro,
         "envios": qs.order_by("-aberto_em", "email")[:500], "pode_editar": pode_agir(request, "emails", "editar"),
+        "ab": ab.placar(c) if c.tem_ab and c.iniciada_em else None,
+        "ab_decidir_em": (c.iniciada_em + timedelta(hours=c.ab_horas)) if c.tem_ab and c.iniciada_em else None,
         "publico_previsto": len(sv.destinatarios(request.empresa, c.publico or {})) if c.status in ("rascunho", "agendada") else None})
 
 
